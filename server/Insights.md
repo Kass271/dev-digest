@@ -35,3 +35,9 @@
 - **Where:** `server/src/db/seed.ts:119-124`, `server/src/modules/reviews/diff-loader.ts:12-30`
 - **Evidence:** Seeded `pr_files` have no `patch`, and `acme/payments-api` is not a real GitHub repo, so `loadDiff` falls back to `diffFromPrFiles` -> 0 files. A real run in the isolated stack logged "Diff ready — 0 changed file(s)", approved with 0 findings and cost $0.000; with patches added it reviewed 4 files (4 findings, $0.001).
 - **Suggestion:** Add `patch` text to the seeded `pr_files` so a "Run Review" on the demo PR is meaningful; until then demos use `.claude/skills/feature-demo-pr/fixtures/run-cost.sql`.
+
+### 2026-11-29 - Run-cost implementation deviates from its spec (list query, unit test)
+- **Category:** Contradiction
+- **Where:** `server/Specs/run-cost.md` §4 N4, §5, §7; `server/src/modules/pulls/routes.ts:132-144`
+- **Evidence:** The spec says "extend the latest-review query … join `agent_runs.cost_usd`" and "reuse the existing single IN query", but the code adds a second `IN` query on `agent_runs` (still no N+1). Spec §7 also plans a run-executor unit test (completed → cost, failed → null); none exists — both cases are only covered by `test/cost.it.test.ts` (3/3 green, needs Docker).
+- **Suggestion:** Either update the spec to the two-query approach or switch to a `leftJoin`; add the hermetic run-executor unit test so cost persistence is checked without Docker.

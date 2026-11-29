@@ -26,3 +26,6 @@ test-results/
 
 # feature-demo-pr skill: raw recordings
 .claude/skills/feature-demo-pr/out/
+
+# local session snapshots
+session-snapshot/

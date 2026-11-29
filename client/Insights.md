@@ -23,3 +23,9 @@
 - **Where:** `client/package.json`, `client/node_modules/@testing-library/` (only `dom`, `jest-dom`, `react`)
 - **Evidence:** The project `react-testing-library` skill mandates `userEvent`, but importing it fails; all existing client tests (e.g. `RunTraceDrawer.test.tsx`, `PRRow.test.tsx`) use `fireEvent`.
 - **Suggestion:** Either add `@testing-library/user-event` as a devDependency or note in the skill that this repo uses `fireEvent`; until then, use `fireEvent` to match existing tests.
+
+### 2026-11-29 - Cost breakdown modal is unreachable when the latest review cost is null
+- **Category:** Problem
+- **Where:** `client/src/components/cost-badge/CostBadge.tsx:29-34`, `client/src/app/repos/[repoId]/pulls/_components/PRRow/PRRow.tsx:65-74`
+- **Evidence:** `CostBadge` returns a plain `—` span before checking `onClick`, so when `pr.cost_usd` is null (latest run unpriced or pre-feature) the PR-list cell is not clickable, even if older runs of the PR have a stored cost. The modal also counts failed/running runs as "with unknown cost".
+- **Suggestion:** Render the clickable variant for `—` when `onClick` is set (or open the modal from the row), and exclude non-completed runs from the "unknown cost" count.
