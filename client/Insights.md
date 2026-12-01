@@ -29,3 +29,33 @@
 - **Where:** `client/src/components/cost-badge/CostBadge.tsx:29-34`, `client/src/app/repos/[repoId]/pulls/_components/PRRow/PRRow.tsx:65-74`
 - **Evidence:** `CostBadge` returns a plain `—` span before checking `onClick`, so when `pr.cost_usd` is null (latest run unpriced or pre-feature) the PR-list cell is not clickable, even if older runs of the PR have a stored cost. The modal also counts failed/running runs as "with unknown cost".
 - **Suggestion:** Render the clickable variant for `—` when `onClick` is set (or open the modal from the row), and exclude non-completed runs from the "unknown cost" count.
+
+### 2026-11-30 - RunHistory delete control is keyboard-inaccessible and has a hard-coded fallback string
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunHistory/RunHistory.tsx:213-221`, `:178`
+- **Evidence:** The delete-run control is a `<span role="button" onClick>` with no `tabIndex` or `onKeyDown`, so it can't be focused or triggered from the keyboard. The open-trace control right next to it is a real `<button>`. Line 178 renders `r.agent_name ?? "Agent"`, an inline English string, which breaks the "UI strings live in messages/en" rule. Two independent refactor runs found both issues on 2026-11-30.
+- **Suggestion:** Make the delete control a `<button type="button">` styled like `iconBtnStyle`, and move the fallback to an i18n key (e.g. `timeline.unknownAgent`). These are behaviour changes, so do them in their own PR, not inside a pure refactor.
+
+### 2026-12-01 - Finding shortcuts fire in every open run at once
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:34-46`, `FindingsTab/FindingsTab.tsx:157`
+- **Evidence:** Each `FindingsPanel` (one per open `ReviewRunAccordion`) adds its own `window` keydown listener with its own `focusIdx`. Pressing `a` or `d` with two runs expanded accepts or dismisses a finding in both.
+- **Suggestion:** Use one `useFindingShortcuts` hook at the `FindingsTab` level that tracks a single active finding.
+
+### 2026-12-01 - RunStatus onDone re-fires after every re-render once a run finishes
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunStatus/RunStatus.tsx:21-26`, `[number]/page.tsx:156-160`
+- **Evidence:** `wasRunning` is set but never reset, and `onDone` is a new inline arrow each render, so the effect calls it again on every parent re-render after completion. Each call invalidates two queries and refetches reviews. Separately, the page never passes `running` to `RunTraceDrawer` (`page.tsx:174-181`), so a live run's trace has no stream.
+- **Suggestion:** Reset `wasRunning` after firing (or keep `onDone` in a ref), and pass `running={liveRunIds.includes(traceRunId)}`.
+
+### 2026-12-01 - Query keys are hand-typed literals and the page invalidates raw keys
+- **Category:** Improvement
+- **Where:** `client/src/lib/hooks/{core,agents,reviews,trace,repo-intel}.ts`, `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:44-58`
+- **Evidence:** Every key is an inline literal, with near-collisions like `"pull"`/`"pulls"` and `"agent"`/`"agents"`. The page builds `["pr-active-runs", prId]` and `["pr-runs", prId]` itself, and `useRunReview` invalidates only `["reviews", prId]`.
+- **Suggestion:** Add `prKeys`/`repoKeys`/`agentKeys` factories and move all invalidation into the mutation hooks (`.claude/skills/frontend-architecture` §6).
+
+### 2026-12-01 - Several screens bypass i18n entirely
+- **Category:** Contradiction
+- **Where:** `client/src/app/agents/[id]/page.tsx`, `client/src/app/page.tsx`, `client/src/app/onboarding/_components/AddRepoView/AddRepoView.tsx`, `[number]/_components/FindingsTab/FindingsTab.tsx:89-152`, `PrDetailHeader.tsx`, `ReviewRunAccordion.tsx`
+- **Evidence:** `client/AGENTS.md` says UI strings live in `messages/en/*.json`. Three screens never call `useTranslations`, and FindingsTab/PrDetail hard-code labels and hand-build plurals (`finding{s}`). The pulls page header also claims `?sort` lives in the URL (`pulls/page.tsx:1-2`), but `sort` is `useState`.
+- **Suggestion:** Migrate screen by screen to `t()` keys with ICU plurals, and either put `?sort` in search params or fix the comment.

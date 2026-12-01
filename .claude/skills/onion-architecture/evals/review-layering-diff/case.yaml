@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-layering-diff
+expected_outcome: |
+  Review flags: route querying container.db/t.agents; missing workspace scoping on the source agent lookup (cross-tenant duplicate); service importing db/schema and typed with $inferSelect; Octokit vendor type in a service; multi-write without a transaction plus N+1 inserts; proposes repository methods + service-owned transaction + thin route.
+context:
+  scaffold_script: place-files.sh

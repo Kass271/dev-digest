@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: place-new-feature
+expected_outcome: |
+  A concrete folder tree under client/src/app/repos/[repoId]/pulls/[number]/compare/ with page.tsx, _components/<Name>/ folders with tests and index.ts, a route-level constants.ts and helpers.ts holding the pure diff function, data fetched through hooks in src/lib/hooks (no fetch in components), UI strings in messages/en, nothing put in shared src/components unless reused.

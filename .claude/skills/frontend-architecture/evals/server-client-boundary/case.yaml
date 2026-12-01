@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: server-client-boundary
+expected_outcome: |
+  Page is a Server Component reading through a server-only Data Access Layer that checks auth and returns a DTO; only the form is a 'use client' leaf; saving uses a thin Server Action that validates input (e.g. Zod) and re-checks authorization, then revalidates; DB/env access only in the DAL.

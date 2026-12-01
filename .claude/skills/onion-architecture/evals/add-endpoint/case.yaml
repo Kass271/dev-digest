@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: add-endpoint
+expected_outcome: |
+  The endpoint follows route → service → repository: thin route with params+response schemas, a service method taking workspaceId that checks repo ownership, all SQL in a repository with workspace scoping, status derivation reused from pulls/status.ts, a hermetic test, typecheck passing.
