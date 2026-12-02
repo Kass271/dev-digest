@@ -29,3 +29,9 @@
 - **Refers to:** "2026-12-01 - Verdict is trusted from the model while the score is recomputed"
 - **Update:** new evidence
 - **Evidence:** Path correction: the e2e flow that asserts the model verdict is `e2e/specs/04-pr-findings.flow.json:12`, not `e2e/flows/…`.
+
+### 2026-12-02 - Skills plan puts the `<skill>` wrapper in the server but its guard rule in the core
+- **Category:** Problem
+- **Where:** `server/Specs/skills.md` §5.4, `reviewer-core/src/prompt.ts:16-28,88-89`, `reviewer-core/src/review/run.ts:56,132,172`, `server/src/vendor/shared/contracts/eval-ci.ts:149-150` (also recorded in `server/Insights.md`)
+- **Evidence:** The spec has a server helper wrap and escape each body in `<skill name version>`, while the sentence about `<skill>` blocks goes into `INJECTION_GUARD`, which every caller gets. `assemblePrompt` joins `skills` raw, and `ReviewInput.skills` is "resolved skill bodies", which the CI runner resolves from `.devdigest/skills/<slug>.md`. On that path the guard would describe blocks that are not there. Skills are also repeated in every map-reduce call (`run.ts:172`), with no size cap in the core.
+- **Suggestion:** Wrap and escape inside reviewer-core so both callers get it, and state in the guard that a `<skill>` block inside `<untrusted>` is data. Fix the case-sensitive `</untrusted>` escape in the same change, since a break-out could then fake a skill.

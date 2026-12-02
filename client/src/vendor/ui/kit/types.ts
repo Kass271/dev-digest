@@ -7,6 +7,8 @@ export interface DropdownItemDef {
   icon?: IconName;
   hint?: string;
   muted?: boolean;
+  /** Rendered but not actionable (e.g. "coming soon"). */
+  disabled?: boolean;
   divider?: boolean;
   onClick?: () => void;
   /** Optional trailing remove (trash) action shown on the right of the row. */

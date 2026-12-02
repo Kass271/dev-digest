@@ -46,4 +46,15 @@ describe("AgentCard (smoke)", () => {
     renderWithIntl(<AgentCard ag={{ ...AGENT, description: "" }} />);
     expect(screen.getByText("No description")).toBeInTheDocument();
   });
+
+  it("shows skill_count from the agent (all linked skills, enabled or not)", () => {
+    const ag = { ...AGENT, skill_count: 2 };
+    renderWithIntl(<AgentCard ag={ag} skillCount={ag.skill_count} />);
+    expect(screen.getByText("2 skills")).toBeInTheDocument();
+  });
+
+  it("shows 0 skills when none are linked", () => {
+    renderWithIntl(<AgentCard ag={AGENT} skillCount={0} />);
+    expect(screen.getByText("0 skills")).toBeInTheDocument();
+  });
 });

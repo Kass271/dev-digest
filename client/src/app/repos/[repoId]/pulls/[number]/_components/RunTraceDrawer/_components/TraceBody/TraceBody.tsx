@@ -35,6 +35,17 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>
+          {trace.skills_used && trace.skills_used.length > 0 && (
+            <Row label={t("trace.config.skills")}>
+              <div style={s.specsWrap}>
+                {trace.skills_used.map((sk) => (
+                  <span key={sk.id} className="mono" data-testid="trace-skill-chip" style={s.spec}>
+                    {t("trace.config.skillChip", { name: sk.name, version: sk.version })}
+                  </span>
+                ))}
+              </div>
+            </Row>
+          )}
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
               {trace.specs_read.length === 0 ? (

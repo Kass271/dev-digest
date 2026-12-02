@@ -1,0 +1,13 @@
+{
+  "name": "Skills Lab lists the seeded skills and the agent shows its linked skills",
+  "description": "Loads /skills and confirms a seeded skill card (pr-quality-rubric) renders, opens it, then opens the General Reviewer's Skills tab where the seeded skill is linked. Exercises GET /skills, GET /skills/:id and GET /agents/:id/skills.",
+  "steps": [
+    { "cmd": ["open", "{BASE}/skills"], "label": "load the skills page" },
+    { "cmd": ["wait", "--url", "/skills"], "label": "skills route reached" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "skills fetch settles" },
+    { "cmd": ["wait", "--text", "pr-quality-rubric"], "label": "seeded skill card is visible" },
+    { "cmd": ["open", "{BASE}/agents"], "label": "load the agents page" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
+    { "cmd": ["wait", "--text", "General Reviewer"], "label": "seeded agent with a linked skill is visible" }
+  ]
+}

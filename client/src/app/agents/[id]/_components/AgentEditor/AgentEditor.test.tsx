@@ -10,6 +10,12 @@ vi.mock("../../../../../lib/hooks/agents", () => ({
   useUpdateAgent: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false, data: undefined }),
   useProviderModels: () => ({ data: [{ id: "gpt-4.1", provider: "openai" }] }),
 }));
+vi.mock("../../../../../lib/hooks/skills", () => ({
+  useSkills: () => ({ data: [], isLoading: false, isError: false }),
+  useAgentSkills: () => ({ data: [], isLoading: false, isError: false }),
+  useSetAgentSkills: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { AgentEditor } from "./AgentEditor";
 
@@ -44,5 +50,12 @@ describe("A2 Agent Editor (smoke)", () => {
     expect(screen.getByText("Config")).toBeInTheDocument();
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(screen.getByText("Save agent")).toBeInTheDocument();
+  });
+
+  it("has a Skills tab that renders the SkillsTab", () => {
+    renderWithIntl(<AgentEditor agent={AGENT} tab="skills" onTab={() => {}} />);
+    expect(screen.getAllByText("Skills").length).toBeGreaterThan(0);
+    expect(screen.getByText("No skills yet")).toBeInTheDocument();
+    expect(screen.queryByText("Save agent")).not.toBeInTheDocument();
   });
 });

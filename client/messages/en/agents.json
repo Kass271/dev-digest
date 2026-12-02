@@ -91,7 +91,25 @@
     "title": "Skills",
     "enabledCount": "{linked} of {total} enabled",
     "filterPlaceholder": "Filter skills…",
-    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Toggle to attach."
+    "orderHint": "Order matters — earlier skills appear earlier in the assembled prompt. Drag or use the arrows to reorder; tick to attach.",
+    "disabledHint": "disabled, skipped at run time",
+    "attach": "Attach {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "drag": "Drag to reorder",
+    "budget": "~{tokens} tokens of skills per model call ({count} of {max} skills, {chars} / {maxChars} chars)",
+    "mapReduce": "× one call per changed file in map-reduce",
+    "overBudget": "Over {maxChars} chars — the last skills will be skipped at run time.",
+    "tooMany": "An agent can use at most {max} skills. Detach some to save.",
+    "save": "Save skills",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Skills saved (agent v{version})",
+    "loadError": "Could not load skills.",
+    "emptyTitle": "No skills yet",
+    "emptyBody": "Create a skill in the Skills Lab, then attach it here.",
+    "emptyCta": "Open Skills Lab",
+    "noMatch": "No skills match “{q}”."
   },
   "mount": {
     "body": "Mount point for {owner}. The Agent Editor shell + tab routing are wired by A2 — {owner} renders this tab."

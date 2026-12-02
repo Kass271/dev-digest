@@ -15,6 +15,11 @@
 export {
   assemblePrompt,
   wrapUntrusted,
+  wrapSkill,
+  resolveSkills,
+  neutralizeFenceTags,
+  type SkillInput,
+  type ResolvedSkills,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';

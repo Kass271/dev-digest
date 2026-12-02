@@ -183,6 +183,14 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // Skills — configuration TEXT the agent reuses (never executed). Only
+      // linked + ENABLED skills, in link order, at their latest version. The
+      // engine wraps/escapes/budgets them (same rules as the CI runner).
+      const effectiveSkills = await this.container.skillsRepo.effectiveForAgent(
+        workspaceId,
+        agent.id,
+      );
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -195,6 +203,15 @@ export class ReviewRunExecutor {
         // Per-agent review strategy (configured in the Agent editor); falls back
         // to the studio default. single-pass = whole diff in one call.
         strategy: agent.strategy ?? REVIEW_STRATEGY,
+        ...(effectiveSkills.length > 0
+          ? {
+              skills: effectiveSkills.map((s) => ({
+                name: s.name,
+                version: s.version,
+                body: s.body,
+              })),
+            }
+          : {}),
         // T1.3 — pass the callers digest only when we built one. assemblePrompt
         // omits the section when this is empty/undefined.
         ...(callersDigest ? { callers: callersDigest } : {}),
@@ -213,6 +230,11 @@ export class ReviewRunExecutor {
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
 
       const keptFindings = outcome.review.findings;
+      // Skills that actually reached the prompt (after the budget), with ids.
+      const skillsUsed = outcome.skillsIncluded.flatMap((inc) => {
+        const s = effectiveSkills.find((e) => e.name === inc.name);
+        return s ? [{ id: s.id, name: s.name, version: s.version }] : [];
+      });
 
       // ---- Persist review + findings ----------------------------------------
       const review = await this.repo.insertReview({
@@ -283,6 +305,7 @@ export class ReviewRunExecutor {
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
+        skills_used: skillsUsed,
       };
       runLog.info('Run complete; trace persisted');
       await this.repo.saveRunTrace(runId, trace);

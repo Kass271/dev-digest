@@ -65,3 +65,33 @@
 - **Where:** `.claude/skills/frontend-architecture/SKILL.md` §5 (hooks row: "colocated useX.ts, or src/lib/hooks/ when shared"), `client/AGENTS.md` ("Data only via hooks in src/lib/hooks/* → src/lib/api.ts")
 - **Evidence:** In frontend-architecture eval round 2 (place-new-feature), the with-skill run put `useRunComparison`, a hook that only combines `usePrReviews` and `usePrRuns`, in the route folder `pulls/[number]/compare/`. The baseline put it in `src/lib/hooks/reviews.ts`. Both readings are defensible from the docs as written.
 - **Suggestion:** Decide one rule and state it in both files. For example: hooks that call `api` or own a query key live in `src/lib/hooks`, and route-only hooks that only compose those hooks may be colocated.
+
+### 2026-12-02 - Skills UI spec: import limit contradicts the server, and "needs vetting" has no stored state
+- **Category:** Contradiction
+- **Where:** `client/Specs/skills.md` §3 (`SkillCard`: "needs vetting (imported, never enabled)"), §4 (import up to 100 KB); `server/Specs/skills.md` N4, §5.1 (also recorded in `server/Insights.md`)
+- **Evidence:** The client spec accepts files up to 100 KB, but the server spec rejects a `body` over 20,000 chars, so a mid-size file fails only after submit. The badge needs to know that a skill was never enabled, but planned migration 0011 adds only `updated_at`, the unique name index and `skill_versions.note`. Nothing records "never enabled", so the badge would come back whenever an imported skill is disabled again.
+- **Suggestion:** Validate the import against the server's body limit. Either add `vetted_at` to migration 0011, or define the badge as "imported and disabled" in both specs.
+
+### 2026-12-02 - Skill editor draft is lost on tab switch; "confirm on navigate away" has no App Router API
+- **Category:** Problem
+- **Where:** `client/Specs/skills.md` §2 (`?tab=` via `router.replace`, one component per tab), §4 (Config tab, Preview tab)
+- **Evidence:** The spec keeps the unsaved body inside `ConfigTab` and renders one component per tab, so switching to Preview unmounts the draft, and Preview is specified to show only the saved body. The spec also says navigating away asks for confirmation, but the Next.js App Router has no route-change blocking; `beforeunload` covers only reload and close.
+- **Suggestion:** Hold the draft in `SkillEditor` and let Preview render it. Scope the leave guard to `beforeunload` plus in-app skill-card clicks, or drop it from the spec.
+
+### 2026-12-02 - Global mutation error toast double-reports inline form errors; skill constants need a shared home
+- **Category:** Improvement
+- **Where:** `client/src/lib/providers.tsx` (`MutationCache.onError`), `client/src/lib/hooks/skills.ts`, `client/src/lib/skills.ts`
+- **Evidence:** Every mutation error was toasted globally, so the Skills Config tab's 409 conflict banner and "name taken" message would also raise an error toast. `client/Specs/skills.md` §3 puts `SKILL_TYPE`/`SKILL_SOURCE` in `app/skills/_components/constants.ts`, but the Agent Editor Skills tab (another route) needs them too, which would be a sideways import (frontend-architecture §1.3).
+- **Suggestion:** Mutations that render their own error now set `meta: { silentError: true }` (honoured in `providers.tsx`); reuse it instead of adding local try/catch. Skill type/source maps and `estimateTokens` live in `src/lib/skills.ts`, and the pill/tile in `src/components/skill-type-pill/`; update the spec if it is revised.
+
+### 2026-12-02 - A runtime value import from @devdigest/shared 500s every page while tsc and vitest stay green
+- **Category:** Problem
+- **Where:** `client/src/lib/skills.ts` (`SKILL_LIMITS` mirror), `client/src/lib/feature-models.ts:3-11`, `client/src/vendor/shared/index.ts:17`
+- **Evidence:** The Skills UI first imported `SKILL_LIMITS` (a value) from `@devdigest/shared` in 7 files. `pnpm typecheck` and 122/122 vitest tests passed, but `next dev` returned 500 on `/`, `/agents` and `/skills` with "Module not found: Can't resolve './contracts/findings.js'": webpack can't resolve the vendored index's `.js` re-exports. Only `import type` is safe. The rule lives only in a code comment in `feature-models.ts`.
+- **Suggestion:** Mirror values client-side with a sync test (`skills.test.ts` asserts the mirror equals the shared value), and always load a real page after a client change. Long term, add an ESLint `no-restricted-imports` rule for value imports from `@devdigest/shared`, or set `webpack.resolve.extensionAlias` in `next.config`.
+
+### 2026-12-02 - The UI kit Checkbox had no accessible name; the agent Skills tab checkboxes were unlabeled
+- **Category:** Problem
+- **Where:** `client/src/vendor/ui/kit/Checkbox.tsx`, `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx`
+- **Evidence:** `Checkbox` renders `role="checkbox"` with only an optional visible `label`. The Skills tab used it without one, so Playwright's `getByLabel('Attach api-error-contract')` timed out (`scripts/verify-skills.mjs` run 1), even though the i18n key `agents.skills.attach` existed. RTL tests passed because they query by `[role="checkbox"]`.
+- **Suggestion:** Pass the new `ariaLabel` prop whenever a Checkbox has no visible label, and query checkboxes by role and name in tests.

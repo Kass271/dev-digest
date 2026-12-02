@@ -9,17 +9,22 @@
     "menu": {
       "fromFile": "Import from file",
       "fromUrl": "Import from URL",
-      "community": "Search community skills…"
+      "community": "Search community skills…",
+      "fromScratch": "Create from scratch",
+      "comingSoon": "coming soon"
     },
     "empty": {
       "title": "No skills yet",
-      "body": "Import a skill from a file, a URL, or the community catalog.",
-      "cta": "Import from file"
+      "body": "Create a skill from scratch or import a Markdown file.",
+      "cta": "Create from scratch"
     },
     "selectPrompt": {
       "title": "Select a skill",
       "body": "Pick a skill on the left to preview its body."
-    }
+    },
+    "addSkillMenu": "Add a skill",
+    "loadErrorTitle": "Couldn’t load skills",
+    "noMatch": "No skills match “{q}”."
   },
   "detail": {
     "crumbSkill": "Skill",
@@ -28,7 +33,9 @@
     "notFound": {
       "title": "Skill not found",
       "body": "It may have been deleted."
-    }
+    },
+    "loadErrorTitle": "Couldn’t load this skill",
+    "disabled": "disabled"
   },
   "drawer": {
     "title": "Add a skill",
@@ -84,7 +91,8 @@
       "manual": "Manual",
       "extracted": "Extracted",
       "community": "Community",
-      "imported_url": "Imported"
+      "imported_url": "Imported",
+      "imported_file": "Imported file"
     }
   },
   "preview": {
@@ -96,6 +104,133 @@
     "untrustedNotice": "This skill came from an untrusted source. Its body is stored as data (delimiter-wrapped) and must be vetted before it is enabled for an agent.",
     "bodyLabel": "Skill body (Markdown)",
     "bodyHint": "Saving a changed body creates a new immutable version.",
+    "version": "v{version}",
+    "title": "Preview",
+    "hint": "Rendered as the reviewing agent receives it.",
+    "empty": "Nothing to preview — the body is empty."
+  },
+  "card": {
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "toggle": "Enable {name}"
+  },
+  "editor": {
+    "tabs": {
+      "config": "Config",
+      "preview": "Preview",
+      "stats": "Stats",
+      "versions": "Versions"
+    },
+    "leaveConfirm": "You have unsaved changes to this skill. Discard them?",
     "version": "v{version}"
+  },
+  "config": {
+    "title": "Configuration",
+    "enabled": "Enabled",
+    "name": "Name",
+    "nameInvalid": "Use lowercase letters, digits and dashes, starting with a letter or digit (max 64).",
+    "description": "Description",
+    "descriptionTooLong": "The description is {count} characters; the limit is {max}.",
+    "type": "Type",
+    "body": "Skill body",
+    "bodyHint": "The only text sent to the model. Editing the body is the entire skill — everything else is metadata.",
+    "bodyTooLong": "The body is {count} characters; the limit is {max}.",
+    "bodyEmpty": "The body can’t be empty.",
+    "versionNote": "Version note",
+    "versionNoteHint": "Optional — what changed in this version ({count} / {max}).",
+    "versionNotePlaceholder": "Tightened the rubric for error handling",
+    "versionNoteTooLong": "The note is {count} characters; the limit is {max}.",
+    "save": "Save skill",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "snapshotHint": "Saving snapshots the body as <b>v{version}</b>",
+    "savedAs": "Saved as v{version}",
+    "saved": "Saved",
+    "conflict": "This skill was changed elsewhere (now v{version}).",
+    "conflictReload": "Reload",
+    "conflictCopy": "Copy my draft",
+    "copied": "Your draft was copied to the clipboard.",
+    "nameTaken": "A skill with this name already exists.",
+    "saveFailed": "Couldn’t save: {message}",
+    "dangerTitle": "Delete skill",
+    "dangerBody": "Removes it from all agents. This can’t be undone.",
+    "delete": "Delete"
+  },
+  "body": {
+    "unsaved": "unsaved",
+    "tokens": "~{count} tokens",
+    "chars": "{count} / {max} chars",
+    "label": "Skill body editor"
+  },
+  "stats": {
+    "usedBy": "USED BY",
+    "agentsSuffix": "{count, plural, one { agent} other { agents}}",
+    "agentsUsing": "Agents using this skill",
+    "open": "Open",
+    "emptyTitle": "No usage yet",
+    "emptyBody": "This skill isn’t linked to any agent. Add it to an agent from the agent’s Skills tab."
+  },
+  "versions": {
+    "title": "Version history",
+    "count": "{count, plural, one {# version} other {# versions}}",
+    "hint": "Every save snapshots the body, so each run is reproducible against the exact text it used.",
+    "current": "Current",
+    "diff": "Diff",
+    "restore": "Restore",
+    "restoreConfirm": "Restore v{version}? This creates a new version with its body — history is kept.",
+    "restored": "Restored v{version} as v{newVersion}",
+    "identical": "Identical to the current body",
+    "dirtyBlocked": "Save or cancel your edits before restoring",
+    "noNote": "No note",
+    "loadError": "Could not load the version history."
+  },
+  "diff": {
+    "title": "v{from} → v{to} (current)",
+    "subtitle": "Read-only line diff against the current body.",
+    "identical": "No differences.",
+    "added": "{count} added",
+    "removed": "{count} removed",
+    "close": "Close"
+  },
+  "delete": {
+    "title": "Delete “{name}”?",
+    "body": "Removes it from all agents. This can’t be undone.",
+    "usedBy": "{count, plural, one {Linked to # agent:} other {Linked to # agents:}}",
+    "unused": "Not linked to any agent.",
+    "cancel": "Cancel",
+    "confirm": "Delete skill",
+    "deleting": "Deleting…",
+    "deleted": "Deleted “{name}”"
+  },
+  "create": {
+    "title": "Add a skill",
+    "subtitle": "Create a skill from scratch or import a Markdown file. A skill is review criteria — text only, never executed.",
+    "tabs": {
+      "scratch": "From scratch",
+      "file": "From file"
+    },
+    "name": "Name",
+    "nameHint": "Lowercase slug, e.g. pr-quality-rubric.",
+    "namePlaceholder": "pr-quality-rubric",
+    "description": "Description",
+    "descriptionPlaceholder": "What this skill makes the reviewer check",
+    "type": "Type",
+    "body": "Skill body (Markdown)",
+    "bodyPlaceholder": "# Rule\nDescribe what the reviewer should look for…",
+    "file": "Markdown file",
+    "fileHint": "Only .md or .txt, up to {max} characters. Imported skills start disabled until you vet them.",
+    "chooseFile": "Choose file…",
+    "fileLoaded": "Loaded {file} ({count} chars). Review the body before importing.",
+    "fileWrongType": "Only .md and .txt files can be imported.",
+    "fileTooLong": "This file is {count} characters; the limit is {max}.",
+    "fileTooLarge": "This file is too large to read.",
+    "fileReadFailed": "Could not read the file.",
+    "fileMissing": "Choose a file to import.",
+    "cancel": "Cancel",
+    "submit": "Create skill",
+    "submitImport": "Import skill",
+    "creating": "Creating…",
+    "created": "Created “{name}”",
+    "imported": "Imported “{name}” — disabled until you vet and enable it.",
+    "failed": "Couldn’t create the skill: {message}"
   }
 }

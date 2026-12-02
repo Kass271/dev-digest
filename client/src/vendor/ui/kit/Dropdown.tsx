@@ -9,7 +9,10 @@ function DropdownItem({ it, onClose }: { it: DropdownItemDef; onClose: () => voi
     <button
       onMouseEnter={() => setH(true)}
       onMouseLeave={() => setH(false)}
+      disabled={it.disabled}
+      aria-disabled={it.disabled || undefined}
       onClick={() => {
+        if (it.disabled) return;
         it.onClick?.();
         onClose();
       }}
@@ -21,12 +24,13 @@ function DropdownItem({ it, onClose }: { it: DropdownItemDef; onClose: () => voi
         padding: "8px 10px",
         borderRadius: 6,
         border: "none",
-        background: h ? "var(--bg-hover)" : "transparent",
+        background: h && !it.disabled ? "var(--bg-hover)" : "transparent",
+        opacity: it.disabled ? 0.5 : 1,
         color: it.muted ? "var(--text-secondary)" : "var(--text-primary)",
         fontSize: 14,
         fontWeight: 500,
         textAlign: "left",
-        cursor: "pointer",
+        cursor: it.disabled ? "not-allowed" : "pointer",
       }}
     >
       {I && <I size={14} style={{ color: "var(--text-muted)", flexShrink: 0 }} />}

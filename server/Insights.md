@@ -89,3 +89,21 @@
 - **Refers to:** "2026-12-01 - No transactions anywhere; the agent version bump races"
 - **Update:** new evidence
 - **Evidence:** In `server/src/modules/pulls/routes.ts:193-234`, one `try` wraps both the GitHub fetch and the delete-then-insert of `pr_files`/`pr_commits`. If an insert fails after the delete, the `catch` logs "GitHub … offline" and serves the persisted rows, which are now empty, as if that were normal. The DB failure is masked and the PR's files are lost until the next successful refresh. Two independent refactor plans found this on 2026-12-01.
+
+### 2026-12-02 - Linked agent skills are silently ignored at run time
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:191,427`, `server/src/platform/trace-builder.ts:61`, `server/src/modules/agents/repository.ts:148-165,229-235`
+- **Evidence:** `reviewPullRequest` is called without `skills` even though reviewer-core supports them (`reviewer-core/src/prompt.ts:88,109`), and the trace hard-codes `prompt_assembly.skills: null`. So `POST /agents/:id/skills` links rows that never reach a prompt. `setSkills` also doesn't bump the agent version, so the `agent_versions.config_json.skills` snapshot goes stale.
+- **Suggestion:** Load the enabled linked skills in order and pass them to the engine, record them in the trace, and bump the agent version when links change. This is planned in `server/Specs/skills.md` §5.3–5.4.
+
+### 2026-12-02 - Agent snapshot is not transaction-aware; skills spec relies on it inside a transaction
+- **Category:** Problem
+- **Where:** `server/src/modules/agents/repository.ts:148-165` (`snapshotVersion`), `:204-207` (`skillIdsForAgent`), `server/Specs/skills.md` F6, F8, §5.3
+- **Evidence:** `snapshotVersion` reads the links through `this.db` and inserts with `onConflictDoNothing`. The spec wants skill delete and `setSkills` to bump agent versions "in one transaction". Called as-is from a transaction, the snapshot would read the links from before the uncommitted delete, or be dropped silently on a version conflict. The FK cascade also removes `agent_skills` rows, so the affected agent ids are gone unless they are selected before the delete.
+- **Suggestion:** Add one `bumpVersionAndSnapshot(tx, agentId)` to the agents repository (atomic `version = version + 1 … returning`, links read through `tx`), and use it from agent update, `setSkills` and skill delete. Collect the affected agent ids before deleting the skill.
+
+### 2026-12-02 - Skills specs disagree on the import size limit; no total skills budget per run
+- **Category:** Contradiction
+- **Where:** `client/Specs/skills.md` §4 (import: up to 100 KB), `server/Specs/skills.md` N4 (`body` 1–20,000 chars), `reviewer-core/src/review/run.ts:172` (also recorded in `client/Insights.md` and `reviewer-core/Insights.md`)
+- **Evidence:** A file between 20,000 chars and 100 KB passes the client check and is then rejected by the server with 422. Separately, the spec limits one body but not the number of linked skills or their total size, and in map-reduce mode `assemblePrompt` runs once per file with the same `promptParts`, so the skills text is sent in every call.
+- **Suggestion:** Use one shared limit for import and body. Add a cap on skills per agent and on total skill characters, and write a run-log event when the cap is hit.
