@@ -1,0 +1,484 @@
+{
+ "name": "Skills for review agents \u2014 Skills Lab, import safety, agent skills, run trace, control experiment",
+ "spec": [
+  "server/Specs/skills.md",
+  "client/Specs/skills.md"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "evidence",
+   "title": "1 \u00b7 pr-self-review: auto-trigger disabled, run manually, frontend + backend skills loaded",
+   "subtitle": "Real files read at record time: the skill's frontmatter and the report of the manual /pr-self-review run on this branch.",
+   "items": [
+    {
+     "file": ".claude/skills/pr-self-review/SKILL.md",
+     "label": "frontmatter",
+     "match": "^(---|name:|disable-model-invocation:)",
+     "max": 4
+    },
+    {
+     "file": ".claude/pr-self-review/feat_skills/5abef6f544d9dbe9815032dba5753e711f6b512a.md",
+     "label": "report of the manual run",
+     "match": "^(## Self-review|`feat/skills`|Checks:|Skills applied:)"
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "disable-model-invocation: true \u2192 only a user typing /pr-self-review starts it. Skills applied: frontend (frontend-architecture, react, next) + backend (onion, fastify, drizzle, postgres)"
+  },
+  {
+   "do": "pause",
+   "ms": 7000
+  },
+  {
+   "do": "goto",
+   "path": "/skills"
+  },
+  {
+   "do": "waitText",
+   "text": "pr-quality-rubric"
+  },
+  {
+   "do": "caption",
+   "text": "2 \u00b7 Skills Lab \u2014 create a skill from scratch in the UI"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Skill"
+  },
+  {
+   "do": "click",
+   "text": "Create from scratch",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "label": "Name",
+   "exact": true,
+   "value": "error-leak-rubric"
+  },
+  {
+   "do": "fill",
+   "label": "Description",
+   "exact": true,
+   "value": "API handlers must not leak internals in errors."
+  },
+  {
+   "do": "fill",
+   "placeholder": "# Rule",
+   "value": "# Error leak rubric\n\n- Flag handlers that send raw err.message or stack traces to the client."
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create skill"
+  },
+  {
+   "do": "waitText",
+   "text": "Saving snapshots the body as",
+   "note": "editor of the new skill is open"
+  },
+  {
+   "do": "caption",
+   "text": "Created (v1). Now edit the body in the editor and save with a version note"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "fill",
+   "label": "Skill body editor",
+   "append": true,
+   "value": "\n- 5xx response bodies must be generic."
+  },
+  {
+   "do": "fill",
+   "label": "Version note",
+   "value": "Added 5xx rule"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save skill"
+  },
+  {
+   "do": "waitText",
+   "text": "Saved as v2"
+  },
+  {
+   "do": "click",
+   "text": "Versions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Added 5xx rule"
+  },
+  {
+   "do": "caption",
+   "text": "Edit saved as v2 \u2014 every body change is an immutable version with its note"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Skill"
+  },
+  {
+   "do": "click",
+   "text": "Import from file",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "3 \u00b7 Import a .md file containing <script>, <img onerror>, a remote image and a javascript: link"
+  },
+  {
+   "do": "upload",
+   "testId": "skill-file-input",
+   "name": "untrusted-demo.md",
+   "content": "# Untrusted Demo Rubric\n\nFlag handlers that return raw database errors to the client.\n\n<script>window.__pwned = 'script'; alert('pwned')</script>\n<img src=\"http://127.0.0.1:9/raw.png\" onerror=\"window.__pwned='img'\">\n![tracker](http://127.0.0.1:9/md.png)\n\n[docs](javascript:alert('link'))\n\nUNTRUSTED-IMPORT-MARKER\n"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Loaded .* chars"
+  },
+  {
+   "do": "caption",
+   "text": "Preview step: the body is shown as plain text to review before importing"
+  },
+  {
+   "do": "pause",
+   "ms": 3500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Import skill"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "Preview",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "UNTRUSTED-IMPORT-MARKER"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "checkNoExec"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "caption",
+   "text": "Imported skills start DISABLED with \u201cneeds vetting\u201d \u2014 a skill is configuration text only"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "goto",
+   "path": "/agents"
+  },
+  {
+   "do": "caption",
+   "text": "4 \u00b7 Create a new agent and attach skills to it"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Agent"
+  },
+  {
+   "do": "click",
+   "text": "Create from scratch",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "placeholder": "Security Reviewer",
+   "value": "Skills Demo Reviewer"
+  },
+  {
+   "do": "select",
+   "within": "dialog",
+   "role": "combobox",
+   "nth": 0,
+   "value": "openrouter"
+  },
+  {
+   "do": "fill",
+   "within": "dialog",
+   "role": "textbox",
+   "nth": 2,
+   "value": "deepseek/deepseek-v4-flash"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create agent"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "tab=config"
+  },
+  {
+   "do": "click",
+   "text": "Skills",
+   "exact": true,
+   "within": "main"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach error-leak-rubric"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach untrusted-demo-rubric"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach secret-leakage-gate"
+  },
+  {
+   "do": "caption",
+   "text": "3 skills attached in order; the imported one is disabled \u2192 skipped at run time"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save skills"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Skills saved \\(agent v\\d+\\)"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls"
+  },
+  {
+   "do": "click",
+   "text": "Add rate limiting to public API endpoints"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/482"
+  },
+  {
+   "do": "caption",
+   "text": "5 \u00b7 Run a real review on PR #482 with the new agent (OpenRouter \u00b7 deepseek-v4-flash)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run Review"
+  },
+  {
+   "do": "pause",
+   "ms": 800
+  },
+  {
+   "do": "click",
+   "text": "Skills Demo Reviewer",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\$\\d+\\.\\d{2,3}$",
+   "timeout": 240000,
+   "note": "run finished (cost badge)"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Open run trace & logs"
+  },
+  {
+   "do": "waitText",
+   "text": "error-leak-rubric v2"
+  },
+  {
+   "do": "caption",
+   "text": "Trace config: Skills = error-leak-rubric v2 + secret-leakage-gate v1 \u2014 the disabled imported skill is NOT there"
+  },
+  {
+   "do": "pause",
+   "ms": 4500
+  },
+  {
+   "do": "click",
+   "text": "Prompt assembly",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Skills (dynamic)"
+  },
+  {
+   "do": "click",
+   "within": "dialog",
+   "text": "expand",
+   "exact": true,
+   "nth": 1,
+   "note": "expand the Skills block"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "<skill name=\"error-leak-rubric\" version=\"2\">"
+  },
+  {
+   "do": "caption",
+   "text": "Prompt assembly: each enabled skill is its own <skill> block (escaped, criteria only \u2014 never executed)"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "text": "log",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Loaded 2 skill\\(s\\)"
+  },
+  {
+   "do": "caption",
+   "text": "Run log: \u201cLoaded 2 skill(s) \u2026 error-leak-rubric, secret-leakage-gate\u201d \u2014 untrusted-demo-rubric (disabled) skipped"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "press",
+   "key": "Escape"
+  },
+  {
+   "do": "caption",
+   "text": "6 \u00b7 Control experiment: scripts/verify-skills.mjs \u2014 same agent, only the enabled skills vary (runs A, B, C)"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    "scripts/verify-skills.mjs",
+    ".claude/skills/feature-demo-pr/out/skills-verify"
+   ]
+  },
+  {
+   "do": "evidence",
+   "title": "6 \u00b7 Control experiment (scripts/verify-skills.mjs, run during this recording)",
+   "subtitle": "A: 2 skills enabled + 1 disabled \u00b7 B: one of them disabled \u00b7 C: same config as A \u2192 identical skills block.",
+   "items": [
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-A.json",
+     "label": "run A",
+     "match": "\"(loaded_log|status)\":",
+     "max": 2
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-B.json",
+     "label": "run B (control: one skill disabled)",
+     "match": "\"(loaded_log|status)\":",
+     "max": 2
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-C.json",
+     "label": "run C (same as A)",
+     "match": "\"(loaded_log|status)\":",
+     "max": 2
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/report.json",
+     "label": "all checks",
+     "match": "\"(name|ok)\":",
+     "max": 24
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "Reproducible: same config \u2192 byte-identical skills block; disabling a skill removes exactly its block"
+  },
+  {
+   "do": "pause",
+   "ms": 8000
+  },
+  {
+   "do": "caption",
+   "text": "Skills for review agents \u2014 done"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  }
+ ]
+}
