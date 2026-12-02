@@ -10,6 +10,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|mcp__.*pull_request.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-self-review-gate.py\"",
+            "timeout": 90
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [

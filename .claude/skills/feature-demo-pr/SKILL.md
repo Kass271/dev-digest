@@ -84,6 +84,8 @@ before continuing. If a step fails, report it — do not fake or stitch footage.
 git commit -m "<type>: <feature summary>"      # include attribution lines if required
 git push -u origin feature/<slug>
 gh pr create --base main --title "<title>" --body-file <filled template>
+# NOTE: the pr-self-review gate refuses `gh pr create` without a fresh passing report.
+# Run /pr-self-review first; paste its .md into the PR body as the "Self-review" section.
 gh pr comment <number> --body "<how the demo was recorded: flow file, stack, real LLM run, model>"
 ```
 

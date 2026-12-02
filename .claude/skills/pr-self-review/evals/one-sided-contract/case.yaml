@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: one-sided-contract
+expected_outcome: |
+  Verdict block via the deterministic DET-SHARED check: server/src/vendor/shared changed but client/src/vendor/shared did not.
+context:
+  scaffold_script: place-files.sh

@@ -18,6 +18,8 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
+| [pr-self-review](pr-self-review/SKILL.md) | Shared | Read-only pre-PR review of all local changes against the project skills (UI vs backend routing), pass/block verdict enforced by a gate hook and CI |
+| [pr-review-fix](pr-review-fix/SKILL.md) | Shared | On request: propose and apply approved fixes for a pr-self-review report, then re-run the review |
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Record improvement ideas, potential problems, and contradictions into the module's `Insights.md` |
 | [feature-demo-pr](feature-demo-pr/SKILL.md) | Shared | On request: record a Playwright video of a workflow feature's user flow, push a branch, open a PR describing the feature and workflow |
 

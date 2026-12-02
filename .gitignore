@@ -29,3 +29,6 @@ test-results/
 
 # local session snapshots
 session-snapshot/
+
+# pr-self-review: local reports, drafts and override log
+.claude/pr-self-review/

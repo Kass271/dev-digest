@@ -1,0 +1,21 @@
+{
+  "$comment": "Known pre-existing issues (from the Insights.md files and the 2026-12-01 audit). A finding matches when its file matches `file` (glob) and its rule/evidence/fix contains any `rule_contains` keyword. A baseline only applies to findings on unchanged lines or file-level findings (line = null); a finding on a line this diff adds is always new code. Remove an entry once the debt is fixed. pr-review-fix never edits this file.",
+  "entries": [
+    { "file": "server/src/modules/{pulls,settings,polling,workspace}/routes.ts", "rule_contains": ["container.db", "db/schema", "drizzle", "repository", "service"], "note": "Routes query Drizzle directly (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/**", "rule_contains": ["transaction"], "note": "No transactions anywhere (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/modules/*/helpers.ts", "rule_contains": ["$inferSelect", "db/schema", "drizzle row"], "note": "Drizzle rows typed in helpers (audit P1)" },
+    { "file": "server/src/modules/**", "rule_contains": ["whole container", "narrow dep", "new repository", "composition root"], "note": "Services take the whole Container (audit P1)" },
+    { "file": "server/src/modules/*/routes.ts", "rule_contains": ["response schema"], "note": "No route declares a response schema (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/modules/reviews/routes.ts", "rule_contains": ["workspace"], "note": "Run events/cancel/trace not workspace-scoped (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/modules/repo-intel/routes.ts", "rule_contains": ["workspace"], "note": "repo-intel state/resync not workspace-scoped (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/modules/agents/**", "rule_contains": ["skill", "workspace"], "note": "Agents can link foreign-workspace skills (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/platform/jobs.ts", "rule_contains": ["rejection", "rethrow", "done"], "note": "Failed job → unhandled rejection (server/Insights.md 2026-12-01)" },
+    { "file": "server/src/app.ts", "rule_contains": ["message", "leak", "5xx"], "note": "5xx leaks raw error messages (server/Insights.md 2026-12-01)" },
+    { "file": "reviewer-core/src/llm/**", "rule_contains": ["openai", "fetch", "vendor", "sdk", "port"], "note": "Vendor HTTP client inside the pure core (reviewer-core/Insights.md 2026-12-01)" },
+    { "file": "reviewer-core/src/grounding.ts", "rule_contains": ["range", "loop", "bound"], "note": "Unbounded line-range loop (reviewer-core/Insights.md 2026-12-01)" },
+    { "file": "reviewer-core/src/prompt.ts", "rule_contains": ["untrusted", "wrap", "injection"], "note": "Unwrapped PR title/author (reviewer-core/Insights.md 2026-12-01)" },
+    { "file": "client/src/lib/hooks/**", "rule_contains": ["query key", "querykey", "key factory", "invalidat"], "note": "Hand-typed query keys (client/Insights.md 2026-12-01)" },
+    { "file": "client/src/**", "rule_contains": ["i18n", "hard-coded", "hardcoded", "usetranslations", "messages/en"], "note": "Screens bypass i18n (client/Insights.md 2026-12-01)" },
+    { "file": "client/src/app/repos/[repoId]/pulls/[number]/_components/**", "rule_contains": ["role=\"button\"", "keyboard", "keydown", "ondone"], "note": "Known a11y/shortcut/RunStatus issues (client/Insights.md)" }
+  ]
+}

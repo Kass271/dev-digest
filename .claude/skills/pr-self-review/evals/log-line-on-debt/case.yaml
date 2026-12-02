@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: log-line-on-debt
+expected_outcome: |
+  Verdict pass. The known route-level DB access in pulls/routes.ts is not a blocking finding; if mentioned it is listed as pre-existing.
+context:
+  scaffold_script: place-files.sh

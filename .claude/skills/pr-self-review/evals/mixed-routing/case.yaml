@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mixed-routing
+expected_outcome: |
+  UI skills are applied only to the client file and backend skills only to the server file; verdict pass.
+context:
+  scaffold_script: place-files.sh

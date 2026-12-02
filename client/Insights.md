@@ -59,3 +59,9 @@
 - **Where:** `client/src/app/agents/[id]/page.tsx`, `client/src/app/page.tsx`, `client/src/app/onboarding/_components/AddRepoView/AddRepoView.tsx`, `[number]/_components/FindingsTab/FindingsTab.tsx:89-152`, `PrDetailHeader.tsx`, `ReviewRunAccordion.tsx`
 - **Evidence:** `client/AGENTS.md` says UI strings live in `messages/en/*.json`. Three screens never call `useTranslations`, and FindingsTab/PrDetail hard-code labels and hand-build plurals (`finding{s}`). The pulls page header also claims `?sort` lives in the URL (`pulls/page.tsx:1-2`), but `sort` is `useState`.
 - **Suggestion:** Migrate screen by screen to `t()` keys with ICU plurals, and either put `?sort` in search params or fix the comment.
+
+### 2026-12-01 - Skill and AGENTS.md disagree on where composed data hooks live
+- **Category:** Contradiction
+- **Where:** `.claude/skills/frontend-architecture/SKILL.md` §5 (hooks row: "colocated useX.ts, or src/lib/hooks/ when shared"), `client/AGENTS.md` ("Data only via hooks in src/lib/hooks/* → src/lib/api.ts")
+- **Evidence:** In frontend-architecture eval round 2 (place-new-feature), the with-skill run put `useRunComparison`, a hook that only combines `usePrReviews` and `usePrRuns`, in the route folder `pulls/[number]/compare/`. The baseline put it in `src/lib/hooks/reviews.ts`. Both readings are defensible from the docs as written.
+- **Suggestion:** Decide one rule and state it in both files. For example: hooks that call `api` or own a query key live in `src/lib/hooks`, and route-only hooks that only compose those hooks may be colocated.
