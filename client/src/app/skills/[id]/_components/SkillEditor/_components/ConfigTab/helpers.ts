@@ -1,16 +1,12 @@
-import { SKILL_LIMITS } from "../../../../../../../lib/skills";
-import { ApiError } from "../../../../../../../lib/api";
-import { isValidSkillName } from "../../../../../../../lib/skills";
+import { SKILL_LIMITS, validateSkillFields, type SkillFieldErrors } from "@/lib/skills";
+import { ApiError } from "@/lib/api";
 import type { SkillDraftFields } from "../../useSkillDraft";
 
-/** Field error keys (under `skills.config`) for the editor draft. */
-export function validateDraft(f: SkillDraftFields, versionNote: string) {
-  const errors: Partial<Record<"name" | "description" | "body" | "versionNote", string>> = {};
-  if (!isValidSkillName(f.name)) errors.name = "nameInvalid";
-  if (f.description.length > SKILL_LIMITS.DESCRIPTION_MAX) errors.description = "descriptionTooLong";
-  if (!f.body.trim()) errors.body = "bodyEmpty";
-  else if (f.body.length > SKILL_LIMITS.BODY_MAX_CHARS) errors.body = "bodyTooLong";
-  if (versionNote.length > SKILL_LIMITS.VERSION_NOTE_MAX) errors.versionNote = "versionNoteTooLong";
+/** Field error keys (under `skills.config`) for the editor draft. The version
+    note is validated only when the body changed (the note field shows only then). */
+export function validateDraft(f: SkillDraftFields, versionNote: string, bodyDirty: boolean) {
+  const errors: SkillFieldErrors & { versionNote?: string } = validateSkillFields(f);
+  if (bodyDirty && versionNote.length > SKILL_LIMITS.VERSION_NOTE_MAX) errors.versionNote = "versionNoteTooLong";
   return errors;
 }
 

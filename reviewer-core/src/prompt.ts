@@ -81,8 +81,10 @@ function sanitizeSkillName(name: string, i: number): string {
 }
 
 export function wrapSkill(skill: SkillInput): string {
+  // Sanitize here too (exported API): a raw name must never break the tag.
+  const name = sanitizeSkillName(skill.name, 0);
   const version = skill.version !== undefined ? ` version="${Math.trunc(skill.version)}"` : '';
-  return `<skill name="${skill.name}"${version}>\n${neutralizeFenceTags(skill.body)}\n</skill>`;
+  return `<skill name="${name}"${version}>\n${neutralizeFenceTags(skill.body)}\n</skill>`;
 }
 
 /**

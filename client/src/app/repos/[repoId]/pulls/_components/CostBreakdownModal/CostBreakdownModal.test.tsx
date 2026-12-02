@@ -47,7 +47,8 @@ describe("CostBreakdownModal", () => {
     expect(within(dialog).getByText("$0.020")).toBeInTheDocument();
     // footer: latest review = PR cost, all runs = 0.014 + 0.020, 1 unknown
     expect(within(dialog).getByText("Latest review")).toBeInTheDocument();
-    expect(within(dialog).getByText("$0.034")).toBeInTheDocument();
+    expect(within(dialog).getByText("$0.034")).toHaveAttribute("title", "All runs");
+    expect(within(dialog).getByText("$0.020")).toHaveAttribute("title", "Cost of this review");
     expect(within(dialog).getByText(/3 runs · 1 with unknown cost/)).toBeInTheDocument();
   });
 

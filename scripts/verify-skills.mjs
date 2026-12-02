@@ -38,6 +38,13 @@ const { chromium } = createRequire(join(SKILL_DIR, 'package.json'))('playwright'
 const BASE = process.env.BASE;
 const API = process.env.NEXT_PUBLIC_API_BASE;
 if (!BASE || !API) throw new Error('BASE / NEXT_PUBLIC_API_BASE not set (run via stack.sh)');
+// Refuse anything but the isolated demo stack: this script creates skills and
+// agents and spends LLM tokens, so it must never hit the dev API/DB (:3001).
+const ISOLATED_API_PORT = process.env.DEMO_API_PORT ?? '3121';
+const ISOLATED_DB_PORT = process.env.DEMO_PG_PORT ?? '5441';
+if (new URL(API).port !== ISOLATED_API_PORT || !(process.env.DATABASE_URL ?? '').includes(`:${ISOLATED_DB_PORT}/`)) {
+  throw new Error(`refusing: API ${API} / DATABASE_URL is not the isolated demo stack (run via stack.sh)`);
+}
 const OUT = resolve(process.argv[2] ?? 'out/verify-skills');
 mkdirSync(OUT, { recursive: true });
 

@@ -33,7 +33,7 @@ describe("SkillCard", () => {
     const onToggle = vi.fn();
     const onClick = vi.fn();
     renderWithProviders(<SkillCard skill={SKILL} onToggle={onToggle} onClick={onClick} />);
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("switch", { name: "Enable pr-quality-rubric" }));
     expect(onToggle).toHaveBeenCalledWith(false);
     expect(onClick).not.toHaveBeenCalled();
   });

@@ -8,8 +8,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, ErrorState, Skeleton } from "@devdigest/ui";
 import type { SkillDetail, SkillVersion } from "@devdigest/shared";
-import { useRestoreSkillVersion, useSkillVersions } from "../../../../../../../lib/hooks/skills";
-import { useToast } from "../../../../../../../lib/toast";
+import { useRestoreSkillVersion, useSkillVersions } from "@/lib/hooks/skills";
+import { useToast } from "@/lib/toast";
 import { VersionDiff } from "../VersionDiff";
 import { s } from "./styles";
 

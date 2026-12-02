@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Icon, Toggle } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { SkillTypePill, SkillTypeTile } from "../../../../../../components/skill-type-pill";
-import { SKILL_SOURCE } from "../../../../../../lib/skills";
+import { SKILL_SOURCE } from "@/lib/skills";
 import { s } from "./styles";
 
 export function SkillCard({
@@ -47,7 +47,7 @@ export function SkillCard({
         </span>
         {onToggle && (
           <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-            <Toggle on={skill.enabled} onChange={onToggle} size={14} />
+            <Toggle on={skill.enabled} onChange={onToggle} size={14} ariaLabel={t("listItem.toggle", { name: skill.name })} />
           </div>
         )}
       </div>

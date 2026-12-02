@@ -1,7 +1,6 @@
 /* Pure helpers for the agent SkillsTab: ordering, filtering and the prompt budget. */
 import type { Skill } from "@devdigest/shared";
-import { SKILL_LIMITS } from "../../../../../../../lib/skills";
-import { estimateTokens } from "../../../../../../../lib/skills";
+import { SKILL_LIMITS, estimateTokens } from "@/lib/skills";
 
 /** Dedupe while keeping first occurrence order (the payload is built from a Set). */
 export function uniqueIds(ids: readonly string[]): string[] {

@@ -5,8 +5,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Icon } from "@devdigest/ui";
-import { SKILL_LIMITS } from "../../../../../../../lib/skills";
-import { estimateTokens } from "../../../../../../../lib/skills";
+import { SKILL_LIMITS, estimateTokens } from "@/lib/skills";
 import { s, LINE_HEIGHT } from "./styles";
 
 export function BodyEditor({

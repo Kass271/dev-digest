@@ -7,7 +7,7 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { EmptyState, ErrorState, Icon, Skeleton } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { useSkills, useToggleSkill } from "../../../../lib/hooks/skills";
+import { useSkills, useToggleSkill } from "@/lib/hooks/skills";
 import type { CreateMode } from "../../constants";
 import { AddSkillMenu } from "../AddSkillMenu";
 import { CreateSkillDrawer } from "../CreateSkillDrawer";

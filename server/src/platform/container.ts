@@ -24,7 +24,7 @@ import { estimateCost } from '../adapters/llm/pricing.js';
 import { PriceBook } from './price-book.js';
 import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
-import { SkillsRepository } from '../modules/skills/repository.js';
+import { SkillsService } from '../modules/skills/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -72,7 +72,7 @@ export class Container {
   // runs). Constructed here, in the composition root, so consuming modules use
   // `container.agentsRepo` instead of reaching into another module's folder.
   private _agentsRepo?: AgentsRepository;
-  private _skillsRepo?: SkillsRepository;
+  private _skills?: SkillsService;
   private _reviewRepo?: ReviewRepository;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
@@ -100,9 +100,9 @@ export class Container {
     return (this._agentsRepo ??= new AgentsRepository(this.db));
   }
 
-  /** Skills repository — the review run reads an agent's effective skills here. */
-  get skillsRepo(): SkillsRepository {
-    return (this._skillsRepo ??= new SkillsRepository(this.db));
+  /** Skills service facade — other modules (the review run) read skills here, never the repository. */
+  get skills(): SkillsService {
+    return (this._skills ??= new SkillsService(this));
   }
 
   get reviewRepo(): ReviewRepository {

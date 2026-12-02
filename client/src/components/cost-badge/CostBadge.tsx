@@ -16,14 +16,14 @@ export function CostBadge({
   size = "sm",
   muted,
   onClick,
-  label = "Cost of this review",
+  label,
 }: {
   usd: number | null | undefined;
   size?: "sm" | "lg";
   muted?: boolean;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  /** Tooltip / accessible label. */
-  label?: string;
+  /** Tooltip / accessible label (a translated string; required — no English default). */
+  label: string;
 }) {
   const text = formatCost(usd);
   if (text == null) {

@@ -184,17 +184,26 @@ export async function saveRunTrace(db: Db, runId: string, trace: RunTrace): Prom
     .onConflictDoUpdate({ target: t.runTraces.runId, set: { trace } });
 }
 
-export async function getRunTrace(db: Db, runId: string): Promise<RunTrace | undefined> {
-  const [row] = await db.select().from(t.runTraces).where(eq(t.runTraces.runId, runId));
+/**
+ * A run's trace, workspace-scoped: `run_traces` has no workspace column, so
+ * ownership comes from the joined `agent_runs` row. A run of another
+ * workspace → undefined (route → 404). The joined row also provides the cost
+ * fallback for traces written before cost tracking (no stats.cost_usd).
+ */
+export async function getRunTrace(
+  db: Db,
+  workspaceId: string,
+  runId: string,
+): Promise<RunTrace | undefined> {
+  const [row] = await db
+    .select({ trace: t.runTraces.trace, costUsd: t.agentRuns.costUsd })
+    .from(t.runTraces)
+    .innerJoin(t.agentRuns, eq(t.agentRuns.id, t.runTraces.runId))
+    .where(and(eq(t.runTraces.runId, runId), eq(t.agentRuns.workspaceId, workspaceId)));
   if (!row) return undefined;
   const trace = row.trace as RunTrace;
-  // Traces written before cost tracking have no stats.cost_usd — fall back to the run row.
   if (trace.stats && trace.stats.cost_usd === undefined) {
-    const [run] = await db
-      .select({ costUsd: t.agentRuns.costUsd })
-      .from(t.agentRuns)
-      .where(eq(t.agentRuns.id, runId));
-    return { ...trace, stats: { ...trace.stats, cost_usd: run?.costUsd ?? null } };
+    return { ...trace, stats: { ...trace.stats, cost_usd: row.costUsd ?? null } };
   }
   return trace;
 }

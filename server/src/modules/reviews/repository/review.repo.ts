@@ -141,3 +141,36 @@ export async function setFindingDismissed(
     .returning();
   return row;
 }
+
+/**
+ * Latest review (kind 'review') per PR with the cost of the run behind it —
+ * ONE query (left join agent_runs), workspace-scoped on both tables. Rows are
+ * newest-first, so the first row seen per PR is its latest review.
+ */
+export async function latestReviewSummaries(
+  db: Db,
+  workspaceId: string,
+  prIds: string[],
+): Promise<Map<string, { score: number | null; costUsd: number | null }>> {
+  const out = new Map<string, { score: number | null; costUsd: number | null }>();
+  if (prIds.length === 0) return out;
+  const rows = await db
+    .select({ prId: t.reviews.prId, score: t.reviews.score, costUsd: t.agentRuns.costUsd })
+    .from(t.reviews)
+    .leftJoin(
+      t.agentRuns,
+      and(eq(t.agentRuns.id, t.reviews.runId), eq(t.agentRuns.workspaceId, workspaceId)),
+    )
+    .where(
+      and(
+        eq(t.reviews.workspaceId, workspaceId),
+        inArray(t.reviews.prId, prIds),
+        eq(t.reviews.kind, 'review'),
+      ),
+    )
+    .orderBy(desc(t.reviews.createdAt));
+  for (const r of rows) {
+    if (!out.has(r.prId)) out.set(r.prId, { score: r.score, costUsd: r.costUsd ?? null });
+  }
+  return out;
+}

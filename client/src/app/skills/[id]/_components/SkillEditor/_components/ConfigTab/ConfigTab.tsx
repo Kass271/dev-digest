@@ -7,11 +7,10 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Button, FormField, Icon, SelectInput, TextInput, Toggle } from "@devdigest/ui";
 import type { SkillDetail, SkillType } from "@devdigest/shared";
-import { SKILL_LIMITS } from "../../../../../../../lib/skills";
-import { ApiError } from "../../../../../../../lib/api";
-import { useReloadSkill, useToggleSkill, useUpdateSkill } from "../../../../../../../lib/hooks/skills";
-import { useToast } from "../../../../../../../lib/toast";
-import { SKILL_TYPE, SKILL_TYPES } from "../../../../../../../lib/skills";
+import { SKILL_LIMITS, SKILL_TYPE, SKILL_TYPES } from "@/lib/skills";
+import { ApiError } from "@/lib/api";
+import { useReloadSkill, useToggleSkill, useUpdateSkill } from "@/lib/hooks/skills";
+import { useToast } from "@/lib/toast";
 import type { SkillDraft } from "../../useSkillDraft";
 import { BodyEditor } from "../BodyEditor";
 import { DeleteSkillDialog } from "../DeleteSkillDialog";
@@ -37,7 +36,7 @@ export function ConfigTab({
   const [deleting, setDeleting] = React.useState(false);
 
   const { fields, base, versionNote } = draft;
-  const errors = validateDraft(fields, versionNote);
+  const errors = validateDraft(fields, versionNote, draft.bodyDirty);
   const invalid = Object.keys(errors).length > 0;
   const nextVersion = base.version + 1;
 
@@ -68,10 +67,14 @@ export function ConfigTab({
   };
 
   const doReload = async () => {
-    const fresh = await reload(skill.id);
-    draft.rebase(fresh);
-    setConflict(null);
-    setSaveError(null);
+    try {
+      const fresh = await reload(skill.id);
+      draft.rebase(fresh);
+      setConflict(null);
+      setSaveError(null);
+    } catch (err) {
+      setSaveError(t("config.saveFailed", { message: err instanceof Error ? err.message : String(err) }));
+    }
   };
 
   const copyAndReload = async () => {
@@ -97,7 +100,12 @@ export function ConfigTab({
         </Badge>
         <label style={s.enabledLabel}>
           {t("config.enabled")}
-          <Toggle on={skill.enabled} onChange={(enabled) => toggle.mutate({ id: skill.id, enabled })} size={16} />
+          <Toggle
+            on={skill.enabled}
+            onChange={(enabled) => toggle.mutate({ id: skill.id, enabled })}
+            size={16}
+            ariaLabel={t("config.enabled")}
+          />
         </label>
       </div>
 

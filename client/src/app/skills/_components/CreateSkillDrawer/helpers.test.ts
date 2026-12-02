@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkFile, checkText, nameFromHeading, validateSkillForm } from "./helpers";
+import { checkFile, checkText, nameFromHeading } from "./helpers";
 
 describe("CreateSkillDrawer helpers", () => {
   it("accepts only .md / .txt and guards huge files", () => {
@@ -17,14 +17,5 @@ describe("CreateSkillDrawer helpers", () => {
   it("slugifies the first heading", () => {
     expect(nameFromHeading("text\n## No Then Chains ##\n# Later")).toBe("no-then-chains");
     expect(nameFromHeading("no heading here")).toBe("");
-  });
-
-  it("validates name, description and body", () => {
-    expect(validateSkillForm({ name: "ok-name", description: "", body: "x" })).toEqual({});
-    expect(validateSkillForm({ name: "Bad", description: "d".repeat(501), body: " " })).toEqual({
-      name: "nameInvalid",
-      description: "descriptionTooLong",
-      body: "bodyEmpty",
-    });
   });
 });

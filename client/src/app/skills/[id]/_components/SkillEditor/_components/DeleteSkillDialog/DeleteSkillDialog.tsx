@@ -6,8 +6,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Icon, Modal } from "@devdigest/ui";
 import type { SkillDetail } from "@devdigest/shared";
-import { useDeleteSkill } from "../../../../../../../lib/hooks/skills";
-import { useToast } from "../../../../../../../lib/toast";
+import { useDeleteSkill } from "@/lib/hooks/skills";
+import { useToast } from "@/lib/toast";
 import { s } from "./styles";
 
 export function DeleteSkillDialog({

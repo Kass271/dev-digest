@@ -57,6 +57,20 @@ describe("CreateSkillDrawer", () => {
     expect(await screen.findByText("Only .md and .txt files can be imported.")).toBeInTheDocument();
   });
 
+  it("a bad file does not block a valid from-scratch form after switching modes", async () => {
+    const { calls } = mockFetch({ "POST /skills": reply(201, CREATED) });
+    const onCreated = vi.fn();
+    renderWithProviders(<CreateSkillDrawer initialMode="file" onClose={() => {}} onCreated={onCreated} />);
+    upload(new File(["MZ"], "evil.exe", { type: "application/octet-stream" }));
+    await screen.findByText("Only .md and .txt files can be imported.");
+    fireEvent.click(screen.getByText("From scratch"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "my-skill" } });
+    fireEvent.change(screen.getByPlaceholderText(/Describe what the reviewer/), { target: { value: "# x" } });
+    fireEvent.click(screen.getByText("Create skill"));
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    expect(calls[0]).toMatchObject({ method: "POST", body: { source: "manual" } });
+  });
+
   it("rejects a file whose text is over 20,000 chars, with the actual length", async () => {
     mockFetch({});
     renderWithProviders(<CreateSkillDrawer initialMode="file" onClose={() => {}} onCreated={() => {}} />);

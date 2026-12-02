@@ -173,7 +173,15 @@ export class ReviewService {
     );
   }
 
-  async getRunTrace(runId: string): Promise<RunTrace | undefined> {
-    return this.repo.getRunTrace(runId);
+  async getRunTrace(workspaceId: string, runId: string): Promise<RunTrace | undefined> {
+    return this.repo.getRunTrace(workspaceId, runId);
+  }
+
+  /** Latest review score + its run cost per PR (PR list), workspace-scoped. */
+  async latestReviewSummaries(
+    workspaceId: string,
+    prIds: string[],
+  ): Promise<Map<string, { score: number | null; costUsd: number | null }>> {
+    return this.repo.latestReviewSummaries(workspaceId, prIds);
   }
 }

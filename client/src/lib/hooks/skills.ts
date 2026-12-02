@@ -177,7 +177,12 @@ export function useSetAgentSkills() {
     onSuccess: ({ links, agent }) => {
       qc.setQueryData(skillKeys.forAgent(agent.id), links);
       qc.setQueryData(agentKey(agent.id), agent);
+    },
+    // Runs on error too: setAgentSkills may have succeeded before getAgent failed,
+    // so the caches must never be left stale.
+    onSettled: (_data, error, { agentId }) => {
       invalidateSkills(qc);
+      if (error) qc.invalidateQueries({ queryKey: agentKey(agentId) });
     },
   });
 }

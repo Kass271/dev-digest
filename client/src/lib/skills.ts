@@ -63,3 +63,16 @@ export function slugifySkillName(text: string): string {
     .slice(0, SKILL_LIMITS.NAME_MAX)
     .replace(/-+$/g, "");
 }
+
+/** Field error keys (under `skills.config`) for a skill's name/description/body. */
+export type SkillFieldErrors = Partial<Record<"name" | "description" | "body", string>>;
+
+/** Name/description/body rules shared by the create drawer and the editor (same limits as the server). */
+export function validateSkillFields(f: { name: string; description: string; body: string }): SkillFieldErrors {
+  const errors: SkillFieldErrors = {};
+  if (!isValidSkillName(f.name)) errors.name = "nameInvalid";
+  if (f.description.length > SKILL_LIMITS.DESCRIPTION_MAX) errors.description = "descriptionTooLong";
+  if (!f.body.trim()) errors.body = "bodyEmpty";
+  else if (f.body.length > SKILL_LIMITS.BODY_MAX_CHARS) errors.body = "bodyTooLong";
+  return errors;
+}

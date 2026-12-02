@@ -81,6 +81,7 @@
   "listItem": {
     "needsVetting": "needs vetting",
     "vettingTitle": "Untrusted source — vet before enabling",
+    "toggle": "Enable {name}",
     "type": {
       "rubric": "rubric",
       "convention": "convention",

@@ -45,10 +45,10 @@ export function CostBreakdownModal({ pr, onClose }: { pr: PrMeta; onClose: () =>
         list.length > 0 ? (
           <div style={{ display: "flex", gap: 18, fontSize: 12.5, alignItems: "center", flexWrap: "wrap" }}>
             <span>
-              {t("cost.modal.latest")} <CostBadge usd={pr.cost_usd} />
+              {t("cost.modal.latest")} <CostBadge usd={pr.cost_usd} label={t("cost.modal.latest")} />
             </span>
             <span>
-              {t("cost.modal.allRuns")} <CostBadge usd={known.length > 0 ? total : null} />{" "}
+              {t("cost.modal.allRuns")} <CostBadge usd={known.length > 0 ? total : null} label={t("cost.modal.allRuns")} />{" "}
               <span style={{ color: "var(--text-muted)" }}>
                 {t("cost.modal.runsCount", { count: list.length })}
                 {unknown > 0 ? ` · ${t("cost.modal.unknownCount", { count: unknown })}` : ""}
@@ -94,7 +94,7 @@ export function CostBreakdownModal({ pr, onClose }: { pr: PrMeta; onClose: () =>
                   {kTokens(r.tokens_in)}→{kTokens(r.tokens_out)}
                 </td>
                 <td style={{ ...cell, textAlign: "right" }}>
-                  <CostBadge usd={r.cost_usd} />
+                  <CostBadge usd={r.cost_usd} label={t("cost.badgeLabel")} />
                 </td>
               </tr>
             ))}

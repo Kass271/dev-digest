@@ -6,7 +6,7 @@
 
 import React from "react";
 import type { Skill, SkillType } from "@devdigest/shared";
-import type { UpdateSkillPatch } from "../../../../../lib/api";
+import type { UpdateSkillPatch } from "@/lib/api";
 
 export interface SkillDraftFields {
   name: string;

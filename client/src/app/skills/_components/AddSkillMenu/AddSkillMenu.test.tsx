@@ -15,7 +15,7 @@ describe("AddSkillMenu", () => {
     const idx = labels.map((l) => items.findIndex((x) => x?.includes(l)));
     expect(idx.every((i, k) => i >= 0 && (k === 0 || i > (idx[k - 1] ?? -1)))).toBe(true);
 
-    const url = screen.getByText("Import from URL").closest("button")!;
+    const url = screen.getByRole("button", { name: /Import from URL/ });
     expect(url).toBeDisabled();
     expect(screen.getAllByText("coming soon")).toHaveLength(2);
   });

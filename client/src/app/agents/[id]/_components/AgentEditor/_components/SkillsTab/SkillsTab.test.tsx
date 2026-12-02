@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import type { Agent, Skill } from "@devdigest/shared";
-import { renderWithProviders, mockFetch, type FetchCall } from "../../../../../../../test/render";
+import { renderWithProviders, makeQueryClient, mockFetch, reply, type FetchCall } from "../../../../../../../test/render";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -55,7 +55,7 @@ function setup(opts: { skills?: Skill[]; links?: ReturnType<typeof link>[]; agen
 }
 
 const row = (id: string) => screen.getByTestId(`agent-skill-${id}`);
-const check = (id: string) => fireEvent.click(row(id).querySelector('[role="checkbox"]')!);
+const check = (id: string) => fireEvent.click(screen.getByRole("checkbox", { name: `Attach skill-${id}` }));
 const saveBtn = () => screen.getByText("Save skills").closest("button")!;
 
 describe("Agent SkillsTab", () => {
@@ -88,6 +88,23 @@ describe("Agent SkillsTab", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeTruthy());
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ skill_ids: ["a", "b", "c"] });
     expect(await screen.findByText("Skills saved (agent v5)")).toBeInTheDocument();
+  });
+
+  it("still invalidates the agent cache when re-reading the agent fails after a successful save", async () => {
+    const { calls } = mockFetch({
+      "GET /skills": SKILLS,
+      "GET /agents/ag1/skills": [link("b", 0)],
+      "POST /agents/ag1/skills": (c: FetchCall) => (c.body as { skill_ids: string[] }).skill_ids.map((id, i) => link(id, i)),
+      "GET /agents/ag1": reply(500, { error: { code: "internal", message: "boom" } }),
+    });
+    const qc = makeQueryClient();
+    qc.setQueryData(["agent", "ag1"], AGENT);
+    renderWithProviders(<SkillsTab agent={AGENT} />, qc);
+    await screen.findByText("1 of 3 enabled");
+    check("a");
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(calls.some((c) => c.method === "GET" && c.path === "/agents/ag1")).toBe(true));
+    await waitFor(() => expect(qc.getQueryState(["agent", "ag1"])?.isInvalidated).toBe(true));
   });
 
   it("reorders by native drag and drop", async () => {

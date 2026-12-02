@@ -8,7 +8,7 @@ export function SkillsLayout({ list, children }: { list: React.ReactNode; childr
   return (
     <div style={s.wrap}>
       <aside style={s.list}>{list}</aside>
-      <main style={s.main}>{children}</main>
+      <section style={s.main}>{children}</section>
     </div>
   );
 }

@@ -183,6 +183,23 @@ d('Skills (Testcontainers pg)', () => {
     const one = await app.inject({ method: 'POST', url: `/agents/${agent.id}/skills`, payload: { skill_id: foreign!.id } });
     expect(one.statusCode).toBe(404);
 
+    // Every other path on a foreign skill is 404 too, and the row is untouched.
+    const fid = foreign!.id;
+    const foreignCalls = [
+      { method: 'PUT' as const, url: `/skills/${fid}`, payload: { expected_version: 1, body: 'pwned' } },
+      { method: 'PUT' as const, url: `/skills/${fid}`, payload: { enabled: false } },
+      { method: 'DELETE' as const, url: `/skills/${fid}` },
+      { method: 'GET' as const, url: `/skills/${fid}/versions` },
+      { method: 'GET' as const, url: `/skills/${fid}/versions/1` },
+      { method: 'POST' as const, url: `/skills/${fid}/versions/1/restore`, payload: { expected_version: 1 } },
+    ];
+    for (const c of foreignCalls) {
+      const r = await app.inject(c);
+      expect(r.statusCode, `${c.method} ${c.url}`).toBe(404);
+    }
+    const [after] = await pg.handle.db.select().from(t.skills).where(eq(t.skills.id, fid));
+    expect(after).toMatchObject({ body: 'x', enabled: true, version: 1 });
+
     const s = await createSkill(app);
     const dup = await app.inject({ method: 'POST', url: `/agents/${agent.id}/skills`, payload: { skill_ids: [s.id, s.id] } });
     expect(dup.statusCode).toBe(422);
@@ -191,6 +208,20 @@ d('Skills (Testcontainers pg)', () => {
     for (let i = 0; i < 13; i++) many.push((await createSkill(app)).id);
     const over = await app.inject({ method: 'POST', url: `/agents/${agent.id}/skills`, payload: { skill_ids: many } });
     expect(over.statusCode).toBe(422);
+    await app.close();
+  });
+
+  it('run trace is workspace-scoped: a run of another workspace → 404', async () => {
+    const app = await makeApp();
+    const db = pg.handle.db;
+    const [otherWs] = await db.insert(t.workspaces).values({ name: uniq('trace-other') }).returning();
+    const [run] = await db.insert(t.agentRuns).values({ workspaceId: otherWs!.id, status: 'done' }).returning();
+    await db.insert(t.runTraces).values({
+      runId: run!.id,
+      trace: { config: { agent: 'x', model: 'm' }, stats: { duration_ms: 0, tokens_in: 0, tokens_out: 0, findings: 0, grounding: '' }, prompt_assembly: { system: 's', skills: null, memory: null, specs: null, user: '' }, tool_calls: [], raw_output: '', memory_pulled: [], specs_read: [], log: [] },
+    });
+    const res = await app.inject({ method: 'GET', url: `/runs/${run!.id}/trace` });
+    expect(res.statusCode).toBe(404);
     await app.close();
   });
 

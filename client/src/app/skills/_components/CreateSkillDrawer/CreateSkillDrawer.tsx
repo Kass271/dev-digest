@@ -7,13 +7,12 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Drawer, FormField, SelectInput, Tabs, Textarea, TextInput } from "@devdigest/ui";
 import type { Skill, SkillType } from "@devdigest/shared";
-import { SKILL_LIMITS } from "../../../../lib/skills";
-import { useCreateSkill } from "../../../../lib/hooks/skills";
-import { ApiError } from "../../../../lib/api";
-import { useToast } from "../../../../lib/toast";
-import { SKILL_TYPE, SKILL_TYPES } from "../../../../lib/skills";
+import { SKILL_LIMITS, SKILL_TYPE, SKILL_TYPES, validateSkillFields } from "@/lib/skills";
+import { useCreateSkill } from "@/lib/hooks/skills";
+import { ApiError } from "@/lib/api";
+import { useToast } from "@/lib/toast";
 import type { CreateMode } from "../../constants";
-import { checkFile, checkText, nameFromHeading, readFileAsText, validateSkillForm, type FileError } from "./helpers";
+import { checkFile, checkText, nameFromHeading, readFileAsText, type FileError } from "./helpers";
 import { s } from "./styles";
 
 export function CreateSkillDrawer({
@@ -37,9 +36,9 @@ export function CreateSkillDrawer({
   const [fileError, setFileError] = React.useState<FileError | null>(null);
   const [touched, setTouched] = React.useState(false);
 
-  const errors = validateSkillForm({ name, description, body });
+  const errors = validateSkillFields({ name, description, body });
   const fileMissing = mode === "file" && !fileName;
-  const invalid = Object.keys(errors).length > 0 || fileMissing || !!fileError;
+  const invalid = Object.keys(errors).length > 0 || (mode === "file" && (fileMissing || !!fileError));
 
   const onFile = async (file: File | undefined) => {
     setFileError(null);

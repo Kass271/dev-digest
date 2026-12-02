@@ -112,6 +112,22 @@ describe("ConfigTab", () => {
     expect(writeText).toHaveBeenCalledWith("mine");
   });
 
+  it("a failed Reload shows the inline error and keeps the banner", async () => {
+    mockFetch({
+      "PUT /skills/s1": reply(409, {
+        error: { code: "version_conflict", message: "conflict", details: { current_version: 5 } },
+      }),
+      "GET /skills/s1": reply(500, { error: { code: "internal", message: "boom" } }),
+    });
+    renderWithProviders(<Harness />);
+    fireEvent.change(body(), { target: { value: "mine" } });
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByText("Reload"));
+    expect(await screen.findByText(/Couldn.t save: .*boom/)).toBeInTheDocument();
+    expect(screen.getByText(/changed elsewhere/)).toBeInTheDocument();
+    expect(body()).toHaveValue("mine");
+  });
+
   it("shows name_taken inline", async () => {
     mockFetch({ "PUT /skills/s1": reply(409, { error: { code: "name_taken", message: "dup" } }) });
     renderWithProviders(<Harness />);
@@ -135,6 +151,24 @@ describe("ConfigTab", () => {
     fireEvent.change(screen.getByLabelText("Version note"), { target: { value: "n".repeat(201) } });
     expect(save()).toBeDisabled();
     expect(screen.getByText("The note is 201 characters; the limit is 200.")).toBeInTheDocument();
+  });
+
+  it("a too-long note no longer blocks Save once the body is back to saved", () => {
+    mockFetch({});
+    renderWithProviders(<Harness />);
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "new" } });
+    fireEvent.change(body(), { target: { value: "changed" } });
+    fireEvent.change(screen.getByLabelText("Version note"), { target: { value: "n".repeat(201) } });
+    expect(save()).toBeDisabled();
+    fireEvent.change(body(), { target: { value: SKILL.body } });
+    expect(screen.queryByLabelText("Version note")).not.toBeInTheDocument();
+    expect(save()).toBeEnabled();
+  });
+
+  it("the Enabled switch has an accessible name", () => {
+    mockFetch({});
+    renderWithProviders(<Harness />);
+    expect(screen.getByRole("switch", { name: "Enabled" })).toBeChecked();
   });
 
   it("an invalid name blocks Save", () => {

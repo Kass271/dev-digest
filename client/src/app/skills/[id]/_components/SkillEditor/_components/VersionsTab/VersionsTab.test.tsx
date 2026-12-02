@@ -49,15 +49,15 @@ describe("VersionsTab", () => {
     mockFetch({ "GET /skills/s1/versions": VERSIONS });
     renderWithProviders(<VersionsTab skill={SKILL} draftDirty={false} />);
     await screen.findByText("same body");
-    expect(within(screen.getByTestId("version-row-2")).getByText("Restore").closest("button")).toBeDisabled();
-    expect(within(screen.getByTestId("version-row-1")).getByText("Restore").closest("button")).toBeEnabled();
+    expect(within(screen.getByTestId("version-row-2")).getByRole("button", { name: "Restore" })).toBeDisabled();
+    expect(within(screen.getByTestId("version-row-1")).getByRole("button", { name: "Restore" })).toBeEnabled();
   });
 
   it("blocks Restore while the draft is dirty", async () => {
     mockFetch({ "GET /skills/s1/versions": VERSIONS });
     renderWithProviders(<VersionsTab skill={SKILL} draftDirty />);
     await screen.findByText("initial");
-    expect(within(screen.getByTestId("version-row-1")).getByText("Restore").closest("button")).toBeDisabled();
+    expect(within(screen.getByTestId("version-row-1")).getByRole("button", { name: "Restore" })).toBeDisabled();
   });
 
   it("Restore confirms, then calls the endpoint with expected_version", async () => {
@@ -68,7 +68,7 @@ describe("VersionsTab", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderWithProviders(<VersionsTab skill={SKILL} draftDirty={false} />);
     await screen.findByText("initial");
-    const btn = within(screen.getByTestId("version-row-1")).getByText("Restore");
+    const btn = within(screen.getByTestId("version-row-1")).getByRole("button", { name: "Restore" });
     fireEvent.click(btn);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(calls.some((c) => c.method === "POST")).toBe(false);

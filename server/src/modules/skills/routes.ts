@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { SKILL_LIMITS, SkillType } from '@devdigest/shared';
+import { SKILL_LIMITS, Skill, SkillDetail, SkillType, SkillVersion } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { SkillsService } from './service.js';
@@ -44,6 +44,8 @@ const UpdateSkillBody = z.object({
 
 const RestoreBody = z.object({ expected_version: Version });
 
+const DeleteResult = z.object({ ok: z.literal(true), unlinked_agents: z.number().int() });
+
 const VersionParams = z.object({
   id: z.string().uuid(),
   version: z.coerce.number().int().positive(),
@@ -53,53 +55,77 @@ export default async function skillsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const service = new SkillsService(app.container);
 
-  app.get('/skills', async (req) => {
+  app.get('/skills', { schema: { response: { 200: z.array(Skill) } } }, async (req) => {
     const { workspaceId } = await getContext(app.container, req);
     return service.list(workspaceId);
   });
 
-  app.get('/skills/:id', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.get(workspaceId, req.params.id);
-  });
+  app.get(
+    '/skills/:id',
+    { schema: { params: IdParams, response: { 200: SkillDetail } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.get(workspaceId, req.params.id);
+    },
+  );
 
-  app.post('/skills', { schema: { body: CreateSkillBody } }, async (req, reply) => {
-    const { workspaceId } = await getContext(app.container, req);
-    const b = req.body;
-    const skill = await service.create(workspaceId, {
-      name: b.name,
-      type: b.type,
-      body: b.body,
-      ...(b.description !== undefined ? { description: b.description } : {}),
-      ...(b.source !== undefined ? { source: b.source } : {}),
-    });
-    reply.status(201);
-    return skill;
-  });
+  app.post(
+    '/skills',
+    { schema: { body: CreateSkillBody, response: { 201: Skill } } },
+    async (req, reply) => {
+      const { workspaceId } = await getContext(app.container, req);
+      const b = req.body;
+      const skill = await service.create(workspaceId, {
+        name: b.name,
+        type: b.type,
+        body: b.body,
+        ...(b.description !== undefined ? { description: b.description } : {}),
+        ...(b.source !== undefined ? { source: b.source } : {}),
+      });
+      reply.status(201);
+      return skill;
+    },
+  );
 
-  app.put('/skills/:id', { schema: { params: IdParams, body: UpdateSkillBody } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.update(workspaceId, req.params.id, req.body);
-  });
+  app.put(
+    '/skills/:id',
+    { schema: { params: IdParams, body: UpdateSkillBody, response: { 200: Skill } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.update(workspaceId, req.params.id, req.body);
+    },
+  );
 
-  app.delete('/skills/:id', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.delete(workspaceId, req.params.id);
-  });
+  app.delete(
+    '/skills/:id',
+    { schema: { params: IdParams, response: { 200: DeleteResult } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.delete(workspaceId, req.params.id);
+    },
+  );
 
-  app.get('/skills/:id/versions', { schema: { params: IdParams } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.listVersions(workspaceId, req.params.id);
-  });
+  app.get(
+    '/skills/:id/versions',
+    { schema: { params: IdParams, response: { 200: z.array(SkillVersion) } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.listVersions(workspaceId, req.params.id);
+    },
+  );
 
-  app.get('/skills/:id/versions/:version', { schema: { params: VersionParams } }, async (req) => {
-    const { workspaceId } = await getContext(app.container, req);
-    return service.getVersion(workspaceId, req.params.id, req.params.version);
-  });
+  app.get(
+    '/skills/:id/versions/:version',
+    { schema: { params: VersionParams, response: { 200: SkillVersion } } },
+    async (req) => {
+      const { workspaceId } = await getContext(app.container, req);
+      return service.getVersion(workspaceId, req.params.id, req.params.version);
+    },
+  );
 
   app.post(
     '/skills/:id/versions/:version/restore',
-    { schema: { params: VersionParams, body: RestoreBody } },
+    { schema: { params: VersionParams, body: RestoreBody, response: { 200: Skill } } },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
       return service.restore(

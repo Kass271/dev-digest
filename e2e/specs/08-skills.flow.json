@@ -1,13 +1,16 @@
 {
-  "name": "Skills Lab lists the seeded skills and the agent shows its linked skills",
-  "description": "Loads /skills and confirms a seeded skill card (pr-quality-rubric) renders, opens it, then opens the General Reviewer's Skills tab where the seeded skill is linked. Exercises GET /skills, GET /skills/:id and GET /agents/:id/skills.",
+  "name": "Skills Lab lists and opens a seeded skill; seeded agents show their linked-skill count",
+  "description": "Loads /skills and confirms the seeded skill card (pr-quality-rubric) renders (GET /skills), opens it and waits for its Config tab (GET /skills/:id). Then loads /agents and confirms a seeded agent card shows a linked-skill count of 1 (GET /agents skill_count; the seed links pr-quality-rubric to General Reviewer and secret-leakage-gate to Security Reviewer).",
   "steps": [
     { "cmd": ["open", "{BASE}/skills"], "label": "load the skills page" },
     { "cmd": ["wait", "--url", "/skills"], "label": "skills route reached" },
     { "cmd": ["wait", "--load", "networkidle"], "label": "skills fetch settles" },
     { "cmd": ["wait", "--text", "pr-quality-rubric"], "label": "seeded skill card is visible" },
+    { "cmd": ["find", "text", "pr-quality-rubric", "click"], "label": "open the seeded skill" },
+    { "cmd": ["wait", "--url", "/skills/"], "label": "skill detail route reached" },
+    { "cmd": ["wait", "--text", "Configuration"], "label": "skill editor Config tab is visible" },
     { "cmd": ["open", "{BASE}/agents"], "label": "load the agents page" },
     { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
-    { "cmd": ["wait", "--text", "General Reviewer"], "label": "seeded agent with a linked skill is visible" }
+    { "cmd": ["wait", "--text", "1 skills"], "label": "a seeded agent card shows its linked-skill count" }
   ]
 }

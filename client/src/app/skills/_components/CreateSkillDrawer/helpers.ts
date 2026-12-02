@@ -1,6 +1,5 @@
 /* Pure helpers for CreateSkillDrawer (file import + validation). */
-import { SKILL_LIMITS } from "../../../../lib/skills";
-import { isValidSkillName, slugifySkillName } from "../../../../lib/skills";
+import { SKILL_LIMITS, slugifySkillName } from "@/lib/skills";
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BYTES } from "../../constants";
 
 /** Error keys (under `skills.create`) a file import can fail with. */
@@ -42,20 +41,4 @@ export function readFileAsText(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error("read failed"));
     reader.readAsText(file);
   });
-}
-
-export interface CreateForm {
-  name: string;
-  description: string;
-  body: string;
-}
-
-/** Field errors as i18n keys under `skills.config` (shared with the editor). */
-export function validateSkillForm(f: CreateForm): { name?: string; description?: string; body?: string } {
-  const errors: { name?: string; description?: string; body?: string } = {};
-  if (!isValidSkillName(f.name)) errors.name = "nameInvalid";
-  if (f.description.length > SKILL_LIMITS.DESCRIPTION_MAX) errors.description = "descriptionTooLong";
-  if (!f.body.trim()) errors.body = "bodyEmpty";
-  else if (f.body.length > SKILL_LIMITS.BODY_MAX_CHARS) errors.body = "bodyTooLong";
-  return errors;
 }

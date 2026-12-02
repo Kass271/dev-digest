@@ -186,7 +186,7 @@ export class ReviewRunExecutor {
       // Skills — configuration TEXT the agent reuses (never executed). Only
       // linked + ENABLED skills, in link order, at their latest version. The
       // engine wraps/escapes/budgets them (same rules as the CI runner).
-      const effectiveSkills = await this.container.skillsRepo.effectiveForAgent(
+      const effectiveSkills = await this.container.skills.effectiveForAgent(
         workspaceId,
         agent.id,
       );
