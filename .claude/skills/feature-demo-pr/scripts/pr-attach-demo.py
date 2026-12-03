@@ -35,6 +35,8 @@ def main() -> int:
         return 2
     pr, slug = args
     root = Path(sh("git", "rev-parse", "--show-toplevel").strip())
+    # .git is a FILE in a linked worktree, so ask git for its real directory.
+    git_dir = Path(sh("git", "rev-parse", "--absolute-git-dir").strip())
     demos = root / "docs" / "demos" / slug
     latest_file = demos / "LATEST"
     if not latest_file.exists():
@@ -108,11 +110,11 @@ def main() -> int:
     for ln in removed:
         print(f"  - {ln[:140]}")
     if not apply:
-        preview = root / ".git" / f"pr-{pr}-body.preview.md"
+        preview = git_dir / f"pr-{pr}-body.preview.md"
         preview.write_text(new_body)
-        print(f"\n(dry run — full new body: {preview.relative_to(root)}; re-run with --apply to update the PR)")
+        print(f"\n(dry run — full new body: {preview}; re-run with --apply to update the PR)")
         return 0
-    tmp = root / ".git" / f"pr-{pr}-body.md"
+    tmp = git_dir / f"pr-{pr}-body.md"
     tmp.write_text(new_body)
     sh("gh", "pr", "edit", pr, "--body-file", str(tmp))
     tmp.unlink()
