@@ -1,5 +1,5 @@
 {
- "name": "Skills for review agents \u2014 Skills Lab, import safety, agent skills, run trace, control experiment",
+ "name": "Skills for review agents \u2014 sidebar, Skills grid, import safety, seeded agents, trace tokens, Conventions, with/without skills, control experiment",
  "spec": [
   "server/Specs/skills.md",
   "client/Specs/skills.md"
@@ -23,33 +23,60 @@
     {
      "file": ".claude/pr-self-review/feat_skills/5abef6f544d9dbe9815032dba5753e711f6b512a.md",
      "label": "report of the manual run",
-     "match": "^(## Self-review|`feat/skills`|Checks:|Skills applied:)"
+     "match": "^(## Self-review|`feat/skills`|Skills applied:)"
     }
    ]
   },
   {
    "do": "caption",
-   "text": "disable-model-invocation: true \u2192 only a user typing /pr-self-review starts it. Skills applied: frontend (frontend-architecture, react, next) + backend (onion, fastify, drizzle, postgres)"
+   "text": "disable-model-invocation: true \u2192 only a user typing /pr-self-review starts it; skills applied = frontend + backend"
   },
   {
    "do": "pause",
-   "ms": 7000
+   "ms": 6000
   },
   {
    "do": "goto",
-   "path": "/skills"
+   "path": "/agents"
   },
   {
    "do": "waitText",
-   "text": "pr-quality-rubric"
+   "text": "SKILLS LAB",
+   "exact": true
   },
   {
    "do": "caption",
-   "text": "2 \u00b7 Skills Lab \u2014 create a skill from scratch in the UI"
+   "text": "2 \u00b7 Sidebar: new SKILLS LAB section \u2014 Skills, Agents, Conventions"
   },
   {
    "do": "pause",
-   "ms": 2000
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Skills",
+   "exact": true
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/skills"
+  },
+  {
+   "do": "waitText",
+   "text": "test-quality-rubric"
+  },
+  {
+   "do": "caption",
+   "text": "Skills grid: every card shows its current version and how many agents use it"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "caption",
+   "text": "Create a skill in the UI, then edit it"
   },
   {
    "do": "click",
@@ -210,12 +237,30 @@
    "ms": 3000
   },
   {
-   "do": "goto",
-   "path": "/agents"
+   "do": "click",
+   "role": "link",
+   "name": "Agents",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Test Quality Reviewer"
+  },
+  {
+   "do": "waitText",
+   "text": "API Contract Reviewer"
   },
   {
    "do": "caption",
-   "text": "4 \u00b7 Create a new agent and attach skills to it"
+   "text": "4 \u00b7 Seeded agents: Test Quality Reviewer + API Contract Reviewer, each with a skill holding good/bad examples"
+  },
+  {
+   "do": "pause",
+   "ms": 4500
+  },
+  {
+   "do": "caption",
+   "text": "Create a new agent in the UI and attach skills to it"
   },
   {
    "do": "click",
@@ -321,7 +366,7 @@
   },
   {
    "do": "caption",
-   "text": "5 \u00b7 Run a real review on PR #482 with the new agent (OpenRouter \u00b7 deepseek-v4-flash)"
+   "text": "5 \u00b7 Real review of PR #482 with the new agent (OpenRouter \u00b7 deepseek-v4-flash)"
   },
   {
    "do": "click",
@@ -342,7 +387,7 @@
    "regex": true,
    "text": "^\\$\\d+\\.\\d{2,3}$",
    "timeout": 240000,
-   "note": "run finished (cost badge)"
+   "note": "run finished"
   },
   {
    "do": "pause",
@@ -355,15 +400,16 @@
   },
   {
    "do": "waitText",
-   "text": "error-leak-rubric v2"
+   "regex": true,
+   "text": "error-leak-rubric v2 \u00b7 \\+\\d+ tok"
   },
   {
    "do": "caption",
-   "text": "Trace config: Skills = error-leak-rubric v2 + secret-leakage-gate v1 \u2014 the disabled imported skill is NOT there"
+   "text": "Trace: each enabled skill with its version and the tokens it added (+ share of input); the disabled import is absent"
   },
   {
    "do": "pause",
-   "ms": 4500
+   "ms": 5000
   },
   {
    "do": "click",
@@ -372,15 +418,15 @@
   },
   {
    "do": "waitText",
-   "text": "Skills (dynamic)"
+   "regex": true,
+   "text": "Skills \\(dynamic\\)"
   },
   {
    "do": "click",
    "within": "dialog",
    "text": "expand",
    "exact": true,
-   "nth": 1,
-   "note": "expand the Skills block"
+   "nth": 1
   },
   {
    "do": "waitText",
@@ -389,11 +435,11 @@
   },
   {
    "do": "caption",
-   "text": "Prompt assembly: each enabled skill is its own <skill> block (escaped, criteria only \u2014 never executed)"
+   "text": "Each enabled skill is its own escaped <skill> block \u2014 criteria only, never executed"
   },
   {
    "do": "pause",
-   "ms": 5000
+   "ms": 4500
   },
   {
    "do": "click",
@@ -407,19 +453,214 @@
   },
   {
    "do": "caption",
-   "text": "Run log: \u201cLoaded 2 skill(s) \u2026 error-leak-rubric, secret-leakage-gate\u201d \u2014 untrusted-demo-rubric (disabled) skipped"
+   "text": "Run log: \u201cLoaded 2 skill(s)\u201d \u2014 the disabled imported skill was skipped"
   },
   {
    "do": "pause",
-   "ms": 5000
+   "ms": 4000
   },
   {
    "do": "press",
    "key": "Escape"
   },
   {
+   "do": "goto",
+   "path": "/settings/models"
+  },
+  {
+   "do": "waitText",
+   "text": "Conventions",
+   "exact": true
+  },
+  {
    "do": "caption",
-   "text": "6 \u00b7 Control experiment: scripts/verify-skills.mjs \u2014 same agent, only the enabled skills vary (runs A, B, C)"
+   "text": "6 \u00b7 Settings \u2192 Models: choose the model Conventions extraction uses"
+  },
+  {
+   "do": "click",
+   "text": "gpt-5.4",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "placeholder": "Search models",
+   "value": "deepseek-v4-flash \u2014 "
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^deepseek/deepseek-v4-flash \u2014 \\$",
+   "nth": 1,
+   "timeout": 60000,
+   "note": "live OpenRouter list loaded; exact model inside the dropdown"
+  },
+  {
+   "do": "press",
+   "key": "Enter",
+   "note": "pick the first filtered model (deepseek/deepseek-v4-flash)"
+  },
+  {
+   "do": "caption",
+   "text": "Conventions now uses openrouter \u00b7 deepseek/deepseek-v4-flash (saved per workspace)"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "goto",
+   "path": "/onboarding"
+  },
+  {
+   "do": "caption",
+   "text": "Conventions need a real cloned repo: import Kass271/dev-digest through the UI"
+  },
+  {
+   "do": "fill",
+   "placeholder": "https://github.com/owner/repo",
+   "value": "https://github.com/Kass271/dev-digest"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add repository"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls",
+   "timeout": 120000
+  },
+  {
+   "do": "caption",
+   "text": "Cloning + indexing the repo (repo-intel ranks files; extraction samples the top-ranked ones)\u2026"
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    ".claude/skills/feature-demo-pr/scripts/wait-indexed.mjs",
+    "Kass271/dev-digest",
+    "600"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Conventions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Conventions in"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run extraction"
+  },
+  {
+   "do": "caption",
+   "text": "Run extraction: getConventionSamples \u2192 model picks files \u2192 candidates with verbatim evidence (grounded)"
+  },
+  {
+   "do": "waitText",
+   "text": "Accept as Skill",
+   "timeout": 300000
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Edit first",
+   "nth": 0
+  },
+  {
+   "do": "fill",
+   "label": "Convention rule",
+   "append": true,
+   "value": " (team rule)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "caption",
+   "text": "Edit first \u2192 Accept as Skill \u2192 the repo-conventions skill is created"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Accept as Skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Added to repo-conventions v1"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Reject",
+   "nth": 0
+  },
+  {
+   "do": "caption",
+   "text": "Reject removes a candidate; accepting another one makes repo-conventions v2"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Accept as Skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Added to repo-conventions v2"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "Open skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "text": "repo-conventions"
+  },
+  {
+   "do": "caption",
+   "text": "repo-conventions skill (source: extracted) \u2014 accepted rules with their evidence, versioned"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "caption",
+   "text": "7 \u00b7 Control experiment + with/without skills: scripts/verify-skills.mjs (real LLM, runs live now)"
   },
   {
    "do": "pause",
@@ -435,42 +676,63 @@
   },
   {
    "do": "evidence",
-   "title": "6 \u00b7 Control experiment (scripts/verify-skills.mjs, run during this recording)",
-   "subtitle": "A: 2 skills enabled + 1 disabled \u00b7 B: one of them disabled \u00b7 C: same config as A \u2192 identical skills block.",
+   "title": "7 \u00b7 Test Quality Reviewer on PR #482 \u2014 with vs without its skill",
+   "subtitle": "Same agent, same PR, same model \u2014 only test-quality-rubric is enabled/disabled (from scripts/verify-skills.mjs, run during this recording).",
    "items": [
     {
-     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-A.json",
-     "label": "run A",
-     "match": "\"(loaded_log|status)\":",
-     "max": 2
-    },
-    {
-     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-B.json",
-     "label": "run B (control: one skill disabled)",
-     "match": "\"(loaded_log|status)\":",
-     "max": 2
-    },
-    {
-     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-C.json",
-     "label": "run C (same as A)",
-     "match": "\"(loaded_log|status)\":",
-     "max": 2
-    },
-    {
-     "file": ".claude/skills/feature-demo-pr/out/skills-verify/report.json",
-     "label": "all checks",
-     "match": "\"(name|ok)\":",
-     "max": 24
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/with-vs-without.txt",
+     "label": "findings",
+     "head": 14,
+     "max": 14
     }
    ]
   },
   {
    "do": "caption",
-   "text": "Reproducible: same config \u2192 byte-identical skills block; disabling a skill removes exactly its block"
+   "text": "With the skill the agent applies its rules (untested security path = CRITICAL, no real time); without it, it drifts off-scope"
   },
   {
    "do": "pause",
-   "ms": 8000
+   "ms": 9000
+  },
+  {
+   "do": "evidence",
+   "title": "7 \u00b7 Control experiment + all checks (scripts/verify-skills.mjs)",
+   "subtitle": "A: 2 skills enabled + 1 disabled \u00b7 B: one disabled \u00b7 C: same as A \u2192 identical skills block.",
+   "items": [
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-A.json",
+     "label": "run A",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-B.json",
+     "label": "run B",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-C.json",
+     "label": "run C",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/report.json",
+     "label": "checks",
+     "match": "\"(name|ok)\":",
+     "max": 32
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "All checks pass \u2014 reproducible: same config \u2192 byte-identical skills block"
+  },
+  {
+   "do": "pause",
+   "ms": 9000
   },
   {
    "do": "caption",
