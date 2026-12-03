@@ -119,3 +119,9 @@
 - **Where:** `scripts/dev.sh` (API started with `tsx watch`), `server/src/server.ts`
 - **Evidence:** During multi-file edits the `tsx watch` parent stayed alive but nothing listened on :3001 (`lsof` empty, `curl` exit 7). The same code started fine on :3199 (`/health` ok). `touch src/server.ts` made the watcher restart and recovered it.
 - **Suggestion:** If the UI suddenly can't reach the API after edits, check `lsof -iTCP:3001` and touch `server/src/server.ts` before debugging code.
+
+### 2026-12-03 - Follow-up: Run events/cancel/trace and repo-intel state/resync are not workspace-scoped
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - Run events/cancel/trace and repo-intel state/resync are not workspace-scoped"
+- **Update:** new evidence
+- **Evidence:** The **trace** part is fixed: `GET /runs/:id/trace` passes `workspaceId` and `getRunTrace` joins `run_traces` to `agent_runs.workspace_id`, on `feat/skills` and on `feature/run-cost` (`ced846a`, cross-workspace 404 test in `test/cost.it.test.ts`). Events/cancel (`cancelRunIfRunning`) and repo-intel are still unscoped. `.claude/skills/pr-self-review/baseline.json:9` still says "trace not workspace-scoped", so the baseline would now excuse a NEW unscoped trace query; narrow that note to events/cancel when the baseline is next edited by a person.
