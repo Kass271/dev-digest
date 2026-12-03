@@ -22,6 +22,10 @@ they start with a repo folder.
 2. From the specs' screen list, derive the user flow to record: every UI place the
    feature changed, in the order a user would meet them.
 
+3. If the current branch already has an open PR (`gh pr view --json number,url`), this is a **re-run**:
+   reuse `flows/<slug>.flow.json` (update it if the feature changed) and follow §7. Never open a
+   second PR for the same branch.
+
 ## 2. Write the flow
 
 Create `flows/<slug>.flow.json` (keep it; it is the reproducible script for the video).
@@ -63,7 +67,12 @@ DEMO_FIXTURE=.claude/skills/feature-demo-pr/fixtures/<slug>.sql \
 
 `stack.sh` boots an isolated, freshly seeded stack (Postgres :5441, API :3121, web :3120 — override with `DEMO_*_PORT`;
 never the dev DB), runs the given command with `BASE` set, and always tears it down.
-`to-media.sh` writes `docs/demos/<slug>/demo.mp4` and `demo.gif` (GIF ≤ ~8 MB).
+`to-media.sh` writes a **new version** on every run: `docs/demos/<slug>/v<N>/demo.mp4` and `demo.gif`,
+with N = the highest existing `v<N>` + 1. A legacy unversioned `docs/demos/<slug>/demo.mp4` counts as v1
+and is left in place, because old PR links point at it. It also writes `docs/demos/<slug>/LATEST` (e.g. `v3`)
+and prints `version: vN`. The GIF is re-encoded with lower fps and width until it is ≤ 8 MB (`GIF_MAX_MB`).
+`DEMO_VERSION=<N>` re-encodes an existing version instead of adding one. Never delete or overwrite
+older versions; they stay linked from the PR as history.
 Open a few frames (Read the GIF or extract PNGs) and check the feature is actually visible
 before continuing. If a step fails, report it — do not fake or stitch footage.
 
@@ -71,7 +80,7 @@ before continuing. If a step fails, report it — do not fake or stitch footage.
 
 1. Branch: `feature/<slug>` from the current branch (never commit on `main`).
 2. Stage the feature's files from the workflow log ("Files created/modified" + artifacts
-   list) plus `docs/demos/<slug>/` and the flow file. Ask about anything unrelated or
+   list) plus the new `docs/demos/<slug>/v<N>/` + `LATEST` and the flow file. Ask about anything unrelated or
    untracked that is not in the log. Never stage secrets (`.env`, `secrets.json`).
 3. Fill `references/pr-template.md` from the workflow log and specs — facts only, copy
    real test numbers; list limitations honestly.
@@ -89,6 +98,27 @@ gh pr create --base main --title "<title>" --body-file <filled template>
 gh pr comment <number> --body "<how the demo was recorded: flow file, stack, real LLM run, model>"
 ```
 
-The GIF in the body must use an absolute URL that renders after push:
-`https://github.com/<owner>/<repo>/raw/feature/<slug>/docs/demos/<slug>/demo.gif`.
+The GIF in the body must use an absolute URL that renders after push. Let the script write the
+Demo block instead of typing URLs: after the push, run
+
+```bash
+python3 .claude/skills/feature-demo-pr/scripts/pr-attach-demo.py <number> <slug>          # dry run
+python3 .claude/skills/feature-demo-pr/scripts/pr-attach-demo.py <number> <slug> --apply  # update PR
+```
+
+It points the PR's Demo section (between `<!-- demo:start -->` / `<!-- demo:end -->`, or the `## Demo`
+section the first time) at `LATEST`, i.e.
+`https://github.com/<owner>/<repo>/raw/<branch>/docs/demos/<slug>/v<N>/demo.gif`, and lists the previous
+versions. Show the dry-run output (it lists every changed line) before `--apply`.
+
+## 7. New demo for an existing PR (re-run)
+
+When the feature changed after the PR was opened (e.g. review feedback):
+1. Re-record (§4). `to-media.sh` creates the next version `v<N+1>`; older versions stay.
+2. Check frames of the new version (§4), then show the user what will be committed: `docs/demos/<slug>/v<N+1>/`,
+   `LATEST` and any flow change. **Wait for approval.**
+3. `git commit` + `git push` to the PR's branch (no new PR). Pushing a commit doesn't open or merge a PR,
+   so the pr-self-review gate is not involved. Merging later needs a fresh `/pr-self-review`.
+4. `pr-attach-demo.py <number> <slug>` (dry run), show it, then `--apply`.
+5. `gh pr comment <number>`: "Demo v<N+1>": what changed since the previous version, how it was recorded.
 Report the PR URL. Do not merge.

@@ -21,7 +21,7 @@
      "max": 4
     },
     {
-     "file": ".claude/pr-self-review/feat_skills/5abef6f544d9dbe9815032dba5753e711f6b512a.md",
+     "file": ".claude/pr-self-review/feat_skills/dabdb79ddf2500a96bbe139fd9b9e47db7f7b815.md",
      "label": "report of the manual run",
      "match": "^(## Self-review|`feat/skills`|Skills applied:)"
     }
@@ -595,7 +595,7 @@
   },
   {
    "do": "caption",
-   "text": "Edit first \u2192 Accept as Skill \u2192 the repo-conventions skill is created"
+   "text": "Edit first \u2192 Accept as Skill \u2192 the repo-conventions skill is created (v1)"
   },
   {
    "do": "click",
@@ -610,21 +610,11 @@
   },
   {
    "do": "pause",
-   "ms": 2500
-  },
-  {
-   "do": "click",
-   "role": "button",
-   "name": "Reject",
-   "nth": 0
+   "ms": 2000
   },
   {
    "do": "caption",
-   "text": "Reject removes a candidate; accepting another one makes repo-conventions v2"
-  },
-  {
-   "do": "pause",
-   "ms": 2000
+   "text": "Accept another rule \u2192 repo-conventions v2 (rebuilt from all accepted rules)"
   },
   {
    "do": "click",
@@ -642,6 +632,20 @@
    "ms": 2000
   },
   {
+   "do": "caption",
+   "text": "Reject an accepted rule \u2192 the skill is rebuilt without it (v3, note \u201cRemoved: \u2026\u201d)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Reject",
+   "nth": 0
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
    "do": "click",
    "text": "Open skill",
    "nth": 0
@@ -649,6 +653,20 @@
   {
    "do": "waitText",
    "text": "repo-conventions"
+  },
+  {
+   "do": "click",
+   "text": "Versions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Removed: "
+  },
+  {
+   "do": "pause",
+   "ms": 3500
   },
   {
    "do": "caption",
