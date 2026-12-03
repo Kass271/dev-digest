@@ -83,7 +83,9 @@ export function FindingsCell({
         aria-describedby={pos ? tooltipId : undefined}
         onFocus={show}
         onBlur={hideNow}
-        onClick={() => (pos ? hideNow() : show())}
+        // Click only OPENS: a mouse click arrives after mouseenter already opened
+        // it, so toggling here would close it immediately. Escape / blur / leave close.
+        onClick={show}
         onKeyDown={(e) => {
           if (e.key === "Escape") hideNow();
         }}
