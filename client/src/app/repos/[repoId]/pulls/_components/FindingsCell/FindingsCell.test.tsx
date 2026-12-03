@@ -54,10 +54,19 @@ describe("FindingsCell", () => {
     expect(screen.queryByText(/more/)).not.toBeInTheDocument();
     fireEvent.keyDown(trigger, { key: "Escape" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    fireEvent.click(trigger); // click toggles it back (touch / pointer users)
+    fireEvent.click(trigger); // click re-opens it (touch / pointer users)
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     act(() => trigger.blur());
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("a mouse click after hover keeps the tooltip open (click never closes it)", () => {
+    renderCell({ CRITICAL: 1, WARNING: 0, SUGGESTION: 0 }, PREVIEWS.slice(0, 1));
+    const trigger = screen.getByRole("button");
+    fireEvent.mouseEnter(trigger.parentElement!);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
   });
 
   it("does not let clicks bubble to the (clickable) PR row", () => {
