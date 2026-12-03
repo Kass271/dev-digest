@@ -1,6 +1,8 @@
 /* CostBadge — compact spend display. Ported from the design's CostBadge
    (DevDigest Design: `usd == null` ⇒ em-dash; < $1 ⇒ 3 dp; otherwise 2 dp).
-   With `onClick` it renders as a keyboard-accessible button. */
+   With `onClick` it renders as a keyboard-accessible button, also when the
+   cost is unknown, so the breakdown stays reachable. `label` is required: it is
+   UI copy, so callers pass it from messages/en (no English default here). */
 "use client";
 
 import React from "react";
@@ -16,17 +18,17 @@ export function CostBadge({
   size = "sm",
   muted,
   onClick,
-  label = "Cost of this review",
+  label,
 }: {
   usd: number | null | undefined;
   size?: "sm" | "lg";
   muted?: boolean;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  /** Tooltip / accessible label. */
-  label?: string;
+  /** Tooltip / accessible label (i18n, from the caller). */
+  label: string;
 }) {
   const text = formatCost(usd);
-  if (text == null) {
+  if (text == null && !onClick) {
     return (
       <span className="mono" style={{ fontSize: size === "lg" ? 13 : 12, color: "var(--text-muted)" }}>
         —
@@ -47,7 +49,7 @@ export function CostBadge({
         type="button"
         className="mono tnum"
         title={label}
-        aria-label={`${label}: ${text}`}
+        aria-label={text == null ? label : `${label}: ${text}`}
         onClick={onClick}
         style={{
           ...style,
@@ -58,9 +60,10 @@ export function CostBadge({
           textDecoration: "underline",
           textDecorationStyle: "dotted",
           textUnderlineOffset: 3,
+          ...(text == null ? { color: "var(--text-muted)" } : null),
         }}
       >
-        {text}
+        {text ?? "—"}
       </button>
     );
   }
