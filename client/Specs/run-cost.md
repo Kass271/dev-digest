@@ -7,7 +7,7 @@ Design source: `DevDigest Design (standalone) (1).html` (`CostBadge`, `ScreenDas
 
 | # | Screen | File | Change (per design) |
 |---|--------|------|---------------------|
-| 1 | Pull Requests list | `app/repos/[repoId]/pulls/page.tsx` (headers), `_components/PRRow/PRRow.tsx` (cells) | New **Cost** column between **Status** and the actions column: `Pull request · Author · Size · Score · Findings · Status · Cost · (actions) · Updated`. Value = latest review cost. **Click → Cost breakdown modal** (§3). |
+| 1 | Pull Requests list | `app/repos/[repoId]/pulls/page.tsx` (headers), `_components/PRRow/PRRow.tsx` (cells) | New **Cost** column between **Status** and the actions column: `Pull request · Author · Size · Score · Findings · Status · Cost · (actions) · Updated`. Value = **total of all successful runs** (rev 2; server `PrMeta.cost_usd`), with "(+N runs with unknown cost)" in the label when `cost_unknown_runs > 0`. **Click → Cost breakdown modal** (§3). |
 | 2 | PR timeline — agent run row | `pulls/[number]/_components/RunHistory/RunHistory.tsx` (~line 199) | `CostBadge` immediately **before the run time**: `score · cost · time`. |
 | 3 | Run trace drawer — Stats | `RunTraceDrawer/_components/TraceBody/TraceBody.tsx` (~line 65) | New stat **Cost** between **Tokens** and **Findings**: `Duration · Tokens · Cost · Findings`. |
 
@@ -26,7 +26,7 @@ Opened by clicking the cost in the PR list row. Uses existing `vendor/ui/kit/Mod
 `usePrRuns(prId)` hook (`GET /pulls/:id/runs`) — no new endpoint.
 - Title: `Cost · #<number>` ; subtitle: PR title.
 - Table of runs (newest first): Agent · Model · Ran at · Tokens (in→out) · Cost (`CostBadge`).
-- Footer: **Latest review** `$x` · **All runs** `$y` (`N runs`, `M with unknown cost` if any).
+- Footer: **Total (successful runs)** `$y` (`N successful runs`, `M with unknown cost` if any) · `K failed or unfinished runs not counted` if any. Same rule as the list column (rev 2).
 - States: loading skeleton, error state, empty ("No runs yet").
 - Clicking a run row is out of scope (no navigation).
 
@@ -56,9 +56,14 @@ below $1. **Decided (Block 11: requirements and design take priority):** the dra
 | File | Covers |
 |------|--------|
 | `CostBadge.test.tsx` | `—` for null; `$0.014` (<$1, 3 dp); `$1.25` (≥$1, 2 dp); renders button + fires onClick |
-| `PRRow.test.tsx` (extend/new) | Cost cell shows latest review cost; click opens modal |
-| `CostBreakdownModal.test.tsx` | runs table, latest vs all-runs totals, unknown-cost count, loading/error/empty |
+| `PRRow.test.tsx` (extend/new) | Cost cell shows the total and the unknown-runs suffix; click opens modal |
+| `CostBreakdownModal.test.tsx` | runs table, total over successful runs only, failed runs listed but not counted, unknown-cost count, loading/error/empty |
 | `RunHistory.test.tsx` (extend) | cost shown before run time; `—` for failed run |
 | `RunTraceDrawer.test.tsx` (extend) | Cost stat between Tokens and Findings; `$0.06` (2 dp, design format); `—` when null |
 
 e2e (`e2e/specs`): not planned — the seeded run on PR #482 has no stored cost (seed would need a `cost_usd`); optional later.
+
+## Revision 2 — tutor review (2026-12-03)
+- The Cost column shows the **total of all successful runs**, not the latest review's run: a multi-agent review costs the sum of its runs. Server rule: [`server/Specs/run-cost.md`](../../server/Specs/run-cost.md) rev 2.
+- The breakdown modal footer uses the same rule. Failed and running runs stay in the table (with their own cost or "—") but are not in the total.
+- The Findings column and the run-card severity filter are specified in [`pr-findings.md`](pr-findings.md).

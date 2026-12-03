@@ -239,4 +239,67 @@ d('Run cost (Testcontainers pg)', () => {
 
     await a.close();
   });
+
+  it('PR list: cost = TOTAL of successful runs; findings = latest review (non-dismissed)', async () => {
+    const a = await app();
+    const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const db = pg.handle.db;
+    const run = (status: string, costUsd: number | null) =>
+      db
+        .insert(t.agentRuns)
+        .values({ workspaceId, prId: pr.id, provider: 'openai', model: 'm', status, costUsd })
+        .returning()
+        .then((r) => r[0]!);
+    await run('done', 0.01);
+    await run('done', 0.02);
+    await run('done', null); // unknown cost → counted, not summed
+    await run('failed', 0.5); // not successful → excluded
+    await run('running', 0.7); // not successful → excluded
+    const latest = await run('done', 0.003);
+
+    // an older review with findings, then the latest review
+    const [older] = await db
+      .insert(t.reviews)
+      .values({ workspaceId, prId: pr.id, kind: 'review', verdict: 'comment', summary: 'old', score: 70, model: 'm', createdAt: new Date(Date.now() - 60_000) })
+      .returning();
+    const [rev] = await db
+      .insert(t.reviews)
+      .values({ workspaceId, prId: pr.id, runId: latest.id, kind: 'review', verdict: 'request_changes', summary: 'new', score: 40, model: 'm' })
+      .returning();
+    const f = (reviewId: string, severity: string, title: string, dismissed = false) => ({
+      reviewId, severity, category: 'bug', title, file: 'src/a.ts', startLine: 3, endLine: 3,
+      rationale: 'r', confidence: 0.9, kind: 'finding', dismissedAt: dismissed ? new Date() : null,
+    });
+    await db.insert(t.findings).values([
+      f(older!.id, 'CRITICAL', 'old one'),
+      f(rev!.id, 'CRITICAL', 'Hardcoded secret'),
+      f(rev!.id, 'WARNING', 'N+1 query'),
+      f(rev!.id, 'WARNING', 'Missing retry'),
+      f(rev!.id, 'SUGGESTION', 'Rename'),
+      f(rev!.id, 'CRITICAL', 'dismissed one', true),
+    ]);
+
+    const list = (await a.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json();
+    const row = list.find((p: { id: string }) => p.id === pr.id);
+    expect(row.cost_usd).toBeCloseTo(0.033, 10);
+    expect(row.cost_unknown_runs).toBe(1);
+    expect(row.score).toBe(40);
+    expect(row.findings).toEqual({ CRITICAL: 1, WARNING: 2, SUGGESTION: 1 });
+    expect(row.latest_findings.map((x: { title: string }) => x.title)).toEqual([
+      'Hardcoded secret',
+      expect.any(String),
+      expect.any(String),
+      'Rename',
+    ]);
+    expect(row.latest_findings[0]).toMatchObject({ severity: 'CRITICAL', file: 'src/a.ts', start_line: 3 });
+    await a.close();
+  });
+
+  it('PR list: a PR with no runs or reviews has null cost and null findings', async () => {
+    const a = await app();
+    const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const row = (await a.inject({ method: 'GET', url: `/repos/${repo.id}/pulls` })).json().find((p: { id: string }) => p.id === pr.id);
+    expect(row).toMatchObject({ cost_usd: null, cost_unknown_runs: 0, findings: null, latest_findings: null, score: null });
+    await a.close();
+  });
 });

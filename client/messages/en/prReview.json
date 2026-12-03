@@ -29,7 +29,14 @@
   "panel": {
     "hideLowConfidence": "Hide low confidence",
     "noMatchTitle": "No findings match",
-    "noMatchBody": "Adjust the filters above, or run a review to generate findings."
+    "noMatchBody": "Adjust the filters above, or run a review to generate findings.",
+    "severityFilter": {
+      "groupLabel": "Filter findings by severity",
+      "CRITICAL": "{count} Critical",
+      "WARNING": "{count} Warning",
+      "SUGGESTION": "{count} Suggestion",
+      "showAll": "Show all"
+    }
   },
   "runReview": {
     "runAll": "Run all enabled agents",
@@ -91,6 +98,7 @@
       "author": "Author",
       "size": "Size",
       "score": "Score",
+      "findings": "Findings",
       "status": "Status",
       "cost": "Cost",
       "updated": "Updated"
@@ -100,7 +108,17 @@
     "errorBody": "The engine returned an error.",
     "emptyTitle": "No pull requests",
     "emptyAllBody": "No open PRs found for this repo yet. Refresh to sync from GitHub.",
-    "emptyStatusBody": "No PRs with status “{status}”."
+    "emptyStatusBody": "No PRs with status “{status}”.",
+    "findings": {
+      "ariaLabel": "Findings of the latest review: {summary}",
+      "count": {
+        "CRITICAL": "{count} critical",
+        "WARNING": "{count} {count, plural, one {warning} other {warnings}}",
+        "SUGGESTION": "{count} {count, plural, one {suggestion} other {suggestions}}"
+      },
+      "tooltipTitle": "{count, plural, one {# finding} other {# findings}} in this run",
+      "more": "+{count} more"
+    }
   },
   "timeline": {
     "goToReview": "Jump to this run’s findings below",
@@ -111,9 +129,7 @@
     "badgeLabel": "Cost of this review",
     "modal": {
       "title": "Cost · #{number}",
-      "latest": "Latest review",
-      "allRuns": "All runs",
-      "runsCount": "{count, plural, one {# run} other {# runs}}",
+      "runsCount": "{count, plural, one {# successful run} other {# successful runs}}",
       "unknownCount": "{count} with unknown cost",
       "agent": "Agent",
       "model": "Model",
@@ -121,7 +137,11 @@
       "tokens": "Tokens",
       "cost": "Cost",
       "empty": "No runs yet.",
-      "error": "Could not load runs."
-    }
+      "error": "Could not load runs.",
+      "total": "Total (successful runs)",
+      "excludedCount": "{count, plural, one {# failed or unfinished run not counted} other {# failed or unfinished runs not counted}}"
+    },
+    "totalLabel": "Total cost of all reviews",
+    "totalLabelWithUnknown": "Total cost of all reviews (+{count, plural, one {# run} other {# runs}} with unknown cost)"
   }
 }

@@ -31,8 +31,12 @@ export function CostBreakdownModal({ pr, onClose }: { pr: PrMeta; onClose: () =>
   const { data: runs, isLoading, isError } = usePrRuns(pr.id);
 
   const list = runs ?? [];
-  const known = list.filter((r) => r.cost_usd != null);
-  const unknown = list.length - known.length;
+  // Same rule as the PR-list Cost column (server/Specs/run-cost.md rev 2):
+  // the total covers SUCCESSFUL runs only; unknown-cost runs are counted, not summed.
+  const done = list.filter((r) => r.status === "done");
+  const known = done.filter((r) => r.cost_usd != null);
+  const unknown = done.length - known.length;
+  const excluded = list.length - done.length;
   const total = known.reduce((sum, r) => sum + (r.cost_usd ?? 0), 0);
 
   return (
@@ -45,15 +49,17 @@ export function CostBreakdownModal({ pr, onClose }: { pr: PrMeta; onClose: () =>
         list.length > 0 ? (
           <div style={{ display: "flex", gap: 18, fontSize: 12.5, alignItems: "center", flexWrap: "wrap" }}>
             <span>
-              {t("cost.modal.latest")} <CostBadge usd={pr.cost_usd} />
-            </span>
-            <span>
-              {t("cost.modal.allRuns")} <CostBadge usd={known.length > 0 ? total : null} />{" "}
+              {t("cost.modal.total")} <CostBadge usd={known.length > 0 ? total : null} />{" "}
               <span style={{ color: "var(--text-muted)" }}>
-                {t("cost.modal.runsCount", { count: list.length })}
+                {t("cost.modal.runsCount", { count: done.length })}
                 {unknown > 0 ? ` · ${t("cost.modal.unknownCount", { count: unknown })}` : ""}
               </span>
             </span>
+            {excluded > 0 && (
+              <span style={{ color: "var(--text-muted)" }}>
+                {t("cost.modal.excludedCount", { count: excluded })}
+              </span>
+            )}
           </div>
         ) : undefined
       }
