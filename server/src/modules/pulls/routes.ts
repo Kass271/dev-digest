@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { PrMeta, PrDetail, GitHubClient, PrReviewComment } from '@devdigest/shared';
 import { PrCommentInput } from '@devdigest/shared';
 import * as t from '../../db/schema.js';
@@ -8,6 +8,7 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import { deriveReviewStatus } from './status.js';
+import { ReviewService } from '../reviews/service.js';
 
 /**
  * F1 — pulls module. PR import via Octokit (list + per-PR detail).
@@ -22,6 +23,8 @@ import { deriveReviewStatus } from './status.js';
 export default async function pullsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
+  // Cross-module read (onion §10): the reviews module owns reviews/runs/findings.
+  const reviews = new ReviewService(container);
 
   app.get('/repos/:id/pulls', { schema: { params: IdParams } }, async (req): Promise<PrMeta[]> => {
     const { workspaceId } = await getContext(container, req);
@@ -111,41 +114,16 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review SCORE per PR for the list's score ring. Computed on read
-    // from reviews (no FK denorm); the list is small, so one IN-query + JS
-    // grouping is cheap. (The per-severity FINDINGS breakdown is intentionally
-    // not surfaced on the list — findings live on the PR detail page.)
-    const prIds = rows.map((r) => r.id);
-    const latestReviewByPr = new Map<string, { score: number | null; runId: string | null }>();
-    if (prIds.length > 0) {
-      const reviewRows = await container.db
-        .select({ prId: t.reviews.prId, score: t.reviews.score, runId: t.reviews.runId })
-        .from(t.reviews)
-        .where(and(inArray(t.reviews.prId, prIds), eq(t.reviews.kind, 'review')))
-        .orderBy(desc(t.reviews.createdAt));
-      // Rows are newest-first → first seen per PR is the latest review.
-      for (const rv of reviewRows) {
-        if (!latestReviewByPr.has(rv.prId)) latestReviewByPr.set(rv.prId, { score: rv.score, runId: rv.runId });
-      }
-    }
-
-    // Latest-review COST: the cost of the run behind each PR's latest review.
-    // One extra IN-query over at most one run per PR (no per-row queries).
-    const costByRun = new Map<string, number | null>();
-    const latestRunIds = [...latestReviewByPr.values()]
-      .map((v) => v.runId)
-      .filter((id): id is string => id != null);
-    if (latestRunIds.length > 0) {
-      const runRows = await container.db
-        .select({ id: t.agentRuns.id, costUsd: t.agentRuns.costUsd })
-        .from(t.agentRuns)
-        .where(inArray(t.agentRuns.id, latestRunIds));
-      for (const rr of runRows) costByRun.set(rr.id, rr.costUsd);
-    }
+    // Per PR: latest-review score + findings (Findings column / tooltip) and the
+    // TOTAL cost of all successful runs — one workspace-scoped call (3 queries).
+    const summaries = await reviews.prListSummaries(
+      workspaceId,
+      rows.map((r) => r.id),
+    );
 
     const now = Date.now();
     return rows.map((r) => {
-      const review = latestReviewByPr.get(r.id);
+      const sum = summaries.get(r.id);
       return {
         id: r.id,
         number: r.number,
@@ -166,8 +144,11 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         }),
         opened_at: r.openedAt?.toISOString() ?? null,
         updated_at: r.updatedAt?.toISOString() ?? null,
-        score: review ? review.score : null,
-        cost_usd: review?.runId ? (costByRun.get(review.runId) ?? null) : null,
+        score: sum?.score ?? null,
+        cost_usd: sum?.costUsd ?? null,
+        cost_unknown_runs: sum?.costUnknownRuns ?? 0,
+        findings: sum?.findings ?? null,
+        latest_findings: sum?.latestFindings ?? null,
       };
     });
   });

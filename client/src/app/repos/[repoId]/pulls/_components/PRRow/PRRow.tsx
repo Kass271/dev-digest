@@ -11,6 +11,7 @@ import { relativeTime, sizeOf } from "../../helpers";
 import { s } from "../../styles";
 import { CostBadge } from "@/components/cost-badge";
 import { CostBreakdownModal } from "../CostBreakdownModal";
+import { FindingsCell } from "../FindingsCell";
 
 export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
   const t = useTranslations("prReview");
@@ -20,6 +21,12 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
   const st = STATUS_META[pr.status] ?? STATUS_META.needs_review!;
   const { size, lines } = sizeOf(pr);
   const reviewed = pr.score != null; // null score ⇒ PR has never been reviewed
+  // Cost cell = TOTAL of all successful runs; runs with an unknown cost aren't in it.
+  const unknownRuns = pr.cost_unknown_runs ?? 0;
+  const costLabel =
+    unknownRuns > 0
+      ? t("cost.totalLabelWithUnknown", { count: unknownRuns })
+      : t("cost.totalLabel");
   return (
     <>
     <div
@@ -58,6 +65,9 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
         )}
       </div>
       <div>
+        <FindingsCell findings={pr.findings} previews={pr.latest_findings} />
+      </div>
+      <div>
         <Badge dot color={st.c} bg="transparent">
           {t(`list.status.${st.labelKey}`)}
         </Badge>
@@ -65,7 +75,7 @@ export function PRRow({ pr, repoId }: { pr: PrMeta; repoId: string }) {
       <div>
         <CostBadge
           usd={pr.cost_usd}
-          label={t("cost.badgeLabel")}
+          label={costLabel}
           onClick={(e) => {
             e.stopPropagation(); // don't open the PR — open the cost breakdown
             setCostOpen(true);

@@ -157,6 +157,11 @@ export class ReviewService {
   // Reads
   // ===========================================================================
 
+  /** PR list summary per PR: latest score + findings, total cost of successful runs. */
+  async prListSummaries(workspaceId: string, prIds: string[]) {
+    return this.repo.prListSummaries(workspaceId, prIds);
+  }
+
   async reviewsForPull(workspaceId: string, prId: string): Promise<ReviewDto[]> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
