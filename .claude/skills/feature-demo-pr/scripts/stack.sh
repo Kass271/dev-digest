@@ -11,6 +11,12 @@ PG_PORT="${DEMO_PG_PORT:-5441}"
 API_PORT="${DEMO_API_PORT:-3121}"
 WEB_PORT="${DEMO_WEB_PORT:-3120}"
 
+# Never touch the dev database: docker-compose.yml runs it as container
+# devdigest-postgres on 127.0.0.1:5432. Checked before anything starts.
+if [ "$PG_PORT" = 5432 ] || [ "$PG_CONTAINER" = devdigest-postgres ]; then
+  echo "refusing: DEMO_PG_PORT/DEMO_PG_CONTAINER point at the dev database (5432 / devdigest-postgres)" >&2
+  exit 1
+fi
 export DATABASE_URL="postgres://devdigest:devdigest@127.0.0.1:${PG_PORT}/devdigest"
 export API_PORT WEB_PORT
 export NEXT_PUBLIC_API_BASE="http://localhost:${API_PORT}"
@@ -46,7 +52,6 @@ for _ in $(seq 1 60); do
   [ "$(docker inspect -f '{{.State.Health.Status}}' "$PG_CONTAINER" 2>/dev/null)" = healthy ] && break; sleep 1
 done
 
-case "$DATABASE_URL" in *":${PG_PORT}/"*) : ;; *) echo "refusing: not the isolated DB"; exit 1 ;; esac
 log "migrate + seed (isolated db)"
 (cd server && pnpm db:migrate && pnpm db:seed)
 if [ -n "${DEMO_FIXTURE:-}" ]; then

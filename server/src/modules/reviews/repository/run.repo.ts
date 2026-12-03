@@ -185,10 +185,9 @@ export async function saveRunTrace(db: Db, runId: string, trace: RunTrace): Prom
 }
 
 /**
- * A run's trace, workspace-scoped: `run_traces` has no workspace column, so
- * ownership comes from the joined `agent_runs` row. A run of another
- * workspace → undefined (route → 404). The joined row also provides the cost
- * fallback for traces written before cost tracking (no stats.cost_usd).
+ * A run's trace, workspace-scoped: run_traces has no workspace column, so it is
+ * reached only through its agent_runs row (one join, one query). Traces written
+ * before cost tracking have no stats.cost_usd: fall back to the run's cost.
  */
 export async function getRunTrace(
   db: Db,

@@ -35,9 +35,14 @@ def resolve(path: str, cwd: str) -> str:
     return path if os.path.isabs(path) else os.path.join(cwd or os.getcwd(), path)
 
 
+def is_target(path: str) -> bool:
+    # Case-insensitive: on macOS (APFS) "insights.md" IS the same file as Insights.md.
+    return os.path.basename(path).lower() == TARGET.lower()
+
+
 def check_write(ti: dict, cwd: str) -> None:
     path = ti.get("file_path", "")
-    if os.path.basename(path) != TARGET:
+    if not is_target(path):
         return
     current = read(resolve(path, cwd))
     if current is None:
@@ -48,7 +53,7 @@ def check_write(ti: dict, cwd: str) -> None:
 
 def check_edit(ti: dict, cwd: str) -> None:
     path = ti.get("file_path", "")
-    if os.path.basename(path) != TARGET:
+    if not is_target(path):
         return
     old, new = ti.get("old_string", ""), ti.get("new_string", "")
     current = read(resolve(path, cwd))
@@ -56,6 +61,9 @@ def check_edit(ti: dict, cwd: str) -> None:
         return
     if not old:
         deny("Edit with empty old_string on an existing file.")
+    if ti.get("replace_all") and current.count(old) > 1:
+        # replace_all would also rewrite earlier occurrences, i.e. insert mid-file.
+        deny("Edit with replace_all matches more than one place.")
     if not new.startswith(old):
         deny("Edit would change or remove existing text.")
     if not current.rstrip().endswith(old.rstrip()):
@@ -75,10 +83,10 @@ BASH_DESTRUCTIVE = [
 
 def check_bash(ti: dict) -> None:
     cmd = ti.get("command", "")
-    if TARGET not in cmd:
+    if TARGET.lower() not in cmd.lower():
         return
     for pattern, why in BASH_DESTRUCTIVE:
-        if re.search(pattern, cmd):
+        if re.search(pattern, cmd, re.IGNORECASE):
             deny(f"Bash blocked ({why}).")
 
 
@@ -98,7 +106,7 @@ def main() -> None:
     except SystemExit:
         raise
     except Exception as e:  # fail closed only for Insights.md-related calls
-        if TARGET in json.dumps(ti):
+        if TARGET.lower() in json.dumps(ti).lower():
             deny(f"guard error ({e}).")
     sys.exit(0)
 

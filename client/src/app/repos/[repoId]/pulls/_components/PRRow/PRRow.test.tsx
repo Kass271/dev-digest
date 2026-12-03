@@ -47,10 +47,18 @@ describe("PRRow — Cost column", () => {
     expect(push).toHaveBeenCalledWith("/repos/repo-1/pulls/482");
   });
 
-  it("shows an em-dash (not clickable) when the cost is unknown", () => {
-    renderRow({ ...PR, cost_usd: null });
+  it("shows a non-clickable em-dash for a PR with no runs", () => {
+    renderRow({ ...PR, cost_usd: null, cost_unknown_runs: 0 });
     expect(screen.queryByRole("button", { name: /total cost/i })).not.toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the breakdown reachable when every successful run has an unknown cost", () => {
+    renderRow({ ...PR, cost_usd: null, cost_unknown_runs: 2 });
+    const dash = screen.getByRole("button", { name: "Total cost of all reviews (+2 runs with unknown cost)" });
+    expect(dash).toHaveTextContent("—");
+    fireEvent.click(dash);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("mentions successful runs with an unknown cost in the title", () => {
