@@ -27,7 +27,7 @@
  *     Findings/cost are reported (LLM output itself is not deterministic).
  */
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -100,8 +100,13 @@ const shot = (n) => page.screenshot({ path: join(OUT, `${n}.png`), fullPage: fal
 try {
   // ======================= 1. create + edit through the UI =================
   const E1 = 'api-error-contract';
-  await page.goto(`${BASE}/skills`);
+  // Reach Skills through the sidebar (SKILLS LAB section), not a typed URL.
+  await page.goto(`${BASE}/agents`);
+  await page.getByText('SKILLS LAB', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Skills', exact: true }).click();
+  await page.waitForURL(/\/skills$/);
   await page.getByText('pr-quality-rubric').first().waitFor();
+  check('Sidebar: SKILLS LAB → Skills navigates to /skills', page.url().endsWith('/skills'), { url: page.url() });
   await page.getByRole('button', { name: /Add Skill/ }).click();
   await page.getByText('Create from scratch').click();
   await page.getByLabel('Name', { exact: true }).fill(E1);
@@ -189,6 +194,13 @@ try {
   const nameOf = (id) => allSkills.find((s) => s.id === id)?.name;
   const linked = links.sort((a, b) => a.order - b.order).map((l) => nameOf(l.skill_id));
   const agentNow = (await api('GET', '/agents')).find((a) => a.id === agent.id);
+  // Skills grid card: current version + number of agents using it.
+  await page.goto(`${BASE}/skills`);
+  const card = page.getByRole('button').filter({ hasText: E1 }).first();
+  await card.waitFor();
+  const cardText = await card.innerText();
+  await shot('05b-skills-grid');
+  check('Skills grid card shows version and agent count', /v2\b/.test(cardText) && /1 agent\b/.test(cardText), { card: cardText.replace(/\s+/g, ' ').slice(0, 160) });
   check('New agent has associated skills (via UI)', linked.length === 3 && agentNow.skill_count === 3 && agentNow.version >= 2, {
     linked,
     skill_count: agentNow.skill_count,
@@ -196,11 +208,12 @@ try {
   });
 
   // ======================= 4. control experiment ===========================
-  const repo = (await api('GET', '/repos'))[0];
+  // The seeded demo repo (other repos may have been imported, e.g. for Conventions).
+  const repo = (await api('GET', '/repos')).find((r) => r.full_name === 'acme/payments-api');
   const pr = (await api('GET', `/repos/${repo.id}/pulls`)).find((p) => p.number === 482);
 
-  async function runOnce(label) {
-    const res = await api('POST', `/pulls/${pr.id}/review`, { agentId: agent.id });
+  async function runOnce(label, agentId = agent.id) {
+    const res = await api('POST', `/pulls/${pr.id}/review`, { agentId });
     const runId = res.runs[0].run_id;
     for (let i = 0; i < 180; i++) {
       const runs = await api('GET', `/pulls/${pr.id}/runs`);
@@ -223,6 +236,7 @@ try {
       cost_usd: run.cost_usd,
       tokens_in: run.tokens_in,
       skills_used: (trace.skills_used ?? []).map((s) => `${s.name}@v${s.version}`),
+      skill_tokens: (trace.skills_used ?? []).map((s) => s.tokens ?? null),
       skill_blocks: tags,
       loaded_log: loadedLine?.msg ?? null,
       importedBodyInPrompt: (trace.prompt_assembly?.user ?? '').includes('UNTRUSTED-IMPORT-MARKER'),
@@ -244,6 +258,53 @@ try {
   check('Run C: same config as A → byte-identical skills block (reproducible)', C.status === 'done' && C.block === A.block, { identical: C.block === A.block, ...summary(C) });
   check('First reviewer run produced findings', A.findings > 0, { findings: A.findings });
   check('Run cost recorded', typeof A.cost_usd === 'number', { cost_usd: A.cost_usd });
+  check('Trace shows tokens added by each skill', A.skill_tokens.length === 2 && A.skill_tokens.every((n) => typeof n === 'number' && n > 0), {
+    skills: A.skills_used,
+    tokens: A.skill_tokens,
+    tokens_in: A.tokens_in,
+  });
+
+  // ======================= 5. with vs without skills (seeded agent) ========
+  // Test Quality Reviewer ships with its seeded skill `test-quality-rubric`
+  // (good/bad examples). Same agent, same PR — only the skill is toggled.
+  const tq = (await api('GET', '/agents')).find((a) => a.name === 'Test Quality Reviewer');
+  const tqSkill = (await api('GET', '/skills')).find((s) => s.name === 'test-quality-rubric');
+  check('Seed: Test Quality Reviewer + API Contract Reviewer with their skills', !!tq && !!tqSkill && tq.skill_count === 1 &&
+    (await api('GET', '/agents')).some((a) => a.name === 'API Contract Reviewer' && a.skill_count === 1), {
+    test_quality: tq?.skill_count,
+    skill: tqSkill?.name,
+  });
+  const WITH = await runOnce('TQ-with', tq.id);
+  await api('PUT', `/skills/${tqSkill.id}`, { enabled: false });
+  const WITHOUT = await runOnce('TQ-without', tq.id);
+  await api('PUT', `/skills/${tqSkill.id}`, { enabled: true });
+  // Human-readable comparison (findings titles) for the demo evidence slide.
+  const titles = (r) => {
+    try {
+      const raw = JSON.parse(readFileSync(join(OUT, `run-${r.label}.json`), 'utf8')).trace.raw_output;
+      return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).findings.map(
+        (f) => `  ${f.severity.padEnd(10)} ${f.file}:${f.start_line}  ${f.title}`,
+      );
+    } catch {
+      return ['  (raw output not parseable)'];
+    }
+  };
+  writeFileSync(
+    join(OUT, 'with-vs-without.txt'),
+    [
+      `WITH test-quality-rubric  (skills: ${WITH.skill_blocks.join(', ') || 'none'} · tokens_in ${WITH.tokens_in})`,
+      ...titles(WITH),
+      '',
+      `WITHOUT skill            (skills: ${WITHOUT.skill_blocks.join(', ') || 'none'} · tokens_in ${WITHOUT.tokens_in})`,
+      ...titles(WITHOUT),
+      '',
+    ].join('\n'),
+  );
+  check('With vs without skills: same agent + PR, only the skill differs', WITH.status === 'done' && WITHOUT.status === 'done' &&
+    WITH.skill_blocks.join() === 'test-quality-rubric@v1' && WITHOUT.skill_blocks.length === 0, {
+    with: { findings: WITH.findings, skills: WITH.skill_blocks, tokens_in: WITH.tokens_in, cost_usd: WITH.cost_usd },
+    without: { findings: WITHOUT.findings, skills: WITHOUT.skill_blocks, tokens_in: WITHOUT.tokens_in, cost_usd: WITHOUT.cost_usd },
+  });
 
   // Trace drawer screenshot for run A (cost badge + Skills prompt block).
   await page.goto(`${BASE}/repos/${repo.id}/pulls/482`);

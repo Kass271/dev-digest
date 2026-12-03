@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { CARD_GRID_COLS } from "./constants";
+import { CARD_GRID_COLS } from "@/lib/layout";
 
 /** Co-located styles for AgentsListView. */
 export const s = {

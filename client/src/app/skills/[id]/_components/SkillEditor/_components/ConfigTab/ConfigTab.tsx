@@ -138,6 +138,7 @@ export function ConfigTab({
       <FormField label={t("config.type")}>
         <SelectInput
           mono={false}
+          ariaLabel={t("config.type")}
           value={fields.type}
           onChange={(v) => draft.set("type", v as SkillType)}
           options={typeOptions}

@@ -13,6 +13,7 @@ export interface InsertSkill {
   source: SkillSource;
   body: string;
   enabled: boolean;
+  evidenceFiles?: string[] | null;
 }
 
 export interface SkillMetaPatch {
@@ -49,6 +50,22 @@ export class SkillsRepository {
       .groupBy(t.skills.id)
       .orderBy(asc(t.skills.name));
     return rows.map((r) => ({ row: r.row, usedBy: Number(r.usedBy) }));
+  }
+
+  async getByName(workspaceId: string, name: string, tx: DbOrTx = this.db) {
+    const [row] = await tx
+      .select()
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.name, name)));
+    return row as SkillRow | undefined;
+  }
+
+  /** Replace a skill's evidence file list (extracted skills only). */
+  async setEvidenceFiles(workspaceId: string, id: string, files: string[], tx: DbOrTx) {
+    await tx
+      .update(t.skills)
+      .set({ evidenceFiles: files })
+      .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.id, id)));
   }
 
   async getById(workspaceId: string, id: string, tx: DbOrTx = this.db) {

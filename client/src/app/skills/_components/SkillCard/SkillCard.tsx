@@ -1,12 +1,13 @@
 /* SkillCard — type tile, mono name, enabled toggle, description, type pill,
-   source, "needs vetting" and the "N agents" footer (design screen_skills.jsx). */
+   source, "needs vetting" and the footer: version badge + "N agents" (always,
+   incl. 0). `layout="grid"` drops the list spacing for the /skills card grid. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Badge, Icon, Toggle } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
-import { SkillTypePill, SkillTypeTile } from "../../../../../../components/skill-type-pill";
+import { SkillTypePill, SkillTypeTile } from "@/components/skill-type-pill";
 import { SKILL_SOURCE } from "@/lib/skills";
 import { s } from "./styles";
 
@@ -15,9 +16,12 @@ export function SkillCard({
   active,
   onClick,
   onToggle,
+  layout = "list",
 }: {
   skill: Skill;
   active?: boolean;
+  /** "list" = stacked in the left column (bottom margin); "grid" = grid cell. */
+  layout?: "list" | "grid";
   onClick?: () => void;
   onToggle?: (enabled: boolean) => void;
 }) {
@@ -38,7 +42,7 @@ export function SkillCard({
           onClick?.();
         }
       }}
-      style={s.card(!!active, skill.enabled)}
+      style={s.card(!!active, skill.enabled, layout === "grid")}
     >
       <div style={s.headerRow}>
         <SkillTypeTile type={skill.type} />
@@ -66,11 +70,13 @@ export function SkillCard({
           </span>
         )}
       </div>
-      {usedBy > 0 && (
-        <div style={s.footer}>
-          <span className="tnum">{t("card.agents", { count: usedBy })}</span>
-        </div>
-      )}
+      <div style={s.footer}>
+        <span className="mono tnum" style={s.version} data-testid="skill-card-version">
+          <Icon.GitCommit size={11} />
+          {t("card.version", { version: skill.version })}
+        </span>
+        <span className="tnum">{t("card.agents", { count: usedBy })}</span>
+      </div>
     </div>
   );
 }

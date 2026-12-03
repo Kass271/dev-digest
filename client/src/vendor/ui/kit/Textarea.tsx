@@ -7,16 +7,20 @@ export function Textarea({
   placeholder,
   rows = 5,
   mono,
+  ariaLabel,
 }: {
   value: string;
   onChange?: (v: string) => void;
   placeholder?: string;
   rows?: number;
   mono?: boolean;
+  /** Accessible name when there is no associated visible <label>. */
+  ariaLabel?: string;
 }) {
   return (
     <textarea
       className={mono ? "mono" : undefined}
+      aria-label={ariaLabel}
       value={value}
       rows={rows}
       placeholder={placeholder}

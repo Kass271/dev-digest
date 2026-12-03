@@ -106,6 +106,12 @@ export class RepoService {
     return { repo: toRepoDto(row), created: true };
   }
 
+  /** One repo of this workspace, or undefined (other modules use this, never the repository). */
+  async get(workspaceId: string, id: string): Promise<Repo | undefined> {
+    const row = await this.repo.getById(workspaceId, id);
+    return row ? toRepoDto(row) : undefined;
+  }
+
   async list(workspaceId: string): Promise<Repo[]> {
     const rows = await this.repo.list(workspaceId);
     return rows.map(toRepoDto);

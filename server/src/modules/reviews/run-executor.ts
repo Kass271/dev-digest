@@ -1,6 +1,6 @@
 import type { Container } from '../../platform/container.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import { reviewPullRequest, countBlockers, wrapSkill } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -231,9 +231,20 @@ export class ReviewRunExecutor {
 
       const keptFindings = outcome.review.findings;
       // Skills that actually reached the prompt (after the budget), with ids.
+      // Tokens = the exact rendered <skill> block counted with the same
+      // tokenizer repo-intel uses (per model call; map-reduce repeats it).
       const skillsUsed = outcome.skillsIncluded.flatMap((inc) => {
         const s = effectiveSkills.find((e) => e.name === inc.name);
-        return s ? [{ id: s.id, name: s.name, version: s.version }] : [];
+        return s
+          ? [
+              {
+                id: s.id,
+                name: s.name,
+                version: s.version,
+                tokens: this.container.tokenizer.count(wrapSkill(inc)),
+              },
+            ]
+          : [];
       });
 
       // ---- Persist review + findings ----------------------------------------

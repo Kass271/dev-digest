@@ -18,13 +18,10 @@
       "body": "Create a skill from scratch or import a Markdown file.",
       "cta": "Create from scratch"
     },
-    "selectPrompt": {
-      "title": "Select a skill",
-      "body": "Pick a skill on the left to preview its body."
-    },
     "addSkillMenu": "Add a skill",
     "loadErrorTitle": "Couldn’t load skills",
-    "noMatch": "No skills match “{q}”."
+    "noMatch": "No skills match “{q}”.",
+    "subtitle": "Reusable review instructions — attach them to agents to shape what they check."
   },
   "detail": {
     "crumbSkill": "Skill",
@@ -112,6 +109,7 @@
   },
   "card": {
     "agents": "{count, plural, one {# agent} other {# agents}}",
+    "version": "v{version}",
     "toggle": "Enable {name}"
   },
   "editor": {

@@ -11,8 +11,8 @@ import { useSkills, useToggleSkill } from "@/lib/hooks/skills";
 import type { CreateMode } from "../../constants";
 import { AddSkillMenu } from "../AddSkillMenu";
 import { CreateSkillDrawer } from "../CreateSkillDrawer";
-import { SkillCard } from "./_components/SkillCard";
-import { filterSkills } from "./helpers";
+import { SkillCard } from "../SkillCard";
+import { filterSkills } from "../../helpers";
 import { s } from "./styles";
 
 export function SkillListPanel({

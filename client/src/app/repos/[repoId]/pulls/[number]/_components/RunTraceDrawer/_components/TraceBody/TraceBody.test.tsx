@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { RunTrace } from "@devdigest/shared";
 import messages from "../../../../../../../../../../messages/en/runs.json";
@@ -43,5 +43,41 @@ describe("TraceBody — skills used", () => {
     renderBody({ ...TRACE, skills_used: null });
     expect(screen.queryByTestId("trace-skill-chip")).not.toBeInTheDocument();
     expect(screen.queryByText("Skills")).not.toBeInTheDocument();
+  });
+
+  it("shows `+T tok` per chip, the total with its share of input, and the total on the prompt block", () => {
+    renderBody({
+      ...TRACE,
+      prompt_assembly: { ...TRACE.prompt_assembly, skills: "<skill>…</skill>" },
+      skills_used: [
+        { id: "s1", name: "pr-quality-rubric", version: 3, tokens: 1200 },
+        { id: "s2", name: "no-then-chains", version: 1, tokens: 300 },
+      ],
+    });
+    const chips = screen.getAllByTestId("trace-skill-chip").map((c) => c.textContent);
+    expect(chips).toEqual(["pr-quality-rubric v3 · +1,200 tok", "no-then-chains v1 · +300 tok"]);
+    // 1500 / 12000 tokens_in = 12.5%
+    expect(screen.getByTestId("trace-skills-total")).toHaveTextContent("+1,500 tokens (12.5% of input)");
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Skills (dynamic) · +1,500 tokens")).toBeInTheDocument();
+  });
+
+  it("keeps the plain chip and no total when the trace has no token counts", () => {
+    renderBody({
+      ...TRACE,
+      prompt_assembly: { ...TRACE.prompt_assembly, skills: "<skill>…</skill>" },
+      skills_used: [{ id: "s1", name: "pr-quality-rubric", version: 3 }],
+    });
+    expect(screen.getByTestId("trace-skill-chip")).toHaveTextContent("pr-quality-rubric v3");
+    expect(screen.queryByTestId("trace-skills-total")).not.toBeInTheDocument();
+  });
+
+  it("omits the percentage when tokens_in is 0", () => {
+    renderBody({
+      ...TRACE,
+      stats: { ...TRACE.stats, tokens_in: 0 },
+      skills_used: [{ id: "s1", name: "a", version: 1, tokens: 40 }],
+    });
+    expect(screen.getByTestId("trace-skills-total")).toHaveTextContent(/^\+40 tokens$/);
   });
 });

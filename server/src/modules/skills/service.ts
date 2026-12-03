@@ -205,6 +205,50 @@ export class SkillsService {
     return toSkillVersionDto(row);
   }
 
+  /**
+   * Create or update an EXTRACTED skill (Conventions → "Accept as Skill").
+   * Called by other modules through `container.skills`. Body changes bump the
+   * version atomically with a note; the evidence file list is replaced. The
+   * user accepted it explicitly, so it is enabled and vetted.
+   */
+  async upsertExtracted(
+    workspaceId: string,
+    input: { name: string; description: string; body: string; evidenceFiles: string[]; note: string },
+  ): Promise<Skill> {
+    const row = await this.container.db.transaction(async (tx) => {
+      const existing = await this.repo.getByName(workspaceId, input.name, tx);
+      if (!existing) {
+        return this.repo.insert(
+          {
+            workspaceId,
+            name: input.name,
+            description: input.description,
+            type: 'convention',
+            source: 'extracted',
+            body: input.body,
+            enabled: true,
+            evidenceFiles: input.evidenceFiles,
+          },
+          tx,
+        );
+      }
+      await this.repo.setEvidenceFiles(workspaceId, existing.id, input.evidenceFiles, tx);
+      if (!isBodyChange(existing.body, input.body)) return existing;
+      const bumped = await this.repo.bumpBody(
+        workspaceId,
+        existing.id,
+        existing.version,
+        input.body,
+        input.note.slice(0, 200),
+        tx,
+      );
+      if (!bumped) throw versionConflict(existing.version + 1);
+      return bumped;
+    });
+    const usedBy = await this.repo.usedBy(workspaceId, row.id);
+    return toSkillDto(row, usedBy.length);
+  }
+
   /** Enabled linked skills of an agent, in link order (for the review run). */
   async effectiveForAgent(workspaceId: string, agentId: string): Promise<EffectiveSkillRow[]> {
     return this.repo.effectiveForAgent(workspaceId, agentId);

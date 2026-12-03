@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { screen, cleanup, fireEvent } from "@testing-library/react";
 import type { Skill } from "@devdigest/shared";
-import { renderWithProviders } from "../../../../../../test/render";
+import { renderWithProviders } from "../../../../test/render";
 import { SkillCard } from "./SkillCard";
 
 afterEach(cleanup);
@@ -26,7 +26,17 @@ describe("SkillCard", () => {
     expect(screen.getByText("rubric")).toBeInTheDocument();
     expect(screen.getByText("Manual")).toBeInTheDocument();
     expect(screen.queryByText("needs vetting")).not.toBeInTheDocument();
-    expect(screen.queryByText(/agent/)).not.toBeInTheDocument();
+  });
+
+  it("shows the version badge and the agent count, including 0", () => {
+    renderWithProviders(<SkillCard skill={SKILL} />);
+    expect(screen.getByTestId("skill-card-version")).toHaveTextContent("v3");
+    expect(screen.getByText("0 agents")).toBeInTheDocument();
+  });
+
+  it("treats a missing used_by_count as 0 agents", () => {
+    renderWithProviders(<SkillCard skill={{ ...SKILL, used_by_count: undefined }} />);
+    expect(screen.getByText("0 agents")).toBeInTheDocument();
   });
 
   it("the toggle calls onToggle without selecting the card", () => {

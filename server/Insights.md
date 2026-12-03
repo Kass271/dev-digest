@@ -107,3 +107,15 @@
 - **Where:** `client/Specs/skills.md` §4 (import: up to 100 KB), `server/Specs/skills.md` N4 (`body` 1–20,000 chars), `reviewer-core/src/review/run.ts:172` (also recorded in `client/Insights.md` and `reviewer-core/Insights.md`)
 - **Evidence:** A file between 20,000 chars and 100 KB passes the client check and is then rejected by the server with 422. Separately, the spec limits one body but not the number of linked skills or their total size, and in map-reduce mode `assemblePrompt` runs once per file with the same `promptParts`, so the skills text is sent in every call.
 - **Suggestion:** Use one shared limit for import and body. Add a cap on skills per agent and on total skill characters, and write a run-log event when the cap is hit.
+
+### 2026-12-03 - The Settings → Models choice was read by no feature until Conventions
+- **Category:** Problem
+- **Where:** `server/src/modules/settings/feature-models.ts` (`getFeatureModelOverride`, `resolveFeatureModel`), `server/src/modules/conventions/service.ts`
+- **Evidence:** A grep for `resolveFeatureModel|getFeatureModelOverride` outside `feature-models.ts` found 0 callers before this change. The Settings UI saved `feature_models`, but no feature read it, so choosing a model did nothing. The registry default for conventions is `openai/gpt-5.4`, which fails without an OpenAI key. `test/conventions.it.test.ts` now asserts that the override is the model used.
+- **Suggestion:** Any new system-LLM feature (onboarding, intent, risk brief, conformance) must resolve its model through `getFeatureModelOverride(...) ?? defaultFeatureModel(id)`, with a test like the conventions one.
+
+### 2026-12-03 - The dev API watcher can die silently mid-edit
+- **Category:** Problem
+- **Where:** `scripts/dev.sh` (API started with `tsx watch`), `server/src/server.ts`
+- **Evidence:** During multi-file edits the `tsx watch` parent stayed alive but nothing listened on :3001 (`lsof` empty, `curl` exit 7). The same code started fine on :3199 (`/health` ok). `touch src/server.ts` made the watcher restart and recovered it.
+- **Suggestion:** If the UI suddenly can't reach the API after edits, check `lsof -iTCP:3001` and touch `server/src/server.ts` before debugging code.

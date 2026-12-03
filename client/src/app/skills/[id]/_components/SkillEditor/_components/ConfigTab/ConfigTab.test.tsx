@@ -184,4 +184,10 @@ describe("ConfigTab", () => {
     fireEvent.click(screen.getByText("Delete"));
     expect(screen.getByText("Delete “pr-quality-rubric”?")).toBeInTheDocument();
   });
+
+  it("the Type select has an accessible name (F-23)", () => {
+    mockFetch({});
+    renderWithProviders(<Harness />);
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveValue("rubric");
+  });
 });

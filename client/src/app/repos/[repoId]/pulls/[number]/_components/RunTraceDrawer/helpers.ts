@@ -26,3 +26,18 @@ export function formatSeconds(ms: number): string {
 export function formatTokens(tokensIn: number, tokensOut: number): string {
   return `${(tokensIn / 1000).toFixed(0)}k→${(tokensOut / 1000).toFixed(1)}k`;
 }
+
+/** Prompt tokens contributed by the run's skills: the sum of the per-skill
+ *  `tokens` that were reported, and its share of `tokens_in` (1 dp). Null when
+ *  no skill carries a token count (older traces). `pct` is null when the input
+ *  token count is unknown/zero. */
+export function skillTokensSummary(
+  skills: RunTrace["skills_used"],
+  tokensIn: number,
+): { total: number; pct: number | null } | null {
+  const counted = (skills ?? []).filter((sk) => typeof sk.tokens === "number");
+  if (counted.length === 0) return null;
+  const total = counted.reduce((sum, sk) => sum + (sk.tokens ?? 0), 0);
+  const pct = tokensIn > 0 ? Math.round((total / tokensIn) * 1000) / 10 : null;
+  return { total, pct };
+}

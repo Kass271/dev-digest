@@ -15,12 +15,26 @@
       "body": "Scan the repo to surface house-rules — naming, error handling, structure — each backed by evidence you can turn into a Skill.",
       "cta": "Run extraction"
     },
-    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files"
+    "candidateCount": "{count, plural, one {# candidate} other {# candidates}} · grounded against sampled files",
+    "notIndexed": "This repo isn’t cloned/indexed yet — import it via onboarding and wait for indexing.",
+    "notIndexedTitle": "Repo not indexed",
+    "scanningHint": "Reading sampled files with the LLM — this can take up to a minute.",
+    "loadErrorTitle": "Couldn’t load conventions",
+    "retry": "Retry"
   },
   "card": {
     "confidence": "Confidence",
     "accepted": "Accepted",
     "accepting": "Accepting…",
-    "acceptAsSkill": "Accept as Skill"
+    "acceptAsSkill": "Accept as Skill",
+    "editFirst": "Edit first",
+    "reject": "Reject",
+    "rejecting": "Rejecting…",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "ruleLabel": "Convention rule",
+    "openSkill": "Open skill",
+    "acceptedAs": "Added to {name} v{version}"
   }
 }

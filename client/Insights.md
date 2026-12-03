@@ -95,3 +95,9 @@
 - **Where:** `client/src/vendor/ui/kit/Checkbox.tsx`, `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx`
 - **Evidence:** `Checkbox` renders `role="checkbox"` with only an optional visible `label`. The Skills tab used it without one, so Playwright's `getByLabel('Attach api-error-contract')` timed out (`scripts/verify-skills.mjs` run 1), even though the i18n key `agents.skills.attach` existed. RTL tests passed because they query by `[role="checkbox"]`.
 - **Suggestion:** Pass the new `ariaLabel` prop whenever a Checkbox has no visible label, and query checkboxes by role and name in tests.
+
+### 2026-12-03 - Feature Models: the dropdown is empty until the OpenRouter list loads, and the "live prices" note shows while loading
+- **Category:** Problem
+- **Where:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsModels/SettingsModels.tsx:24-28`, `client/src/vendor/ui/kit/SearchableSelect.tsx`
+- **Evidence:** `noModels` is `models !== undefined && models.length === 0`, so while `useProviderModels("openrouter")` is still loading the page shows "Prices are pulled live from OpenRouter", and each dropdown holds only the current value. Two demo recordings opened the Conventions select before the list arrived. The search found "No matches", nothing was picked, and extraction then failed with "OPENAI_API_KEY is not configured" because the `openai/gpt-5.4` default stayed in place.
+- **Suggestion:** Show a loading state in the dropdown (or disable it) until `models` is defined, and show the live-prices note only once the list has loaded. Browser flows should wait for a real option before picking.

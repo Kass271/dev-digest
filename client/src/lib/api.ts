@@ -5,6 +5,9 @@
 import type {
   Agent,
   AgentSkillLink,
+  ConventionAcceptResult,
+  ConventionCandidate,
+  ConventionUpdate,
   Skill,
   SkillDetail,
   SkillSource,
@@ -119,3 +122,16 @@ export const getAgentSkills = (agentId: string) => api.get<AgentSkillLink[]>(`/a
 export const setAgentSkills = (agentId: string, skill_ids: string[]) =>
   api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skill_ids });
 export const getAgent = (agentId: string) => api.get<Agent>(`/agents/${agentId}`);
+
+/* ---- Conventions — typed endpoint functions used by hooks/conventions.ts ---- */
+
+/** Scan the repo's clone with the LLM (slow: ~10–60 s). 409 `repo_not_indexed` when not cloned/indexed. */
+export const extractConventions = (repoId: string) =>
+  api.post<ConventionCandidate[]>(`/repos/${repoId}/conventions/extract`);
+export const listConventions = (repoId: string) =>
+  api.get<ConventionCandidate[]>(`/repos/${repoId}/conventions`);
+export const updateConvention = (id: string, patch: ConventionUpdate) =>
+  api.patch<ConventionCandidate>(`/conventions/${id}`, patch);
+export const acceptConvention = (id: string) =>
+  api.post<ConventionAcceptResult>(`/conventions/${id}/accept`);
+export const rejectConvention = (id: string) => api.del<{ ok: true }>(`/conventions/${id}`);

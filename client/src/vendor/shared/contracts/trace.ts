@@ -87,7 +87,15 @@ export const RunTrace = z.object({
   log: z.array(RunLogLine),
   /** Skills actually included in the prompt (after the budget), with versions. */
   skills_used: z
-    .array(z.object({ id: z.string(), name: z.string(), version: z.number().int() }))
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        version: z.number().int(),
+        /** Prompt tokens this skill's <skill> block added (per model call). */
+        tokens: z.number().int().nonnegative().optional(),
+      }),
+    )
     .nullish(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

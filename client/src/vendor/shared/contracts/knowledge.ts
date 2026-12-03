@@ -193,6 +193,22 @@ export const ConventionCandidate = z.object({
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
 
+/** PATCH /conventions/:id — "Edit first": rewrite the rule before accepting. */
+export const ConventionUpdate = z.object({ rule: z.string().min(1).max(500) });
+export type ConventionUpdate = z.infer<typeof ConventionUpdate>;
+
+/**
+ * POST /conventions/:id/accept — the candidate is accepted and the repo's
+ * `repo-conventions` skill is (re)built from ALL accepted rules of that repo.
+ */
+export const ConventionAcceptResult = z.object({
+  convention: ConventionCandidate,
+  skill_id: z.string(),
+  skill_name: z.string(),
+  skill_version: z.number().int(),
+});
+export type ConventionAcceptResult = z.infer<typeof ConventionAcceptResult>;
+
 // ---- Agents ----
 export const Provider = z.enum(['openai', 'anthropic', 'openrouter']);
 export type Provider = z.infer<typeof Provider>;

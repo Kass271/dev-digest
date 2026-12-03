@@ -305,9 +305,10 @@ d('Skills (Testcontainers pg)', () => {
 
     const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
     expect(trace.skills_used).toEqual([
-      { id: second.id, name: second.name, version: 1 },
-      { id: first.id, name: first.name, version: 1 },
+      { id: second.id, name: second.name, version: 1, tokens: expect.any(Number) },
+      { id: first.id, name: first.name, version: 1, tokens: expect.any(Number) },
     ]);
+    for (const su of trace.skills_used) expect(su.tokens).toBeGreaterThan(0);
     expect(trace.prompt_assembly.skills).toContain('SECOND-RULE');
     expect(trace.log.some((l: { msg: string }) => l.msg.startsWith('Loaded 2 skill(s)'))).toBe(true);
 

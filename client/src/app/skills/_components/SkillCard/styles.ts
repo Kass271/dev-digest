@@ -2,14 +2,14 @@ import type { CSSProperties } from "react";
 
 /** Co-located styles for SkillCard (design: screen_skills.jsx SkillCard). */
 export const s = {
-  card: (active: boolean, enabled: boolean): CSSProperties => ({
+  card: (active: boolean, enabled: boolean, inGrid: boolean): CSSProperties => ({
     padding: 13,
     borderRadius: 8,
     cursor: "pointer",
     border: "1px solid " + (active ? "var(--border-strong)" : "var(--border)"),
     background: active ? "var(--bg-hover)" : "var(--bg-elevated)",
     opacity: enabled ? 1 : 0.6,
-    marginBottom: 8,
+    marginBottom: inGrid ? 0 : 8,
     outline: "none",
   }),
   headerRow: { display: "flex", alignItems: "center", gap: 8 } satisfies CSSProperties,
@@ -39,8 +39,10 @@ export const s = {
     color: "var(--text-muted)",
   } satisfies CSSProperties,
   vetting: { fontSize: 10.5, padding: "1px 7px" } satisfies CSSProperties,
+  version: { display: "inline-flex", alignItems: "center", gap: 3 } satisfies CSSProperties,
   footer: {
     display: "flex",
+    alignItems: "center",
     gap: 10,
     marginTop: 9,
     paddingTop: 9,
