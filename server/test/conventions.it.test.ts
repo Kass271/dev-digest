@@ -151,6 +151,32 @@ d('Conventions (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('editing or rejecting an ACCEPTED convention rebuilds repo-conventions (new version)', async () => {
+    const app = await makeApp();
+    const repo = await makeRepo();
+    const list = (await app.inject({ method: 'POST', url: `/repos/${repo.id}/conventions/extract` })).json();
+    const [a, b] = list as { id: string }[];
+    await app.inject({ method: 'POST', url: `/conventions/${a!.id}/accept` });
+    const accB = (await app.inject({ method: 'POST', url: `/conventions/${b!.id}/accept` })).json();
+    const v = accB.skill_version as number;
+
+    await app.inject({ method: 'PATCH', url: `/conventions/${a!.id}`, payload: { rule: 'Edited accepted rule.' } });
+    let skill = (await app.inject({ method: 'GET', url: `/skills/${accB.skill_id}` })).json();
+    expect(skill.version).toBe(v + 1);
+    expect(skill.body).toContain('Edited accepted rule.');
+
+    await app.inject({ method: 'DELETE', url: `/conventions/${a!.id}` });
+    skill = (await app.inject({ method: 'GET', url: `/skills/${accB.skill_id}` })).json();
+    expect(skill.version).toBe(v + 2);
+    expect(skill.body).not.toContain('Edited accepted rule.');
+    const versions = (await app.inject({ method: 'GET', url: `/skills/${accB.skill_id}/versions` })).json();
+    expect(versions[0].note).toBe('Removed: Edited accepted rule.');
+
+    // whitespace-only edit is rejected
+    expect((await app.inject({ method: 'PATCH', url: `/conventions/${b!.id}`, payload: { rule: '   ' } })).statusCode).toBe(422);
+    await app.close();
+  });
+
   it('409 repo_not_indexed when the repo has no clone or no ranked files', async () => {
     const app = await makeApp([]);
     const noClone = await makeRepo(workspaceId, null);

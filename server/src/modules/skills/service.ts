@@ -5,7 +5,9 @@ import type {
   SkillType,
   SkillVersion,
 } from '@devdigest/shared';
+import { SKILL_LIMITS } from '@devdigest/shared';
 import type { Container } from '../../platform/container.js';
+import type { Tx } from '../../db/client.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import { PG_UNIQUE_VIOLATION, restoredNote } from './constants.js';
 import { isBodyChange, toSkillDto, toSkillVersionDto } from './helpers.js';
@@ -214,8 +216,11 @@ export class SkillsService {
   async upsertExtracted(
     workspaceId: string,
     input: { name: string; description: string; body: string; evidenceFiles: string[]; note: string },
+    outerTx?: Tx,
   ): Promise<Skill> {
-    const row = await this.container.db.transaction(async (tx) => {
+    // Joins the caller's transaction when given (e.g. Conventions accept), so
+    // "mark accepted" and "rebuild the skill" commit or roll back together.
+    const run = async (tx: Tx) => {
       const existing = await this.repo.getByName(workspaceId, input.name, tx);
       if (!existing) {
         return this.repo.insert(
@@ -239,13 +244,14 @@ export class SkillsService {
         existing.id,
         existing.version,
         input.body,
-        input.note.slice(0, 200),
+        input.note.slice(0, SKILL_LIMITS.VERSION_NOTE_MAX),
         tx,
       );
       if (!bumped) throw versionConflict(existing.version + 1);
       return bumped;
-    });
-    const usedBy = await this.repo.usedBy(workspaceId, row.id);
+    };
+    const row = outerTx ? await run(outerTx) : await this.container.db.transaction(run);
+    const usedBy = await this.repo.usedBy(workspaceId, row.id, outerTx);
     return toSkillDto(row, usedBy.length);
   }
 

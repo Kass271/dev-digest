@@ -225,6 +225,23 @@ d('Skills (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it('used_by_count counts only agents of this workspace (list agrees with detail)', async () => {
+    const app = await makeApp();
+    const s = await createSkill(app);
+    const [otherWs] = await pg.handle.db.insert(t.workspaces).values({ name: uniq('ws-count') }).returning();
+    const [foreignAgent] = await pg.handle.db
+      .insert(t.agents)
+      .values({ workspaceId: otherWs!.id, name: 'Foreign', provider: 'openai', model: 'm', systemPrompt: 'p' })
+      .returning();
+    // a legacy cross-workspace link (the API now refuses these)
+    await pg.handle.db.insert(t.agentSkills).values({ agentId: foreignAgent!.id, skillId: s.id, order: 0 });
+    const list = (await app.inject({ method: 'GET', url: '/skills' })).json();
+    const detail = (await app.inject({ method: 'GET', url: `/skills/${s.id}` })).json();
+    expect(list.find((x: { id: string }) => x.id === s.id).used_by_count).toBe(0);
+    expect(detail.used_by).toEqual([]);
+    await app.close();
+  });
+
   it('setSkills bumps the agent version and the snapshot holds the new ids; skill_count on list', async () => {
     const app = await makeApp();
     const agent = await createAgent(app);

@@ -43,9 +43,14 @@ export class SkillsRepository {
   /** Workspace skills (name asc — a stable order) with how many agents link each. */
   async list(workspaceId: string): Promise<{ row: SkillRow; usedBy: number }[]> {
     const rows = await this.db
-      .select({ row: t.skills, usedBy: count(t.agentSkills.agentId) })
+      // Count only agents of THIS workspace (same rule as usedBy()).
+      .select({ row: t.skills, usedBy: count(t.agents.id) })
       .from(t.skills)
       .leftJoin(t.agentSkills, eq(t.agentSkills.skillId, t.skills.id))
+      .leftJoin(
+        t.agents,
+        and(eq(t.agents.id, t.agentSkills.agentId), eq(t.agents.workspaceId, workspaceId)),
+      )
       .where(eq(t.skills.workspaceId, workspaceId))
       .groupBy(t.skills.id)
       .orderBy(asc(t.skills.name));

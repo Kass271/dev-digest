@@ -41,10 +41,16 @@ const SKILLS_GUARD =
  * `< /skill>` …). Close tags become `<\/name…>`, open tags `<\name…>`, so the
  * content can neither close its own fence nor forge a skill block.
  */
-const FENCE_TAG = /<(\s*\/)?\s*(untrusted|skill)\b([^>]*)>/gi;
+// Only the tag PREFIX is matched (`<`, optional `/`, the name) — linear time
+// on any input. A `[^>]*` tail would rescan to the end for every unclosed tag
+// (quadratic on '<skill <skill …', an author-controlled diff/PR body). The
+// optional group must start with `/`, so no two `\s*` can overlap (no
+// backtracking on long whitespace runs). Breaking the prefix is enough: the
+// rest of the tag can no longer open or close a fence.
+const FENCE_TAG_PREFIX = /<\s*(?:(\/)\s*)?(untrusted|skill)\b/gi;
 export function neutralizeFenceTags(content: string): string {
-  return content.replace(FENCE_TAG, (_m, slash: string | undefined, name: string, rest: string) =>
-    slash ? `<\\/${name}${rest}>` : `<\\${name}${rest}>`,
+  return content.replace(FENCE_TAG_PREFIX, (_m, slash: string | undefined, name: string) =>
+    slash ? `<\\/${name}` : `<\\${name}`,
   );
 }
 
@@ -196,7 +202,9 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
       : undefined;
 
   const userSections: string[] = [];
-  if (parts.task) userSections.push(parts.task);
+  // The task line embeds the author-controlled PR title/author: neutralize
+  // fence/skill tags so a title can't pose as a <skill> block (no-op otherwise).
+  if (parts.task) userSections.push(neutralizeFenceTags(parts.task));
   if (prDescription) {
     userSections.push(`## PR description\n${wrapUntrusted('pr-description', prDescription)}`);
   }

@@ -54,8 +54,13 @@ export class ConventionsRepository {
     await tx.insert(t.conventions).values(rows.map((r) => ({ ...r, workspaceId, repoId })));
   }
 
-  async updateRule(workspaceId: string, id: string, rule: string): Promise<ConventionRow | undefined> {
-    const [row] = await this.db
+  async updateRule(
+    workspaceId: string,
+    id: string,
+    rule: string,
+    tx: DbOrTx = this.db,
+  ): Promise<ConventionRow | undefined> {
+    const [row] = await tx
       .update(t.conventions)
       .set({ rule })
       .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.id, id)))
@@ -72,8 +77,8 @@ export class ConventionsRepository {
     return row as ConventionRow | undefined;
   }
 
-  async deleteById(workspaceId: string, id: string): Promise<boolean> {
-    const rows = await this.db
+  async deleteById(workspaceId: string, id: string, tx: DbOrTx = this.db): Promise<boolean> {
+    const rows = await tx
       .delete(t.conventions)
       .where(and(eq(t.conventions.workspaceId, workspaceId), eq(t.conventions.id, id)))
       .returning({ id: t.conventions.id });

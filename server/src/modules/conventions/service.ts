@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { ConventionAcceptResult, ConventionCandidate } from '@devdigest/shared';
 import { wrapUntrusted } from '@devdigest/reviewer-core';
 import type { Container } from '../../platform/container.js';
-import { ConflictError, NotFoundError } from '../../platform/errors.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors.js';
+import type { Tx } from '../../db/client.js';
 import { readContainedFile } from '../../platform/contained-read.js';
 import { RepoService } from '../repos/service.js';
 import { defaultFeatureModel, getFeatureModelOverride } from '../settings/feature-models.js';
@@ -165,47 +166,70 @@ export class ConventionsService {
     return this.list(workspaceId, repoId);
   }
 
+  /** "Edit first". Editing an ACCEPTED rule also rebuilds repo-conventions (same tx). */
   async updateRule(workspaceId: string, id: string, rule: string): Promise<ConventionCandidate> {
-    const row = await this.repo.updateRule(workspaceId, id, rule.trim());
-    if (!row) throw new NotFoundError('Convention not found');
+    const text = rule.trim();
+    if (text.length === 0) throw new ValidationError('The rule cannot be empty');
+    const row = await this.container.db.transaction(async (tx) => {
+      const updated = await this.repo.updateRule(workspaceId, id, text, tx);
+      if (!updated) throw new NotFoundError('Convention not found');
+      if (updated.accepted) await this.rebuildSkill(workspaceId, `Edited: ${text}`, tx);
+      return updated;
+    });
     return toConventionDto(row);
   }
 
+  /** Reject. Removing an ACCEPTED rule also rebuilds repo-conventions (same tx). */
   async reject(workspaceId: string, id: string): Promise<{ ok: true }> {
-    if (!(await this.repo.deleteById(workspaceId, id))) throw new NotFoundError('Convention not found');
+    await this.container.db.transaction(async (tx) => {
+      const existing = await this.repo.getById(workspaceId, id, tx);
+      if (!existing) throw new NotFoundError('Convention not found');
+      await this.repo.deleteById(workspaceId, id, tx);
+      if (existing.accepted) await this.rebuildSkill(workspaceId, `Removed: ${existing.rule}`, tx);
+    });
     return { ok: true };
   }
 
   /**
-   * Accept: mark it accepted, then rebuild the `repo-conventions` skill from
-   * ALL accepted conventions of the workspace (grouped by repo) — a new skill
-   * version each time the set changes.
+   * Accept — ONE transaction: mark it accepted, then rebuild the
+   * `repo-conventions` skill from ALL accepted conventions of the workspace
+   * (grouped by repo). Either both happen or neither does.
    */
   async accept(workspaceId: string, id: string): Promise<ConventionAcceptResult> {
-    const existing = await this.repo.getById(workspaceId, id);
-    if (!existing) throw new NotFoundError('Convention not found');
-    const row = existing.accepted ? existing : await this.repo.setAccepted(workspaceId, id);
-    if (!row) throw new NotFoundError('Convention not found');
+    return this.container.db.transaction(async (tx) => {
+      const existing = await this.repo.getById(workspaceId, id, tx);
+      if (!existing) throw new NotFoundError('Convention not found');
+      const row = existing.accepted ? existing : await this.repo.setAccepted(workspaceId, id, tx);
+      if (!row) throw new NotFoundError('Convention not found');
+      const skill = await this.rebuildSkill(workspaceId, `Accepted: ${row.rule}`, tx);
+      return {
+        convention: toConventionDto(row),
+        skill_id: skill.id,
+        skill_name: skill.name,
+        skill_version: skill.version,
+      };
+    });
+  }
 
-    const accepted = await this.repo.listAccepted(workspaceId);
+  /** Rebuild repo-conventions from the CURRENT accepted set (inside the caller's tx). */
+  private async rebuildSkill(workspaceId: string, note: string, tx: Tx) {
+    const accepted = await this.repo.listAccepted(workspaceId, tx);
     const groups = new Map<string, { rule: string; evidencePath: string | null }[]>();
     for (const a of accepted) {
       const list = groups.get(a.repo) ?? [];
       list.push({ rule: a.rule, evidencePath: a.evidencePath });
       groups.set(a.repo, list);
     }
-    const skill = await this.container.skills.upsertExtracted(workspaceId, {
-      name: CONVENTIONS_SKILL_NAME,
-      description: 'House conventions extracted from the repository and accepted in Conventions.',
-      body: buildConventionsSkillBody([...groups].map(([repo, rules]) => ({ repo, rules }))),
-      evidenceFiles: [...new Set(accepted.map((a) => a.evidencePath).filter((p): p is string => !!p))],
-      note: `Accepted: ${row.rule}`,
-    });
-    return {
-      convention: toConventionDto(row),
-      skill_id: skill.id,
-      skill_name: skill.name,
-      skill_version: skill.version,
-    };
+    return this.container.skills.upsertExtracted(
+      workspaceId,
+      {
+        name: CONVENTIONS_SKILL_NAME,
+        description: 'House conventions extracted from the repository and accepted in Conventions.',
+        body: buildConventionsSkillBody([...groups].map(([repo, rules]) => ({ repo, rules }))),
+        evidenceFiles: [...new Set(accepted.map((a) => a.evidencePath).filter((p): p is string => !!p))],
+        note,
+      },
+      tx,
+    );
   }
 }
