@@ -34,7 +34,7 @@ function renderModal() {
 }
 
 describe("CostBreakdownModal", () => {
-  it("lists every run with its cost and shows latest-review vs all-runs totals", () => {
+  it("lists every run and totals only successful runs (failed ones listed, not counted)", () => {
     state.data = [
       run({ run_id: "r1", cost_usd: 0.014 }),
       run({ run_id: "r2", agent_name: "Perf Reviewer", cost_usd: 0.02 }),
@@ -45,11 +45,25 @@ describe("CostBreakdownModal", () => {
     expect(within(dialog).getByText("Cost · #482")).toBeInTheDocument();
     expect(within(dialog).getByText("Perf Reviewer")).toBeInTheDocument();
     expect(within(dialog).getByText("$0.020")).toBeInTheDocument();
-    // footer: latest review = PR cost, all runs = 0.014 + 0.020, 1 unknown
-    expect(within(dialog).getByText("Latest review")).toBeInTheDocument();
-    expect(within(dialog).getByText("$0.034")).toHaveAttribute("title", "All runs");
+    // footer: total = 0.014 + 0.020 over the 2 successful runs; the failed run is excluded
+    expect(within(dialog).getByText("Total (successful runs)")).toBeInTheDocument();
+    expect(within(dialog).getByText("$0.034")).toHaveAttribute("title", "Total (successful runs)");
     expect(within(dialog).getByText("$0.020")).toHaveAttribute("title", "Cost of this review");
-    expect(within(dialog).getByText(/3 runs · 1 with unknown cost/)).toBeInTheDocument();
+    expect(within(dialog).getByText("2 successful runs")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 failed or unfinished run not counted")).toBeInTheDocument();
+  });
+
+  it("counts successful runs with unknown cost without summing them", () => {
+    state.data = [
+      run({ run_id: "r1", cost_usd: 0.01 }),
+      run({ run_id: "r2", cost_usd: null }),
+      run({ run_id: "r3", status: "running", cost_usd: 0.5 }),
+    ];
+    renderModal();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByText("$0.010").length).toBeGreaterThan(0);
+    expect(within(dialog).getByText(/2 successful runs · 1 with unknown cost/)).toBeInTheDocument();
+    expect(within(dialog).queryByText("$0.510")).not.toBeInTheDocument();
   });
 
   it("shows empty and error states", () => {

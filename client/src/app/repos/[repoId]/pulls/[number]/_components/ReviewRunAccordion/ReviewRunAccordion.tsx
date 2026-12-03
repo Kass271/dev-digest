@@ -7,9 +7,11 @@
 
 import React from "react";
 import { Icon, Badge } from "@devdigest/ui";
-import type { ReviewRecord, Verdict } from "@devdigest/shared";
+import type { ReviewRecord, Severity, Verdict } from "@devdigest/shared";
 import { FindingsPanel } from "../FindingsPanel";
 import { VerdictBanner } from "../VerdictBanner";
+import { SeverityFilter } from "./_components/SeverityFilter";
+import { countBySeverity, filterBySeverity } from "./helpers";
 import { useDeleteReview } from "../../../../../../../lib/hooks/reviews";
 
 const VERDICT_COLOR: Record<string, string> = {
@@ -54,6 +56,12 @@ export function ReviewRunAccordion({
   const del = useDeleteReview(prId);
   const findings = review.findings;
   const blockers = findings.filter((f) => f.severity === "CRITICAL" && !f.dismissed_at).length;
+  // Per-run severity filter (counters in the expanded body toggle it).
+  const [sevFilter, setSevFilter] = React.useState<Severity | null>(null);
+  const sevCounts = React.useMemo(() => countBySeverity(findings), [findings]);
+  // A filter whose severity no longer has (non-dismissed) findings falls back to "all".
+  const activeSev = sevFilter && sevCounts[sevFilter] > 0 ? sevFilter : null;
+  const listed = React.useMemo(() => filterBySeverity(findings, activeSev), [findings, activeSev]);
   const verdictColor = review.verdict ? VERDICT_COLOR[review.verdict] ?? "var(--text-muted)" : "var(--text-muted)";
 
   return (
@@ -147,8 +155,9 @@ export function ReviewRunAccordion({
               />
             </div>
           )}
+          <SeverityFilter counts={sevCounts} active={activeSev} onChange={setSevFilter} />
           <FindingsPanel
-            findings={findings}
+            findings={listed}
             prId={prId}
             repoFullName={repoFullName}
             headSha={headSha}

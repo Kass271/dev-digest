@@ -48,3 +48,32 @@
 - **Where:** `reviewer-core/src/prompt.ts` (`neutralizeFenceTags`, used by `wrapUntrusted` on the diff, PR body and callers), `reviewer-core/test/skills.test.ts`
 - **Evidence:** `/<(\s*\/)?\s*(untrusted|skill)\b([^>]*)>/gi` rescans to the end of the string for every unclosed `<skill`. `'<skill '.repeat(n)` at 35/70/140 KB took 77/298/1188 ms (2× input → 4× time), and nothing caps the diff size. Two self-reviews and all unit tests missed it; the third self-review (F-11) found it. The fix matches only the tag prefix, `/<\s*(?:(\/)\s*)?(untrusted|skill)\b/gi`. The optional group must start with `/` because adjacent `\s*\/?\s*` still backtracks on long whitespace. A test now asserts that 500 KB of adversarial input runs in under 500 ms.
 - **Suggestion:** Every regex that runs on diff, PR or file content needs an adversarial timing test. Avoid `[^x]*` tails and adjacent optional quantifiers over the same character class.
+### 2026-12-03 - Follow-up: PR title/author reach the prompt unwrapped; the untrusted-fence escape is case-sensitive
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - PR title/author reach the prompt unwrapped; the untrusted-fence escape is case-sensitive"
+- **Update:** fixed
+- **Evidence:** Fixed on `feat/skills` (PR #2): `neutralizeFenceTags` (linear regex `/<\s*(?:(\/)\s*)?(untrusted|skill)\b/gi`) is applied in `wrapUntrusted` and to the task line. Still present on `feature/run-cost` / `chore/architecture-skills` (`prompt.ts:32`) until PR #2 merges.
+
+### 2026-12-03 - Follow-up: The "pure" core contains a vendor HTTP client, and its port lives in the server
+- **Category:** Contradiction
+- **Refers to:** "2026-12-01 - The \"pure\" core contains a vendor HTTP client, and its port lives in the server"
+- **Update:** still present
+- **Evidence:** `reviewer-core/src/index.ts` still exports `OpenRouterProvider` last. `reviewer-core/Docs/architecture.md` now marks `src/llm/openrouter.ts` as the only non-pure file.
+
+### 2026-12-03 - Trace log prints the pre-grounding mean score, not the returned score
+- **Category:** Contradiction
+- **Where:** `reviewer-core/src/review/reduce.ts:50-52`, `reviewer-core/src/review/run.ts:193,208`
+- **Evidence:** `reduceReviews` sets `score` = mean of the partial (model-reported) scores, and run.ts logs `Reduced to … score=${merged.score}`. Then it returns `score: scoreFromFindings(ground.kept)`, so the run log shows a number that never appears in the UI.
+- **Suggestion:** have `reduceReviews` call `scoreFromFindings(findings)` (or drop `score` from the log line) so the trace and the review agree.
+
+### 2026-12-03 - README names exports that do not exist
+- **Category:** Contradiction
+- **Where:** `reviewer-core/README.md` "Public API" and "The engine also accepts…", `reviewer-core/src/index.ts:1-12`
+- **Evidence:** the README lists "the `run` entrypoint", "`reduce`" and "`toReview()`"; `index.ts` exports `reviewPullRequest`, `reduceReviews` and `toReviewPayload`. The `index.ts` header still documents an agent-runner `@vercel/ncc` bundle that the README says is removed in the starter.
+- **Suggestion:** fix the README names; the current file map is `reviewer-core/Docs/architecture.md`.
+
+### 2026-12-03 - grounding and reduce have no unit tests in this package
+- **Category:** Improvement
+- **Where:** `reviewer-core/test/` (prompt, run, to-review only), `reviewer-core/src/grounding.ts`, `reviewer-core/src/review/reduce.ts`
+- **Evidence:** `grep -l "groundFindings\|reduceReviews\|scoreFromFindings" test/*.ts` returns nothing. The gate is only covered indirectly by `run.test.ts` and by `server/test/grounding.test.ts` (the server's own copy, `server/src/platform/grounding.ts`).
+- **Suggestion:** add `test/grounding.test.ts` (full-file kinds, range edges, file not in diff) and `test/reduce.test.ts` (penalties, clamp at 0, worst verdict), so the core's invariants are tested where they live.

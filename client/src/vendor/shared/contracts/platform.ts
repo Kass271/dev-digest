@@ -156,6 +156,28 @@ export type Repo = z.infer<typeof Repo>;
 export const PrStatus = z.enum(['needs_review', 'reviewed', 'stale', 'open', 'closed', 'merged']);
 export type PrStatus = z.infer<typeof PrStatus>;
 
+/** Findings counted by severity (PR list "Findings" column). */
+export const PrFindingCounts = z.object({
+  CRITICAL: z.number().int().nonnegative(),
+  WARNING: z.number().int().nonnegative(),
+  SUGGESTION: z.number().int().nonnegative(),
+});
+export type PrFindingCounts = z.infer<typeof PrFindingCounts>;
+
+/** One finding of the latest review, as shown in the PR-list tooltip. */
+export const PrFindingPreview = z.object({
+  severity: z.enum(['CRITICAL', 'WARNING', 'SUGGESTION']),
+  title: z.string(),
+  file: z.string(),
+  start_line: z.number().int(),
+  category: z.string().nullish(),
+  confidence: z.number().nullish(),
+});
+export type PrFindingPreview = z.infer<typeof PrFindingPreview>;
+
+/** Max findings sent per PR for the list tooltip. */
+export const PR_LIST_FINDINGS_PREVIEW = 10;
+
 export const PrMeta = z.object({
   id: z.string().nullish(),
   number: z.number().int(),
@@ -172,8 +194,15 @@ export const PrMeta = z.object({
   updated_at: z.string().nullish(),
   // Latest-review score (list endpoint only; null/absent until reviewed).
   score: z.number().int().nullish(),
-  // Latest-review run cost in USD (list endpoint only; null = unknown/never reviewed).
+  // TOTAL cost in USD of all successful (status 'done') runs of this PR (list
+  // endpoint only; null = no successful run has a known cost).
   cost_usd: z.number().nullish(),
+  // Successful runs whose cost is unknown (cost_usd null) — not in the total.
+  cost_unknown_runs: z.number().int().nonnegative().optional(),
+  // Severity counts of the LATEST review (list endpoint only; absent until reviewed).
+  findings: PrFindingCounts.nullish(),
+  // Up to PR_LIST_FINDINGS_PREVIEW findings of the latest review (hover tooltip).
+  latest_findings: z.array(PrFindingPreview).nullish(),
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 

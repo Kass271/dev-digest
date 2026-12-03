@@ -1,7 +1,12 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../../db/client.js';
 import * as t from '../../../db/schema.js';
-import type { Finding } from '@devdigest/shared';
+import {
+  PR_LIST_FINDINGS_PREVIEW,
+  type Finding,
+  type PrFindingCounts,
+  type PrFindingPreview,
+} from '@devdigest/shared';
 import type { FindingRow, PullRow } from '../../../db/rows.js';
 
 export type ReviewRow = typeof t.reviews.$inferSelect;
@@ -142,25 +147,37 @@ export async function setFindingDismissed(
   return row;
 }
 
+export interface PrListSummary {
+  score: number | null;
+  /** Sum of cost_usd over successful runs (null when no successful run has a cost). */
+  costUsd: number | null;
+  /** Successful runs whose cost is unknown (not in costUsd). */
+  costUnknownRuns: number;
+  /** Non-dismissed findings of the latest review, by severity. */
+  findings: PrFindingCounts | null;
+  /** Up to PR_LIST_FINDINGS_PREVIEW of them, most severe first. */
+  latestFindings: PrFindingPreview[] | null;
+}
+
+const SEVERITY_RANK: Record<string, number> = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 };
+
 /**
- * Latest review (kind 'review') per PR with the cost of the run behind it —
- * ONE query (left join agent_runs), workspace-scoped on both tables. Rows are
- * newest-first, so the first row seen per PR is its latest review.
+ * Everything the PR list shows per PR, in THREE queries (no per-row queries),
+ * all workspace-scoped:
+ *  - latest review (kind 'review') → score + its non-dismissed findings,
+ *  - TOTAL cost of all successful (status 'done') runs of the PR.
  */
-export async function latestReviewSummaries(
+export async function prListSummaries(
   db: Db,
   workspaceId: string,
   prIds: string[],
-): Promise<Map<string, { score: number | null; costUsd: number | null }>> {
-  const out = new Map<string, { score: number | null; costUsd: number | null }>();
+): Promise<Map<string, PrListSummary>> {
+  const out = new Map<string, PrListSummary>();
   if (prIds.length === 0) return out;
-  const rows = await db
-    .select({ prId: t.reviews.prId, score: t.reviews.score, costUsd: t.agentRuns.costUsd })
+
+  const reviewRows = await db
+    .select({ id: t.reviews.id, prId: t.reviews.prId, score: t.reviews.score })
     .from(t.reviews)
-    .leftJoin(
-      t.agentRuns,
-      and(eq(t.agentRuns.id, t.reviews.runId), eq(t.agentRuns.workspaceId, workspaceId)),
-    )
     .where(
       and(
         eq(t.reviews.workspaceId, workspaceId),
@@ -169,8 +186,76 @@ export async function latestReviewSummaries(
       ),
     )
     .orderBy(desc(t.reviews.createdAt));
-  for (const r of rows) {
-    if (!out.has(r.prId)) out.set(r.prId, { score: r.score, costUsd: r.costUsd ?? null });
+  const latestByPr = new Map<string, { id: string; score: number | null }>();
+  for (const r of reviewRows) if (!latestByPr.has(r.prId)) latestByPr.set(r.prId, r);
+
+  const costRows = await db
+    .select({
+      prId: t.agentRuns.prId,
+      total: sql<number | null>`sum(${t.agentRuns.costUsd})`,
+      unknown: count(sql`case when ${t.agentRuns.costUsd} is null then 1 end`),
+    })
+    .from(t.agentRuns)
+    .where(
+      and(
+        eq(t.agentRuns.workspaceId, workspaceId),
+        inArray(t.agentRuns.prId, prIds),
+        eq(t.agentRuns.status, 'done'),
+      ),
+    )
+    .groupBy(t.agentRuns.prId);
+  const costByPr = new Map(costRows.map((c) => [c.prId, c]));
+
+  const latestIds = [...latestByPr.values()].map((r) => r.id);
+  const findingRows = latestIds.length
+    ? await db
+        .select({
+          reviewId: t.findings.reviewId,
+          severity: t.findings.severity,
+          title: t.findings.title,
+          file: t.findings.file,
+          startLine: t.findings.startLine,
+          category: t.findings.category,
+          confidence: t.findings.confidence,
+        })
+        .from(t.findings)
+        .where(and(inArray(t.findings.reviewId, latestIds), isNull(t.findings.dismissedAt)))
+    : [];
+  const findingsByReview = new Map<string, typeof findingRows>();
+  for (const f of findingRows) {
+    const list = findingsByReview.get(f.reviewId) ?? [];
+    list.push(f);
+    findingsByReview.set(f.reviewId, list);
+  }
+
+  for (const prId of prIds) {
+    const latest = latestByPr.get(prId);
+    const cost = costByPr.get(prId);
+    const fs = latest ? (findingsByReview.get(latest.id) ?? []) : [];
+    const counts: PrFindingCounts = { CRITICAL: 0, WARNING: 0, SUGGESTION: 0 };
+    for (const f of fs) if (f.severity in counts) counts[f.severity as keyof PrFindingCounts] += 1;
+    const previews = [...fs]
+      .sort(
+        (a, b) =>
+          (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9) ||
+          (b.confidence ?? 0) - (a.confidence ?? 0),
+      )
+      .slice(0, PR_LIST_FINDINGS_PREVIEW)
+      .map((f) => ({
+        severity: f.severity as PrFindingPreview['severity'],
+        title: f.title,
+        file: f.file,
+        start_line: f.startLine,
+        category: f.category,
+        confidence: f.confidence,
+      }));
+    out.set(prId, {
+      score: latest ? latest.score : null,
+      costUsd: cost && cost.total != null ? Number(cost.total) : null,
+      costUnknownRuns: cost ? Number(cost.unknown) : 0,
+      findings: latest ? counts : null,
+      latestFindings: latest ? previews : null,
+    });
   }
   return out;
 }

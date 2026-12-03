@@ -180,11 +180,8 @@ export class ReviewRepository {
     return runRepo.saveRunTrace(this.db, runId, trace);
   }
 
-  latestReviewSummaries(
-    workspaceId: string,
-    prIds: string[],
-  ): Promise<Map<string, { score: number | null; costUsd: number | null }>> {
-    return reviewRepo.latestReviewSummaries(this.db, workspaceId, prIds);
+  prListSummaries(workspaceId: string, prIds: string[]): Promise<Map<string, reviewRepo.PrListSummary>> {
+    return reviewRepo.prListSummaries(this.db, workspaceId, prIds);
   }
 
   getRunTrace(workspaceId: string, runId: string): Promise<RunTrace | undefined> {

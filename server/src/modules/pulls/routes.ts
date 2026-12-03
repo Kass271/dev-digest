@@ -23,7 +23,7 @@ import { ReviewService } from '../reviews/service.js';
 export default async function pullsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
-  // Cross-module read (onion §10): the reviews module owns reviews/agent_runs.
+  // Cross-module read (onion §10): the reviews module owns reviews/runs/findings.
   const reviews = new ReviewService(container);
 
   app.get('/repos/:id/pulls', { schema: { params: IdParams } }, async (req): Promise<PrMeta[]> => {
@@ -114,16 +114,16 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
       }
     }
 
-    // Latest-review SCORE + COST per PR (score ring + Cost column). One
-    // workspace-scoped query in the reviews repository, via its service.
-    const latestReviewByPr = await reviews.latestReviewSummaries(
+    // Per PR: latest-review score + findings (Findings column / tooltip) and the
+    // TOTAL cost of all successful runs — one workspace-scoped call (3 queries).
+    const summaries = await reviews.prListSummaries(
       workspaceId,
       rows.map((r) => r.id),
     );
 
     const now = Date.now();
     return rows.map((r) => {
-      const review = latestReviewByPr.get(r.id);
+      const sum = summaries.get(r.id);
       return {
         id: r.id,
         number: r.number,
@@ -144,8 +144,11 @@ export default async function pullsRoutes(appBase: FastifyInstance) {
         }),
         opened_at: r.openedAt?.toISOString() ?? null,
         updated_at: r.updatedAt?.toISOString() ?? null,
-        score: review ? review.score : null,
-        cost_usd: review ? review.costUsd : null,
+        score: sum?.score ?? null,
+        cost_usd: sum?.costUsd ?? null,
+        cost_unknown_runs: sum?.costUnknownRuns ?? 0,
+        findings: sum?.findings ?? null,
+        latest_findings: sum?.latestFindings ?? null,
       };
     });
   });
