@@ -196,13 +196,13 @@ export const PrMeta = z.object({
   score: z.number().int().nullish(),
   // TOTAL cost in USD of all successful (status 'done') runs of this PR (list
   // endpoint only; null = no successful run has a known cost).
-  cost_usd: z.number().nullish(),
+  cost_usd: z.number().nonnegative().nullish(),
   // Successful runs whose cost is unknown (cost_usd null) — not in the total.
   cost_unknown_runs: z.number().int().nonnegative().optional(),
   // Severity counts of the LATEST review (list endpoint only; absent until reviewed).
   findings: PrFindingCounts.nullish(),
   // Up to PR_LIST_FINDINGS_PREVIEW findings of the latest review (hover tooltip).
-  latest_findings: z.array(PrFindingPreview).nullish(),
+  latest_findings: z.array(PrFindingPreview).max(PR_LIST_FINDINGS_PREVIEW).nullish(),
 });
 export type PrMeta = z.infer<typeof PrMeta>;
 

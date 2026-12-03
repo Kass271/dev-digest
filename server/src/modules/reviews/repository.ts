@@ -184,7 +184,7 @@ export class ReviewRepository {
     return reviewRepo.prListSummaries(this.db, workspaceId, prIds);
   }
 
-  getRunTrace(runId: string): Promise<RunTrace | undefined> {
-    return runRepo.getRunTrace(this.db, runId);
+  getRunTrace(workspaceId: string, runId: string): Promise<RunTrace | undefined> {
+    return runRepo.getRunTrace(this.db, workspaceId, runId);
   }
 }

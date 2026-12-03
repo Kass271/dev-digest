@@ -295,6 +295,29 @@ d('Run cost (Testcontainers pg)', () => {
     await a.close();
   });
 
+  it('run trace is workspace-scoped: a run of another workspace → 404 (no trace, no cost)', async () => {
+    const a = await app();
+    const db = pg.handle.db;
+    const [other] = await db.insert(t.workspaces).values({ name: `other-ws-${seq++}` }).returning();
+    const [foreign] = await db
+      .insert(t.agentRuns)
+      .values({ workspaceId: other!.id, provider: 'openai', model: 'm', status: 'done', costUsd: 0.42 })
+      .returning();
+    await db.insert(t.runTraces).values({
+      runId: foreign!.id,
+      trace: {
+        config: { agent: 'Foreign', model: 'm', source: 'local' },
+        stats: { duration_ms: 1, tokens_in: 1, tokens_out: 1, findings: 0, grounding: '0/0 passed' },
+        prompt_assembly: { system: '', user: '', blocks: [] },
+        tool_calls: [], raw_output: '', memory_pulled: [], specs_read: [], log: [],
+      },
+    });
+    const res = await a.inject({ method: 'GET', url: `/runs/${foreign!.id}/trace` });
+    expect(res.statusCode).toBe(404);
+    expect(res.body).not.toContain('0.42');
+    await a.close();
+  });
+
   it('PR list: a PR with no runs or reviews has null cost and null findings', async () => {
     const a = await app();
     const { repo, pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
