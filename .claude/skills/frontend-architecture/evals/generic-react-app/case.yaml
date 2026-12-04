@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: generic-react-app
+expected_outcome: |
+  A feature/route-colocated layout with _components folders, a single API client plus data hooks with query-key factories, pure domain helpers for totals/tax/overdue with tests, constants next to their owner, shared code promoted only on second use, and thin pages.

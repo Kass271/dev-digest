@@ -3,6 +3,10 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { schema } from './schema.js';
 
 export type Db = PostgresJsDatabase<typeof schema>;
+/** A Drizzle transaction handle (what `db.transaction(async (tx) => …)` passes). */
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+/** Repositories accept either the pool or an open transaction. */
+export type DbOrTx = Db | Tx;
 
 export interface DbHandle {
   db: Db;

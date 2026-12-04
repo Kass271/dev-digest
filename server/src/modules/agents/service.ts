@@ -9,7 +9,9 @@ import type {
   ReviewStrategy,
 } from '@devdigest/shared';
 import { AgentsRepository } from './repository.js';
-import { toAgentDto, toAgentVersionDto } from './helpers.js';
+import { SKILL_LIMITS } from '@devdigest/shared';
+import { NotFoundError, ValidationError } from '../../platform/errors.js';
+import { isConfigChange, toAgentDto, toAgentVersionDto } from './helpers.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -56,8 +58,11 @@ export class AgentsService {
   }
 
   async list(workspaceId: string): Promise<Agent[]> {
-    const rows = await this.repo.list(workspaceId);
-    return rows.map(toAgentDto);
+    const [rows, counts] = await Promise.all([
+      this.repo.list(workspaceId),
+      this.repo.skillCounts(workspaceId),
+    ]);
+    return rows.map((r) => ({ ...toAgentDto(r), skill_count: counts.get(r.id) ?? 0 }));
   }
 
   async get(workspaceId: string, id: string): Promise<Agent | undefined> {
@@ -71,7 +76,7 @@ export class AgentsService {
   }
 
   async create(workspaceId: string, input: CreateAgentInput, userId?: string): Promise<Agent> {
-    const row = await this.repo.insert({
+    const row = await this.container.db.transaction((tx) => this.repo.insert({
       workspaceId,
       name: input.name,
       description: input.description,
@@ -84,7 +89,7 @@ export class AgentsService {
       ...(input.repo_intel !== undefined ? { repoIntel: input.repo_intel } : {}),
       enabled: input.enabled,
       createdBy: userId ?? null,
-    });
+    }, tx));
     return toAgentDto(row);
   }
 
@@ -93,7 +98,7 @@ export class AgentsService {
     id: string,
     patch: UpdateAgentInput,
   ): Promise<Agent | undefined> {
-    const row = await this.repo.update(workspaceId, id, {
+    const dbPatch = {
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.description !== undefined ? { description: patch.description } : {}),
       ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
@@ -104,6 +109,16 @@ export class AgentsService {
       ...(patch.ci_fail_on !== undefined ? { ciFailOn: patch.ci_fail_on } : {}),
       ...(patch.repo_intel !== undefined ? { repoIntel: patch.repo_intel } : {}),
       ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+    };
+    // One transaction: apply the patch, then (only for a config change — not a
+    // bare enabled toggle) bump the version atomically + snapshot.
+    const row = await this.container.db.transaction(async (tx) => {
+      const existing = await this.repo.getById(workspaceId, id, tx);
+      if (!existing) return undefined;
+      const patched = await this.repo.applyPatch(workspaceId, id, dbPatch, tx);
+      if (!patched) return undefined;
+      if (!isConfigChange(existing, dbPatch)) return patched;
+      return this.repo.bumpVersionAndSnapshot(tx, workspaceId, id);
     });
     return row ? toAgentDto(row) : undefined;
   }
@@ -142,18 +157,34 @@ export class AgentsService {
   }
 
   /**
-   * Set / reorder the agent's linked skills. If `skillIds` is provided, replaces
-   * the whole set in that order. Returns the resulting ordered links.
+   * Set / reorder the agent's linked skills (replaces the whole set, order =
+   * index). Validates: no duplicates (422), at most MAX_SKILLS_PER_AGENT (422),
+   * every id owned by this workspace (404). Replacing the links and bumping the
+   * agent version + snapshot happen in ONE transaction.
    */
   async setSkills(
     workspaceId: string,
     agentId: string,
     skillIds: string[],
   ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
-    await this.repo.setSkills(agentId, skillIds);
-    return this.skillLinks(agentId);
+    if (new Set(skillIds).size !== skillIds.length) {
+      throw new ValidationError('skill_ids contains duplicates');
+    }
+    if (skillIds.length > SKILL_LIMITS.MAX_SKILLS_PER_AGENT) {
+      throw new ValidationError(
+        `An agent can link at most ${SKILL_LIMITS.MAX_SKILLS_PER_AGENT} skills`,
+      );
+    }
+    const ok = await this.container.db.transaction(async (tx) => {
+      const agent = await this.repo.getById(workspaceId, agentId, tx);
+      if (!agent) return false;
+      const owned = await this.repo.countOwnedSkills(workspaceId, skillIds, tx);
+      if (owned !== skillIds.length) throw new NotFoundError('Skill not found');
+      await this.repo.setSkills(agentId, skillIds, tx);
+      await this.repo.bumpVersionAndSnapshot(tx, workspaceId, agentId);
+      return true;
+    });
+    return ok ? this.skillLinks(agentId) : undefined;
   }
 
   /** Link a single skill (append or set order) — additive to existing links. */
@@ -163,12 +194,24 @@ export class AgentsService {
     skillId: string,
     order?: number,
   ): Promise<AgentSkillLink[] | undefined> {
-    const agent = await this.repo.getById(workspaceId, agentId);
-    if (!agent) return undefined;
-    const existing = await this.repo.linkedSkills(agentId);
-    const resolvedOrder = order ?? existing.length;
-    await this.repo.linkSkill(agentId, skillId, resolvedOrder);
-    return this.skillLinks(agentId);
+    const ok = await this.container.db.transaction(async (tx) => {
+      const agent = await this.repo.getById(workspaceId, agentId, tx);
+      if (!agent) return false;
+      if ((await this.repo.countOwnedSkills(workspaceId, [skillId], tx)) !== 1) {
+        throw new NotFoundError('Skill not found');
+      }
+      const existing = await this.repo.linkedSkills(agentId, tx);
+      const alreadyLinked = existing.some((l) => l.skill.id === skillId);
+      if (!alreadyLinked && existing.length >= SKILL_LIMITS.MAX_SKILLS_PER_AGENT) {
+        throw new ValidationError(
+          `An agent can link at most ${SKILL_LIMITS.MAX_SKILLS_PER_AGENT} skills`,
+        );
+      }
+      await this.repo.linkSkill(agentId, skillId, order ?? existing.length, tx);
+      await this.repo.bumpVersionAndSnapshot(tx, workspaceId, agentId);
+      return true;
+    });
+    return ok ? this.skillLinks(agentId) : undefined;
   }
 
   /**

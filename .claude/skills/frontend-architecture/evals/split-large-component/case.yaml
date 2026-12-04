@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: split-large-component
+expected_outcome: |
+  RunHistory is split into a thin container plus child components in RunHistory/_components/<Name>/ (each with index.ts), pure logic moved to RunHistory/helpers.ts, magic values to constants.ts, styles stay colocated, no data fetching moved into children, existing tests still pass.

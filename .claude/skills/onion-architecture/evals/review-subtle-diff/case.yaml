@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-subtle-diff
+expected_outcome: |
+  Despite the clean-looking split, the review flags the cross-module repository import and the new-ing of RepoRepository (bypassing the container); the Drizzle row type in helpers.ts; the create + setSkills writes without a transaction; setSkills/listSkillIds without workspace ownership checks; and the missing response schema.
+context:
+  scaffold_script: place-files.sh

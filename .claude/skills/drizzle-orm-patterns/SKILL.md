@@ -6,6 +6,8 @@ allowed-tools: Read, Write, Edit, Bash, Grep, Glob
 
 # Drizzle ORM Patterns
 
+> Layering (which ring a route/service/repository/adapter belongs to, dependency direction): see [onion-architecture](../onion-architecture/SKILL.md).
+
 ## Overview
 
 Expert guide for building type-safe database applications with Drizzle ORM. Covers schema definition, relations, queries, transactions, and migrations for all supported databases.

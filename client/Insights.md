@@ -29,3 +29,75 @@
 - **Where:** `client/src/components/cost-badge/CostBadge.tsx:29-34`, `client/src/app/repos/[repoId]/pulls/_components/PRRow/PRRow.tsx:65-74`
 - **Evidence:** `CostBadge` returns a plain `—` span before checking `onClick`, so when `pr.cost_usd` is null (latest run unpriced or pre-feature) the PR-list cell is not clickable, even if older runs of the PR have a stored cost. The modal also counts failed/running runs as "with unknown cost".
 - **Suggestion:** Render the clickable variant for `—` when `onClick` is set (or open the modal from the row), and exclude non-completed runs from the "unknown cost" count.
+
+### 2026-11-30 - RunHistory delete control is keyboard-inaccessible and has a hard-coded fallback string
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunHistory/RunHistory.tsx:213-221`, `:178`
+- **Evidence:** The delete-run control is a `<span role="button" onClick>` with no `tabIndex` or `onKeyDown`, so it can't be focused or triggered from the keyboard. The open-trace control right next to it is a real `<button>`. Line 178 renders `r.agent_name ?? "Agent"`, an inline English string, which breaks the "UI strings live in messages/en" rule. Two independent refactor runs found both issues on 2026-11-30.
+- **Suggestion:** Make the delete control a `<button type="button">` styled like `iconBtnStyle`, and move the fallback to an i18n key (e.g. `timeline.unknownAgent`). These are behaviour changes, so do them in their own PR, not inside a pure refactor.
+
+### 2026-12-01 - Finding shortcuts fire in every open run at once
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingsPanel/FindingsPanel.tsx:34-46`, `FindingsTab/FindingsTab.tsx:157`
+- **Evidence:** Each `FindingsPanel` (one per open `ReviewRunAccordion`) adds its own `window` keydown listener with its own `focusIdx`. Pressing `a` or `d` with two runs expanded accepts or dismisses a finding in both.
+- **Suggestion:** Use one `useFindingShortcuts` hook at the `FindingsTab` level that tracks a single active finding.
+
+### 2026-12-01 - RunStatus onDone re-fires after every re-render once a run finishes
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/RunStatus/RunStatus.tsx:21-26`, `[number]/page.tsx:156-160`
+- **Evidence:** `wasRunning` is set but never reset, and `onDone` is a new inline arrow each render, so the effect calls it again on every parent re-render after completion. Each call invalidates two queries and refetches reviews. Separately, the page never passes `running` to `RunTraceDrawer` (`page.tsx:174-181`), so a live run's trace has no stream.
+- **Suggestion:** Reset `wasRunning` after firing (or keep `onDone` in a ref), and pass `running={liveRunIds.includes(traceRunId)}`.
+
+### 2026-12-01 - Query keys are hand-typed literals and the page invalidates raw keys
+- **Category:** Improvement
+- **Where:** `client/src/lib/hooks/{core,agents,reviews,trace,repo-intel}.ts`, `client/src/app/repos/[repoId]/pulls/[number]/page.tsx:44-58`
+- **Evidence:** Every key is an inline literal, with near-collisions like `"pull"`/`"pulls"` and `"agent"`/`"agents"`. The page builds `["pr-active-runs", prId]` and `["pr-runs", prId]` itself, and `useRunReview` invalidates only `["reviews", prId]`.
+- **Suggestion:** Add `prKeys`/`repoKeys`/`agentKeys` factories and move all invalidation into the mutation hooks (`.claude/skills/frontend-architecture` §6).
+
+### 2026-12-01 - Several screens bypass i18n entirely
+- **Category:** Contradiction
+- **Where:** `client/src/app/agents/[id]/page.tsx`, `client/src/app/page.tsx`, `client/src/app/onboarding/_components/AddRepoView/AddRepoView.tsx`, `[number]/_components/FindingsTab/FindingsTab.tsx:89-152`, `PrDetailHeader.tsx`, `ReviewRunAccordion.tsx`
+- **Evidence:** `client/AGENTS.md` says UI strings live in `messages/en/*.json`. Three screens never call `useTranslations`, and FindingsTab/PrDetail hard-code labels and hand-build plurals (`finding{s}`). The pulls page header also claims `?sort` lives in the URL (`pulls/page.tsx:1-2`), but `sort` is `useState`.
+- **Suggestion:** Migrate screen by screen to `t()` keys with ICU plurals, and either put `?sort` in search params or fix the comment.
+
+### 2026-12-01 - Skill and AGENTS.md disagree on where composed data hooks live
+- **Category:** Contradiction
+- **Where:** `.claude/skills/frontend-architecture/SKILL.md` §5 (hooks row: "colocated useX.ts, or src/lib/hooks/ when shared"), `client/AGENTS.md` ("Data only via hooks in src/lib/hooks/* → src/lib/api.ts")
+- **Evidence:** In frontend-architecture eval round 2 (place-new-feature), the with-skill run put `useRunComparison`, a hook that only combines `usePrReviews` and `usePrRuns`, in the route folder `pulls/[number]/compare/`. The baseline put it in `src/lib/hooks/reviews.ts`. Both readings are defensible from the docs as written.
+- **Suggestion:** Decide one rule and state it in both files. For example: hooks that call `api` or own a query key live in `src/lib/hooks`, and route-only hooks that only compose those hooks may be colocated.
+
+### 2026-12-02 - Skills UI spec: import limit contradicts the server, and "needs vetting" has no stored state
+- **Category:** Contradiction
+- **Where:** `client/Specs/skills.md` §3 (`SkillCard`: "needs vetting (imported, never enabled)"), §4 (import up to 100 KB); `server/Specs/skills.md` N4, §5.1 (also recorded in `server/Insights.md`)
+- **Evidence:** The client spec accepts files up to 100 KB, but the server spec rejects a `body` over 20,000 chars, so a mid-size file fails only after submit. The badge needs to know that a skill was never enabled, but planned migration 0011 adds only `updated_at`, the unique name index and `skill_versions.note`. Nothing records "never enabled", so the badge would come back whenever an imported skill is disabled again.
+- **Suggestion:** Validate the import against the server's body limit. Either add `vetted_at` to migration 0011, or define the badge as "imported and disabled" in both specs.
+
+### 2026-12-02 - Skill editor draft is lost on tab switch; "confirm on navigate away" has no App Router API
+- **Category:** Problem
+- **Where:** `client/Specs/skills.md` §2 (`?tab=` via `router.replace`, one component per tab), §4 (Config tab, Preview tab)
+- **Evidence:** The spec keeps the unsaved body inside `ConfigTab` and renders one component per tab, so switching to Preview unmounts the draft, and Preview is specified to show only the saved body. The spec also says navigating away asks for confirmation, but the Next.js App Router has no route-change blocking; `beforeunload` covers only reload and close.
+- **Suggestion:** Hold the draft in `SkillEditor` and let Preview render it. Scope the leave guard to `beforeunload` plus in-app skill-card clicks, or drop it from the spec.
+
+### 2026-12-02 - Global mutation error toast double-reports inline form errors; skill constants need a shared home
+- **Category:** Improvement
+- **Where:** `client/src/lib/providers.tsx` (`MutationCache.onError`), `client/src/lib/hooks/skills.ts`, `client/src/lib/skills.ts`
+- **Evidence:** Every mutation error was toasted globally, so the Skills Config tab's 409 conflict banner and "name taken" message would also raise an error toast. `client/Specs/skills.md` §3 puts `SKILL_TYPE`/`SKILL_SOURCE` in `app/skills/_components/constants.ts`, but the Agent Editor Skills tab (another route) needs them too, which would be a sideways import (frontend-architecture §1.3).
+- **Suggestion:** Mutations that render their own error now set `meta: { silentError: true }` (honoured in `providers.tsx`); reuse it instead of adding local try/catch. Skill type/source maps and `estimateTokens` live in `src/lib/skills.ts`, and the pill/tile in `src/components/skill-type-pill/`; update the spec if it is revised.
+
+### 2026-12-02 - A runtime value import from @devdigest/shared 500s every page while tsc and vitest stay green
+- **Category:** Problem
+- **Where:** `client/src/lib/skills.ts` (`SKILL_LIMITS` mirror), `client/src/lib/feature-models.ts:3-11`, `client/src/vendor/shared/index.ts:17`
+- **Evidence:** The Skills UI first imported `SKILL_LIMITS` (a value) from `@devdigest/shared` in 7 files. `pnpm typecheck` and 122/122 vitest tests passed, but `next dev` returned 500 on `/`, `/agents` and `/skills` with "Module not found: Can't resolve './contracts/findings.js'": webpack can't resolve the vendored index's `.js` re-exports. Only `import type` is safe. The rule lives only in a code comment in `feature-models.ts`.
+- **Suggestion:** Mirror values client-side with a sync test (`skills.test.ts` asserts the mirror equals the shared value), and always load a real page after a client change. Long term, add an ESLint `no-restricted-imports` rule for value imports from `@devdigest/shared`, or set `webpack.resolve.extensionAlias` in `next.config`.
+
+### 2026-12-02 - The UI kit Checkbox had no accessible name; the agent Skills tab checkboxes were unlabeled
+- **Category:** Problem
+- **Where:** `client/src/vendor/ui/kit/Checkbox.tsx`, `client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx`
+- **Evidence:** `Checkbox` renders `role="checkbox"` with only an optional visible `label`. The Skills tab used it without one, so Playwright's `getByLabel('Attach api-error-contract')` timed out (`scripts/verify-skills.mjs` run 1), even though the i18n key `agents.skills.attach` existed. RTL tests passed because they query by `[role="checkbox"]`.
+- **Suggestion:** Pass the new `ariaLabel` prop whenever a Checkbox has no visible label, and query checkboxes by role and name in tests.
+
+### 2026-12-03 - Feature Models: the dropdown is empty until the OpenRouter list loads, and the "live prices" note shows while loading
+- **Category:** Problem
+- **Where:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsModels/SettingsModels.tsx:24-28`, `client/src/vendor/ui/kit/SearchableSelect.tsx`
+- **Evidence:** `noModels` is `models !== undefined && models.length === 0`, so while `useProviderModels("openrouter")` is still loading the page shows "Prices are pulled live from OpenRouter", and each dropdown holds only the current value. Two demo recordings opened the Conventions select before the list arrived. The search found "No matches", nothing was picked, and extraction then failed with "OPENAI_API_KEY is not configured" because the `openai/gpt-5.4` default stayed in place.
+- **Suggestion:** Show a loading state in the dropdown (or disable it) until `models` is defined, and show the live-prices note only once the list has loaded. Browser flows should wait for a real option before picking.

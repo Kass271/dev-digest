@@ -167,6 +167,7 @@ New arrays, objects, and functions created inline in JSX props break `React.memo
 ## Code Organization (MEDIUM)
 
 ### Feature-Based Structure
+- For where files go (components, constants, helpers, hooks, business logic, Next.js boundaries) see [frontend-architecture](../frontend-architecture/SKILL.md)
 - Colocate component + hook + helpers + tests per feature
 - Shared utilities go in `utils/` or `components/ui/`
 

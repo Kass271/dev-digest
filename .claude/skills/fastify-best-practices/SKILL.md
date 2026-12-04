@@ -5,6 +5,8 @@ metadata:
   tags: fastify, nodejs, typescript, backend, api, server, http
 ---
 
+> Layering (which ring a route/service/repository/adapter belongs to, dependency direction): see [onion-architecture](../onion-architecture/SKILL.md).
+
 ## When to use
 
 Use this skill when you need to:

@@ -34,7 +34,12 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "skills": "Skills",
+      "skillChip": "{name} v{version}",
+      "skillChipTokens": "{name} v{version} · +{tokens, number} tok",
+      "skillsTotal": "+{tokens, number} tokens ({pct, number}% of input)",
+      "skillsTotalNoPct": "+{tokens, number} tokens"
     },
     "stat": {
       "duration": "DURATION",
@@ -53,7 +58,8 @@
       "copy": "Copy",
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",
-      "noMatches": "No matches for “{q}”."
+      "noMatches": "No matches for “{q}”.",
+      "skillsWithTokens": "Skills (dynamic) · +{tokens, number} tokens"
     },
     "tools": {
       "args": "args",

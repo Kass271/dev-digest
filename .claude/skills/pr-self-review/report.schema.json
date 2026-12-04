@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pr-self-review/report.schema.json",
+  "title": "pr-self-review report (schema_version 1)",
+  "description": "Written by scripts/report.py finalize to .claude/pr-self-review/<branch>/<head_sha>.json. Read by the gate hook, CI and pr-review-fix. The verdict is computed by report.py, never written by the model.",
+  "type": "object",
+  "required": ["schema_version", "tool", "generated_at", "branch", "base", "head_sha", "diff_hash", "verdict", "blocking_ids", "counts", "findings", "pre_existing", "dropped", "skills_applied"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "tool": { "const": "pr-self-review" },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "branch": { "type": "string" },
+    "base": { "type": "string", "description": "merge-base commit with origin/main" },
+    "head_sha": { "type": "string" },
+    "diff_hash": { "type": "string", "description": "sha256 over the reviewed diff + untracked files (scripts/common.py scope)" },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "file_count": { "type": "integer" },
+        "total_lines_changed": { "type": "integer" },
+        "docs_only": { "type": "boolean" },
+        "large_diff": { "type": "boolean" }
+      }
+    },
+    "domains": { "type": "object", "additionalProperties": { "type": "object", "properties": { "skills": { "type": "array", "items": { "type": "string" } }, "files": { "type": "array", "items": { "type": "string" } } } } },
+    "domains_reviewed": { "type": "array", "items": { "type": "string" } },
+    "skills_applied": { "type": "array", "items": { "type": "string" } },
+    "unrouted_skills": { "type": "array", "items": { "type": "string" } },
+    "deterministic": {
+      "type": "object",
+      "properties": {
+        "ran_commands": { "type": "boolean" },
+        "commands": { "type": "array", "items": { "type": "object", "properties": { "package": { "type": "string" }, "command": { "type": "string" }, "status": { "enum": ["pass", "fail", "skipped", "error"] } } } }
+      }
+    },
+    "verdict": { "enum": ["pass", "block"] },
+    "blocking_ids": { "type": "array", "items": { "type": "string" } },
+    "counts": { "type": "object", "properties": { "CRITICAL": { "type": "integer" }, "HIGH": { "type": "integer" }, "MEDIUM": { "type": "integer" } } },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" }, "description": "New-code findings: blocking CRITICALs first, then HIGH/MEDIUM advisory" },
+    "pre_existing": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "dropped": { "type": "array", "items": { "$ref": "#/$defs/finding" }, "description": "Findings the verify pass could not confirm (verified: false)" },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object",
+      "required": ["id", "severity", "file", "rule", "evidence", "fix"],
+      "properties": {
+        "id": { "type": "string" },
+        "source": { "enum": ["review", "deterministic"] },
+        "severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM"] },
+        "domain": { "type": "string" },
+        "file": { "type": "string" },
+        "line": { "type": ["integer", "null"] },
+        "skill": { "type": "string" },
+        "rule": { "type": "string" },
+        "evidence": { "type": "string" },
+        "fix": { "type": "string" },
+        "verified": { "type": ["boolean", "null"] },
+        "new_code": { "type": "boolean", "description": "Recomputed by report.py from the real diff" },
+        "baseline": { "type": "string", "description": "baseline.json note when matched" }
+      }
+    }
+  }
+}

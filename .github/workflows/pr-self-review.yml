@@ -1,0 +1,131 @@
+# PR self-review: the CI merge gate (keyless, no secrets).
+# Runs the deterministic part of the pr-self-review skill on every PR and fails on any finding:
+# typecheck + hermetic tests for each touched package, edited applied migrations, a one-sided
+# @devdigest/shared change, and secrets in added lines. Make the "pr-self-review / self-review"
+# check REQUIRED in branch protection for main, or it only advises.
+#
+# The AI part of the review (project skills per domain) runs LOCALLY: /pr-self-review, enforced
+# for Claude by .claude/hooks/pr-self-review-gate.py on `gh pr create` / `gh pr merge`. It is
+# deliberately not run here, so no API key is stored in the repository.
+#
+# Review rules (scripts, routing, baseline) come from the BASE branch, copied to
+# $RUNNER_TEMP/rules, so a PR cannot weaken the rules that judge it. Bootstrap: if the base has
+# no pr-self-review yet, the PR's copy is used.
+name: pr self-review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-self-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  self-review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Review rules from the base branch
+        id: rules
+        run: |
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          RULES="$RUNNER_TEMP/rules"
+          mkdir -p "$RULES"
+          if git cat-file -e "$BASE:.claude/skills/pr-self-review/SKILL.md" 2>/dev/null; then
+            git archive "$BASE" .claude/skills | tar -x -C "$RULES"
+            echo "source=base" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Base branch has no pr-self-review skill yet; using this PR's copy (bootstrap)."
+            cp -R --parents .claude/skills "$RULES"
+            echo "source=pr" >> "$GITHUB_OUTPUT"
+          fi
+          echo "S=$RULES/.claude/skills/pr-self-review/scripts" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies (touched packages only)
+        run: |
+          pkgs=$(python3 "$S/checks.py" --base "$BASE" | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin)['packages']))")
+          echo "touched packages: ${pkgs:-none}"
+          for p in $pkgs; do
+            case "$p" in
+              server)        (cd server && pnpm install --frozen-lockfile); (cd reviewer-core && npm ci) ;;
+              client)        (cd client && pnpm install --frozen-lockfile) ;;
+              reviewer-core) (cd reviewer-core && npm ci) ;;
+              e2e)           (cd e2e && npm ci --ignore-scripts) ;;
+            esac
+          done
+
+      - name: Deterministic checks (typecheck, tests, migrations, contracts, secrets)
+        run: |
+          python3 "$S/checks.py" --base "$BASE" --run --out "$RUNNER_TEMP/checks.json" > /dev/null
+          python3 -c "import json;d=json.load(open('$RUNNER_TEMP/checks.json'));print(len(d['findings']),'finding(s)');[print(' ',c['package'],c['command'],'→',c['status']) for c in d['commands']]"
+
+      - name: Verdict
+        id: verdict
+        run: |
+          echo '{"findings": [], "notes": "CI runs the deterministic checks only. The skill-based review runs locally via /pr-self-review."}' > "$RUNNER_TEMP/draft.json"
+          set +e
+          python3 "$S/report.py" finalize --base "$BASE" \
+            --draft "$RUNNER_TEMP/draft.json" --checks "$RUNNER_TEMP/checks.json" --exit-code > "$RUNNER_TEMP/verdict.json"
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/verdict.json"
+          if [ "$code" = "2" ]; then echo "::error::Repository files changed during the checks; failing closed."; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "md=$(python3 -c "import json;print(json.load(open('$RUNNER_TEMP/verdict.json'))['markdown'])" 2>/dev/null)" >> "$GITHUB_OUTPUT"
+
+      - name: Post report on the PR
+        if: always() && steps.verdict.outputs.md != '' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          MD: ${{ steps.verdict.outputs.md }}
+        run: |
+          {
+            echo "<!-- pr-self-review -->"
+            cat "$MD"
+            echo
+            echo "<sub>CI: deterministic checks only (rules from ${{ steps.rules.outputs.source }}). Run \`/pr-self-review\` locally for the skill-based review. Commit ${{ github.event.pull_request.head.sha }}.</sub>"
+          } > "$RUNNER_TEMP/comment.md"
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+                 --jq '.[] | select(.body | startswith("<!-- pr-self-review -->")) | .id' | tail -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr-self-review-${{ github.event.pull_request.number }}
+          path: |
+            ${{ runner.temp }}/checks.json
+            .claude/pr-self-review/
+          if-no-files-found: ignore
+
+      - name: Gate
+        run: |
+          if [ "${{ steps.verdict.outputs.code }}" != "0" ]; then
+            echo "::error::Self-review blocked this PR (failed typecheck/tests, edited migration, one-sided shared contract, or a secret). See the PR comment."
+            exit 1
+          fi

@@ -7,7 +7,7 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt } from '../prompt.js';
+import { assemblePrompt, type SkillInput } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -52,8 +52,13 @@ export interface ReviewInput {
   llm: LLMProvider;
   /** 'auto' (default) picks single-pass unless the diff is large + multi-file. */
   strategy?: ReviewStrategy;
-  /** Resolved skill bodies (NOT slugs). */
-  skills?: string[];
+  /**
+   * Resolved skills (NOT slugs) — `{ name, version, body }`, or bare bodies
+   * (CI runner). Wrapped, escaped and budgeted inside the engine.
+   */
+  skills?: Array<SkillInput | string>;
+  /** Override the per-call skills budget (chars). */
+  skillsBudgetChars?: number;
   /** Curated memory items. */
   memory?: string[];
   /** Project-context spec chunks (untrusted; delimiter-wrapped downstream). */
@@ -110,6 +115,9 @@ export interface ReviewOutcome {
   costUsd: number | null;
   /** Joined raw model outputs (for the run trace). */
   raw: string;
+  /** Skills that made it into the prompt (after the budget) and those skipped. */
+  skillsIncluded: SkillInput[];
+  skillsSkipped: string[];
 }
 
 function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: number): ReviewMode {
@@ -130,6 +138,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   const promptParts = {
     system: input.systemPrompt,
     skills: input.skills,
+    ...(input.skillsBudgetChars !== undefined ? { skillsBudgetChars: input.skillsBudgetChars } : {}),
     memory: input.memory,
     specs: input.specs,
     callers: input.callers,
@@ -139,12 +148,39 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   };
 
   // Whole-diff assembly is the trace default; overwritten below for single-pass.
-  let assembly: PromptAssembly = assemblePrompt({ ...promptParts, diff: input.diff.raw }).assembly;
+  const whole = assemblePrompt({ ...promptParts, diff: input.diff.raw });
+  let assembly: PromptAssembly = whole.assembly;
+  const skillsIncluded = whole.skills.included;
+  const skillsSkipped = whole.skills.skipped;
 
   const chunks =
     mode === 'map-reduce'
       ? input.diff.files.map((f) => ({ label: f.path, diffText: sliceDiff(input.diff, f.path) }))
       : [{ label: 'all files', diffText: input.diff.raw }];
+
+  if (skillsIncluded.length > 0 || skillsSkipped.length > 0) {
+    const chars = whole.assembly.skills?.length ?? 0;
+    const tokens = Math.round(chars / 4);
+    const calls = chunks.length;
+    emit(
+      'info',
+      `Loaded ${skillsIncluded.length} skill(s) (~${tokens.toLocaleString('en-US')} tokens` +
+        (calls > 1 ? ` × ${calls} calls` : '') +
+        `): ${skillsIncluded.map((s) => s.name).join(', ')}`,
+      {
+        event: 'skills.loaded',
+        skills: skillsIncluded.map((s) => ({ name: s.name, version: s.version ?? null })),
+        tokens,
+        calls,
+      },
+    );
+  }
+  if (skillsSkipped.length > 0) {
+    emit('info', `Skills budget exceeded — skipped: ${skillsSkipped.join(', ')}`, {
+      event: 'skills.budget_exceeded',
+      skipped: skillsSkipped,
+    });
+  }
 
   emit(
     'info',
@@ -215,5 +251,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     tokensOut,
     costUsd,
     raw: raws.join('\n---\n'),
+    skillsIncluded,
+    skillsSkipped,
   };
 }

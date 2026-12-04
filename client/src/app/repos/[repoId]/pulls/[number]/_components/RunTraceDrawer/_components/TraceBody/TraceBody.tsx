@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Badge } from "@devdigest/ui";
 import type { RunTrace, FindingRecord } from "@devdigest/shared";
 import { PROMPT_COLORS } from "../../constants";
-import { formatSeconds, formatTokens } from "../../helpers";
+import { formatSeconds, formatTokens, skillTokensSummary } from "../../helpers";
 import { s } from "../../styles";
 import { TraceSection } from "../TraceSection";
 import { ToolCallRow } from "../ToolCallRow";
@@ -18,6 +18,7 @@ import { Row, Stat } from "../atoms";
 export function TraceBody({ trace, findings }: { trace: RunTrace; findings: FindingRecord[] }) {
   const t = useTranslations("runs");
   const stats = trace.stats;
+  const skillTokens = skillTokensSummary(trace.skills_used, stats.tokens_in);
   return (
     <>
       <TraceSection icon="Settings" title={t("trace.configuration")}>
@@ -35,6 +36,26 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
           <Row label={t("trace.config.memoryPulled")}>
             <span>{t("trace.config.items", { count: trace.memory_pulled.length })}</span>
           </Row>
+          {trace.skills_used && trace.skills_used.length > 0 && (
+            <Row label={t("trace.config.skills")}>
+              <div style={s.specsWrap}>
+                {trace.skills_used.map((sk) => (
+                  <span key={sk.id} className="mono" data-testid="trace-skill-chip" style={s.spec}>
+                    {typeof sk.tokens === "number"
+                      ? t("trace.config.skillChipTokens", { name: sk.name, version: sk.version, tokens: sk.tokens })
+                      : t("trace.config.skillChip", { name: sk.name, version: sk.version })}
+                  </span>
+                ))}
+                {skillTokens && (
+                  <span className="tnum" data-testid="trace-skills-total" style={s.skillsTotal}>
+                    {skillTokens.pct == null
+                      ? t("trace.config.skillsTotalNoPct", { tokens: skillTokens.total })
+                      : t("trace.config.skillsTotal", { tokens: skillTokens.total, pct: skillTokens.pct })}
+                  </span>
+                )}
+              </div>
+            </Row>
+          )}
           <Row label={t("trace.config.specsRead")}>
             <div style={s.specsWrap}>
               {trace.specs_read.length === 0 ? (
@@ -73,7 +94,15 @@ export function TraceBody({ trace, findings }: { trace: RunTrace; findings: Find
       <TraceSection icon="FileText" title={t("trace.promptAssembly")} defaultOpen={false}>
         <PromptBlock label={t("trace.prompt.system")} text={trace.prompt_assembly.system} color={PROMPT_COLORS.system} />
         {trace.prompt_assembly.skills != null && (
-          <PromptBlock label={t("trace.prompt.skills")} text={trace.prompt_assembly.skills} color={PROMPT_COLORS.skills} />
+          <PromptBlock
+            label={
+              skillTokens
+                ? t("trace.prompt.skillsWithTokens", { tokens: skillTokens.total })
+                : t("trace.prompt.skills")
+            }
+            text={trace.prompt_assembly.skills}
+            color={PROMPT_COLORS.skills}
+          />
         )}
         {trace.prompt_assembly.memory != null && (
           <PromptBlock label={t("trace.prompt.memory")} text={trace.prompt_assembly.memory} color={PROMPT_COLORS.memory} />

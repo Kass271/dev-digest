@@ -30,4 +30,9 @@ describe("CostBadge", () => {
     fireEvent.click(dash);
     expect(onClick).toHaveBeenCalledTimes(2);
   });
+
+  it("uses the caller's label for the tooltip (no built-in English default)", () => {
+    render(<CostBadge usd={0.5} label="Latest review" />);
+    expect(screen.getByText("$0.500")).toHaveAttribute("title", "Latest review");
+  });
 });

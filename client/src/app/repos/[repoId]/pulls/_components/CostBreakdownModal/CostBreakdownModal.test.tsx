@@ -47,7 +47,8 @@ describe("CostBreakdownModal", () => {
     expect(within(dialog).getByText("$0.020")).toBeInTheDocument();
     // footer: total = 0.014 + 0.020 over the 2 successful runs; the failed run is excluded
     expect(within(dialog).getByText("Total (successful runs)")).toBeInTheDocument();
-    expect(within(dialog).getByText("$0.034")).toBeInTheDocument();
+    expect(within(dialog).getByText("$0.034")).toHaveAttribute("title", "Total (successful runs)");
+    expect(within(dialog).getByText("$0.020")).toHaveAttribute("title", "Cost of this review");
     expect(within(dialog).getByText("2 successful runs")).toBeInTheDocument();
     expect(within(dialog).getByText("1 failed or unfinished run not counted")).toBeInTheDocument();
   });

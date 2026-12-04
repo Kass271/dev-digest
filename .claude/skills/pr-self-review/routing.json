@@ -1,0 +1,33 @@
+{
+  "$comment": "Path globs → review domain + skills. A file may match several rules; their skills are merged per domain. Rules with domain \"*\" add their skills to every domain present. Globs: ** any dirs, * within a segment, {a,b} alternatives.",
+  "rules": [
+    { "domain": "ui", "paths": ["client/src/**/*.{ts,tsx}", "client/messages/**/*.json"], "skills": ["frontend-architecture", "react-best-practices", "next-best-practices", "typescript-expert"] },
+    { "domain": "ui", "paths": ["client/**/*.test.{ts,tsx}", "client/src/test/**"], "skills": ["react-testing-library"] },
+    { "domain": "backend", "paths": ["server/src/modules/**", "server/src/adapters/**", "server/src/platform/**", "server/src/app.ts", "server/src/server.ts", "server/src/prompts/**"], "skills": ["onion-architecture", "fastify-best-practices", "typescript-expert"] },
+    { "domain": "backend", "paths": ["server/test/**"], "skills": ["onion-architecture"] },
+    { "domain": "db", "paths": ["server/src/db/**"], "skills": ["drizzle-orm-patterns", "postgresql-table-design", "onion-architecture"] },
+    { "domain": "core", "paths": ["reviewer-core/src/**", "reviewer-core/test/**"], "skills": ["onion-architecture", "typescript-expert", "zod"] },
+    { "domain": "contracts", "paths": ["server/src/vendor/shared/**", "client/src/vendor/shared/**"], "skills": ["zod", "typescript-expert"] },
+    { "domain": "e2e", "paths": ["e2e/**"], "skills": ["typescript-expert"] },
+    { "domain": "ci", "paths": [".github/**", ".claude/hooks/**", ".claude/settings.json", "scripts/**", "docker-compose*.yml"], "skills": ["security"] },
+    { "domain": "*", "paths": ["**"], "skills": ["security"] }
+  ],
+  "insights": {
+    "ui": "client/Insights.md",
+    "backend": "server/Insights.md",
+    "db": "server/Insights.md",
+    "core": "reviewer-core/Insights.md",
+    "contracts": "server/Insights.md",
+    "e2e": "e2e/Insights.md"
+  },
+  "docs_only_globs": ["**/*.md", "docs/**", "**/Docs/**", "**/Specs/**", "**/*.txt"],
+  "not_for_review": [
+    "engineering-insights",
+    "feature-demo-pr",
+    "mermaid-diagram",
+    "pr-self-review",
+    "pr-review-fix"
+  ],
+  "chunk_lines": 800,
+  "large_diff_lines": 1500
+}

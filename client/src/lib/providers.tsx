@@ -38,8 +38,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
             if (status === 0 || status >= 500) notify.error(errorMessage(err));
           },
         }),
+        // A mutation that renders its own inline error sets `meta.silentError`.
         mutationCache: new MutationCache({
-          onError: (err) => notify.error(errorMessage(err)),
+          onError: (err, _vars, _ctx, mutation) => {
+            if (mutation.meta?.silentError) return;
+            notify.error(errorMessage(err));
+          },
         }),
       })
   );

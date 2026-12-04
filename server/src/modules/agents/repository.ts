@@ -1,9 +1,8 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
-import type { Db } from '../../db/client.js';
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { Db, DbOrTx } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
 import { DEFAULT_AGENT_DESCRIPTION, INITIAL_AGENT_VERSION } from './constants.js';
-import { isConfigChange } from './helpers.js';
 
 /**
  * A2 — agents data-access. Owns `agents`, `agent_versions`, and the
@@ -62,8 +61,12 @@ export class AgentsRepository {
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.enabled, true)));
   }
 
-  async getById(workspaceId: string, id: string): Promise<AgentRow | undefined> {
-    const [row] = await this.db
+  async getById(
+    workspaceId: string,
+    id: string,
+    tx: DbOrTx = this.db,
+  ): Promise<AgentRow | undefined> {
+    const [row] = await tx
       .select()
       .from(t.agents)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)));
@@ -81,9 +84,12 @@ export class AgentsRepository {
     return rows.length > 0;
   }
 
-  /** Insert an agent AND record version 1 in agent_versions (immutable snapshot). */
-  async insert(values: InsertAgent): Promise<AgentRow> {
-    const [row] = await this.db
+  /**
+   * Insert an agent at version 1 AND record its v1 snapshot. Pass `tx` so the
+   * row and its snapshot commit together.
+   */
+  async insert(values: InsertAgent, tx: DbOrTx = this.db): Promise<AgentRow> {
+    const [row] = await tx
       .insert(t.agents)
       .values({
         workspaceId: values.workspaceId,
@@ -101,69 +107,101 @@ export class AgentsRepository {
         createdBy: values.createdBy ?? null,
       })
       .returning();
-    await this.snapshotVersion(row!, INITIAL_AGENT_VERSION);
+    await this.insertSnapshot(tx, row!);
     return row!;
   }
 
   /**
-   * Update an agent. Any config change bumps the version and snapshots the new
-   * config into agent_versions (reproducibility for eval).
+   * Apply a patch to an agent's columns WITHOUT touching its version. The
+   * service decides whether the patch is a config change and, if so, calls
+   * `bumpVersionAndSnapshot` in the same transaction.
    */
-  async update(
+  async applyPatch(
     workspaceId: string,
     id: string,
     patch: UpdateAgent,
+    tx: DbOrTx = this.db,
   ): Promise<AgentRow | undefined> {
-    const existing = await this.getById(workspaceId, id);
-    if (!existing) return undefined;
-
-    // A config-affecting change (anything except just toggling enabled) bumps version.
-    const configChanged = isConfigChange(existing, patch);
-    const nextVersion = configChanged ? existing.version + 1 : existing.version;
-
-    const [row] = await this.db
+    const set = {
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.description !== undefined ? { description: patch.description } : {}),
+      ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
+      ...(patch.model !== undefined ? { model: patch.model } : {}),
+      ...(patch.systemPrompt !== undefined ? { systemPrompt: patch.systemPrompt } : {}),
+      ...(patch.outputSchema !== undefined ? { outputSchema: patch.outputSchema as object } : {}),
+      ...(patch.strategy !== undefined ? { strategy: patch.strategy } : {}),
+      ...(patch.ciFailOn !== undefined ? { ciFailOn: patch.ciFailOn } : {}),
+      ...(patch.repoIntel !== undefined ? { repoIntel: patch.repoIntel } : {}),
+      ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+    };
+    if (Object.keys(set).length === 0) return this.getById(workspaceId, id, tx);
+    const [row] = await tx
       .update(t.agents)
-      .set({
-        ...(patch.name !== undefined ? { name: patch.name } : {}),
-        ...(patch.description !== undefined ? { description: patch.description } : {}),
-        ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
-        ...(patch.model !== undefined ? { model: patch.model } : {}),
-        ...(patch.systemPrompt !== undefined ? { systemPrompt: patch.systemPrompt } : {}),
-        ...(patch.outputSchema !== undefined
-          ? { outputSchema: patch.outputSchema as object }
-          : {}),
-        ...(patch.strategy !== undefined ? { strategy: patch.strategy } : {}),
-        ...(patch.ciFailOn !== undefined ? { ciFailOn: patch.ciFailOn } : {}),
-        ...(patch.repoIntel !== undefined ? { repoIntel: patch.repoIntel } : {}),
-        ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-        ...(configChanged ? { version: nextVersion } : {}),
-      })
+      .set(set)
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)))
       .returning();
-
-    if (configChanged && row) await this.snapshotVersion(row, nextVersion);
     return row;
   }
 
-  private async snapshotVersion(row: AgentRow, version: number): Promise<void> {
-    const skills = await this.skillIdsForAgent(row.id);
-    await this.db
-      .insert(t.agentVersions)
-      .values({
-        agentId: row.id,
-        version,
-        configJson: {
-          provider: row.provider,
-          model: row.model,
-          system_prompt: row.systemPrompt,
-          output_schema: row.outputSchema,
-          strategy: row.strategy,
-          ci_fail_on: row.ciFailOn,
-          repo_intel: row.repoIntel,
-          skills,
-        },
-      })
-      .onConflictDoNothing();
+  /**
+   * THE ONLY place an agent's version moves. Atomically `version = version + 1`
+   * (no read-modify-write race), then snapshots the config + the CURRENT links,
+   * both read through `tx` so the snapshot sees this transaction's own writes
+   * (e.g. links just replaced, or removed by a skill-delete cascade). Plain
+   * insert — a PK conflict is a real bug and must fail the transaction.
+   */
+  async bumpVersionAndSnapshot(
+    tx: DbOrTx,
+    workspaceId: string,
+    agentId: string,
+  ): Promise<AgentRow | undefined> {
+    const [row] = await tx
+      .update(t.agents)
+      .set({ version: sql`${t.agents.version} + 1` })
+      .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, agentId)))
+      .returning();
+    if (!row) return undefined;
+    await this.insertSnapshot(tx, row);
+    return row;
+  }
+
+  private async insertSnapshot(tx: DbOrTx, row: AgentRow): Promise<void> {
+    const skills = await this.skillIdsForAgent(row.id, tx);
+    await tx.insert(t.agentVersions).values({
+      agentId: row.id,
+      version: row.version,
+      configJson: {
+        provider: row.provider,
+        model: row.model,
+        system_prompt: row.systemPrompt,
+        output_schema: row.outputSchema,
+        strategy: row.strategy,
+        ci_fail_on: row.ciFailOn,
+        repo_intel: row.repoIntel,
+        skills,
+      },
+    });
+  }
+
+  /** Linked-skill counts (all links, enabled or not) for the agents of a workspace. */
+  async skillCounts(workspaceId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ agentId: t.agentSkills.agentId, n: count() })
+      .from(t.agentSkills)
+      .innerJoin(t.agents, eq(t.agentSkills.agentId, t.agents.id))
+      .where(eq(t.agents.workspaceId, workspaceId))
+      .groupBy(t.agentSkills.agentId);
+    return new Map(rows.map((r) => [r.agentId, Number(r.n)]));
+  }
+
+  /** How many of `skillIds` belong to this workspace (ownership check). */
+  async countOwnedSkills(workspaceId: string, skillIds: string[], tx: DbOrTx = this.db) {
+    if (skillIds.length === 0) return 0;
+    const [r] = await tx
+      .select({ n: count() })
+      .from(t.skills)
+      .where(and(eq(t.skills.workspaceId, workspaceId), inArray(t.skills.id, skillIds)));
+    return Number(r?.n ?? 0);
   }
 
   // ---- agent_versions (immutable config snapshots) ------------------------
@@ -189,8 +227,8 @@ export class AgentsRepository {
   // ---- agent_skills link table (A2 owns the agent side) -------------------
 
   /** Skills linked to an agent, in `order` ascending. */
-  async linkedSkills(agentId: string): Promise<LinkedSkillRow[]> {
-    const rows = await this.db
+  async linkedSkills(agentId: string, tx: DbOrTx = this.db): Promise<LinkedSkillRow[]> {
+    const rows = await tx
       .select({ skill: t.skills, order: t.agentSkills.order })
       .from(t.agentSkills)
       .innerJoin(t.skills, eq(t.agentSkills.skillId, t.skills.id))
@@ -199,14 +237,19 @@ export class AgentsRepository {
     return rows.map((r) => ({ skill: r.skill, order: r.order }));
   }
 
-  async skillIdsForAgent(agentId: string): Promise<string[]> {
-    const links = await this.linkedSkills(agentId);
+  async skillIdsForAgent(agentId: string, tx: DbOrTx = this.db): Promise<string[]> {
+    const links = await this.linkedSkills(agentId, tx);
     return links.map((l) => l.skill.id);
   }
 
   /** Link a skill to an agent at a given order (idempotent: upserts order). */
-  async linkSkill(agentId: string, skillId: string, order: number): Promise<void> {
-    await this.db
+  async linkSkill(
+    agentId: string,
+    skillId: string,
+    order: number,
+    tx: DbOrTx = this.db,
+  ): Promise<void> {
+    await tx
       .insert(t.agentSkills)
       .values({ agentId, skillId, order })
       .onConflictDoUpdate({
@@ -226,10 +269,10 @@ export class AgentsRepository {
    * order = index. Used by the "Skills" editor tab (attach/reorder). Skills not in
    * the list are unlinked.
    */
-  async setSkills(agentId: string, skillIds: string[]): Promise<void> {
-    await this.db.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+  async setSkills(agentId: string, skillIds: string[], tx: DbOrTx = this.db): Promise<void> {
+    await tx.delete(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
     if (skillIds.length === 0) return;
-    await this.db
+    await tx
       .insert(t.agentSkills)
       .values(skillIds.map((skillId, i) => ({ agentId, skillId, order: i })));
   }

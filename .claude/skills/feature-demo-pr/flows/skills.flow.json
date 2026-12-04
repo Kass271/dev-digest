@@ -1,0 +1,764 @@
+{
+ "name": "Skills for review agents \u2014 sidebar, Skills grid, import safety, seeded agents, trace tokens, Conventions, with/without skills, control experiment",
+ "spec": [
+  "server/Specs/skills.md",
+  "client/Specs/skills.md"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "evidence",
+   "title": "1 \u00b7 pr-self-review: auto-trigger disabled, run manually, frontend + backend skills loaded",
+   "subtitle": "Real files read at record time: the skill's frontmatter and the report of the manual /pr-self-review run on this branch.",
+   "items": [
+    {
+     "file": ".claude/skills/pr-self-review/SKILL.md",
+     "label": "frontmatter",
+     "match": "^(---|name:|disable-model-invocation:)",
+     "max": 4
+    },
+    {
+     "file": ".claude/pr-self-review/feat_skills/dabdb79ddf2500a96bbe139fd9b9e47db7f7b815.md",
+     "label": "report of the manual run",
+     "match": "^(## Self-review|`feat/skills`|Skills applied:)"
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "disable-model-invocation: true \u2192 only a user typing /pr-self-review starts it; skills applied = frontend + backend"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "goto",
+   "path": "/agents"
+  },
+  {
+   "do": "waitText",
+   "text": "SKILLS LAB",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "2 \u00b7 Sidebar: new SKILLS LAB section \u2014 Skills, Agents, Conventions"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Skills",
+   "exact": true
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/skills"
+  },
+  {
+   "do": "waitText",
+   "text": "test-quality-rubric"
+  },
+  {
+   "do": "caption",
+   "text": "Skills grid: every card shows its current version and how many agents use it"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "caption",
+   "text": "Create a skill in the UI, then edit it"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Skill"
+  },
+  {
+   "do": "click",
+   "text": "Create from scratch",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "label": "Name",
+   "exact": true,
+   "value": "error-leak-rubric"
+  },
+  {
+   "do": "fill",
+   "label": "Description",
+   "exact": true,
+   "value": "API handlers must not leak internals in errors."
+  },
+  {
+   "do": "fill",
+   "placeholder": "# Rule",
+   "value": "# Error leak rubric\n\n- Flag handlers that send raw err.message or stack traces to the client."
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create skill"
+  },
+  {
+   "do": "waitText",
+   "text": "Saving snapshots the body as",
+   "note": "editor of the new skill is open"
+  },
+  {
+   "do": "caption",
+   "text": "Created (v1). Now edit the body in the editor and save with a version note"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "fill",
+   "label": "Skill body editor",
+   "append": true,
+   "value": "\n- 5xx response bodies must be generic."
+  },
+  {
+   "do": "fill",
+   "label": "Version note",
+   "value": "Added 5xx rule"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save skill"
+  },
+  {
+   "do": "waitText",
+   "text": "Saved as v2"
+  },
+  {
+   "do": "click",
+   "text": "Versions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Added 5xx rule"
+  },
+  {
+   "do": "caption",
+   "text": "Edit saved as v2 \u2014 every body change is an immutable version with its note"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Skill"
+  },
+  {
+   "do": "click",
+   "text": "Import from file",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "3 \u00b7 Import a .md file containing <script>, <img onerror>, a remote image and a javascript: link"
+  },
+  {
+   "do": "upload",
+   "testId": "skill-file-input",
+   "name": "untrusted-demo.md",
+   "content": "# Untrusted Demo Rubric\n\nFlag handlers that return raw database errors to the client.\n\n<script>window.__pwned = 'script'; alert('pwned')</script>\n<img src=\"http://127.0.0.1:9/raw.png\" onerror=\"window.__pwned='img'\">\n![tracker](http://127.0.0.1:9/md.png)\n\n[docs](javascript:alert('link'))\n\nUNTRUSTED-IMPORT-MARKER\n"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Loaded .* chars"
+  },
+  {
+   "do": "caption",
+   "text": "Preview step: the body is shown as plain text to review before importing"
+  },
+  {
+   "do": "pause",
+   "ms": 3500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Import skill"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "Preview",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "UNTRUSTED-IMPORT-MARKER"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "checkNoExec"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "caption",
+   "text": "Imported skills start DISABLED with \u201cneeds vetting\u201d \u2014 a skill is configuration text only"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Agents",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Test Quality Reviewer"
+  },
+  {
+   "do": "waitText",
+   "text": "API Contract Reviewer"
+  },
+  {
+   "do": "caption",
+   "text": "4 \u00b7 Seeded agents: Test Quality Reviewer + API Contract Reviewer, each with a skill holding good/bad examples"
+  },
+  {
+   "do": "pause",
+   "ms": 4500
+  },
+  {
+   "do": "caption",
+   "text": "Create a new agent in the UI and attach skills to it"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "regex": true,
+   "name": "Add Agent"
+  },
+  {
+   "do": "click",
+   "text": "Create from scratch",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "placeholder": "Security Reviewer",
+   "value": "Skills Demo Reviewer"
+  },
+  {
+   "do": "select",
+   "within": "dialog",
+   "role": "combobox",
+   "nth": 0,
+   "value": "openrouter"
+  },
+  {
+   "do": "fill",
+   "within": "dialog",
+   "role": "textbox",
+   "nth": 2,
+   "value": "deepseek/deepseek-v4-flash"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Create agent"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "tab=config"
+  },
+  {
+   "do": "click",
+   "text": "Skills",
+   "exact": true,
+   "within": "main"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach error-leak-rubric"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach untrusted-demo-rubric"
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "Attach secret-leakage-gate"
+  },
+  {
+   "do": "caption",
+   "text": "3 skills attached in order; the imported one is disabled \u2192 skipped at run time"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save skills"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Skills saved \\(agent v\\d+\\)"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls"
+  },
+  {
+   "do": "click",
+   "text": "Add rate limiting to public API endpoints"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/482"
+  },
+  {
+   "do": "caption",
+   "text": "5 \u00b7 Real review of PR #482 with the new agent (OpenRouter \u00b7 deepseek-v4-flash)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run Review"
+  },
+  {
+   "do": "pause",
+   "ms": 800
+  },
+  {
+   "do": "click",
+   "text": "Skills Demo Reviewer",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\$\\d+\\.\\d{2,3}$",
+   "timeout": 240000,
+   "note": "run finished"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Open run trace & logs"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "error-leak-rubric v2 \u00b7 \\+\\d+ tok"
+  },
+  {
+   "do": "caption",
+   "text": "Trace: each enabled skill with its version and the tokens it added (+ share of input); the disabled import is absent"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "text": "Prompt assembly",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Skills \\(dynamic\\)"
+  },
+  {
+   "do": "click",
+   "within": "dialog",
+   "text": "expand",
+   "exact": true,
+   "nth": 1
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "<skill name=\"error-leak-rubric\" version=\"2\">"
+  },
+  {
+   "do": "caption",
+   "text": "Each enabled skill is its own escaped <skill> block \u2014 criteria only, never executed"
+  },
+  {
+   "do": "pause",
+   "ms": 4500
+  },
+  {
+   "do": "click",
+   "text": "log",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Loaded 2 skill\\(s\\)"
+  },
+  {
+   "do": "caption",
+   "text": "Run log: \u201cLoaded 2 skill(s)\u201d \u2014 the disabled imported skill was skipped"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "press",
+   "key": "Escape"
+  },
+  {
+   "do": "goto",
+   "path": "/settings/models"
+  },
+  {
+   "do": "waitText",
+   "text": "Conventions",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "6 \u00b7 Settings \u2192 Models: choose the model Conventions extraction uses"
+  },
+  {
+   "do": "click",
+   "text": "gpt-5.4",
+   "exact": true
+  },
+  {
+   "do": "fill",
+   "placeholder": "Search models",
+   "value": "deepseek-v4-flash \u2014 "
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^deepseek/deepseek-v4-flash \u2014 \\$",
+   "nth": 1,
+   "timeout": 60000,
+   "note": "live OpenRouter list loaded; exact model inside the dropdown"
+  },
+  {
+   "do": "press",
+   "key": "Enter",
+   "note": "pick the first filtered model (deepseek/deepseek-v4-flash)"
+  },
+  {
+   "do": "caption",
+   "text": "Conventions now uses openrouter \u00b7 deepseek/deepseek-v4-flash (saved per workspace)"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "goto",
+   "path": "/onboarding"
+  },
+  {
+   "do": "caption",
+   "text": "Conventions need a real cloned repo: import Kass271/dev-digest through the UI"
+  },
+  {
+   "do": "fill",
+   "placeholder": "https://github.com/owner/repo",
+   "value": "https://github.com/Kass271/dev-digest"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add repository"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls",
+   "timeout": 120000
+  },
+  {
+   "do": "caption",
+   "text": "Cloning + indexing the repo (repo-intel ranks files; extraction samples the top-ranked ones)\u2026"
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    ".claude/skills/feature-demo-pr/scripts/wait-indexed.mjs",
+    "Kass271/dev-digest",
+    "600"
+   ]
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Conventions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Conventions in"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run extraction"
+  },
+  {
+   "do": "caption",
+   "text": "Run extraction: getConventionSamples \u2192 model picks files \u2192 candidates with verbatim evidence (grounded)"
+  },
+  {
+   "do": "waitText",
+   "text": "Accept as Skill",
+   "timeout": 300000
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Edit first",
+   "nth": 0
+  },
+  {
+   "do": "fill",
+   "label": "Convention rule",
+   "append": true,
+   "value": " (team rule)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "caption",
+   "text": "Edit first \u2192 Accept as Skill \u2192 the repo-conventions skill is created (v1)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Accept as Skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Added to repo-conventions v1"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "caption",
+   "text": "Accept another rule \u2192 repo-conventions v2 (rebuilt from all accepted rules)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Accept as Skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "Added to repo-conventions v2"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "caption",
+   "text": "Reject an accepted rule \u2192 the skill is rebuilt without it (v3, note \u201cRemoved: \u2026\u201d)"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Reject",
+   "nth": 0
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "text": "Open skill",
+   "nth": 0
+  },
+  {
+   "do": "waitText",
+   "text": "repo-conventions"
+  },
+  {
+   "do": "click",
+   "text": "Versions",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Removed: "
+  },
+  {
+   "do": "pause",
+   "ms": 3500
+  },
+  {
+   "do": "caption",
+   "text": "repo-conventions skill (source: extracted) \u2014 accepted rules with their evidence, versioned"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "caption",
+   "text": "7 \u00b7 Control experiment + with/without skills: scripts/verify-skills.mjs (real LLM, runs live now)"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    "scripts/verify-skills.mjs",
+    ".claude/skills/feature-demo-pr/out/skills-verify"
+   ]
+  },
+  {
+   "do": "evidence",
+   "title": "7 \u00b7 Test Quality Reviewer on PR #482 \u2014 with vs without its skill",
+   "subtitle": "Same agent, same PR, same model \u2014 only test-quality-rubric is enabled/disabled (from scripts/verify-skills.mjs, run during this recording).",
+   "items": [
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/with-vs-without.txt",
+     "label": "findings",
+     "head": 14,
+     "max": 14
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "With the skill the agent applies its rules (untested security path = CRITICAL, no real time); without it, it drifts off-scope"
+  },
+  {
+   "do": "pause",
+   "ms": 9000
+  },
+  {
+   "do": "evidence",
+   "title": "7 \u00b7 Control experiment + all checks (scripts/verify-skills.mjs)",
+   "subtitle": "A: 2 skills enabled + 1 disabled \u00b7 B: one disabled \u00b7 C: same as A \u2192 identical skills block.",
+   "items": [
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-A.json",
+     "label": "run A",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-B.json",
+     "label": "run B",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/run-C.json",
+     "label": "run C",
+     "match": "\"loaded_log\":",
+     "max": 1
+    },
+    {
+     "file": ".claude/skills/feature-demo-pr/out/skills-verify/report.json",
+     "label": "checks",
+     "match": "\"(name|ok)\":",
+     "max": 32
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "All checks pass \u2014 reproducible: same config \u2192 byte-identical skills block"
+  },
+  {
+   "do": "pause",
+   "ms": 9000
+  },
+  {
+   "do": "caption",
+   "text": "Skills for review agents \u2014 done"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  }
+ ]
+}

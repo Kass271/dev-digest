@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: plan-pulls-refactor
+expected_outcome: |
+  A plan to move pulls/routes.ts logic into PullsService/PullSyncService + PullsRepository, deduplicating the PR upsert shared with polling, adding transactions for multi-write steps, keeping workspace scoping, using modules/repos as template, delivered as small behaviour-preserving PRs with tests.

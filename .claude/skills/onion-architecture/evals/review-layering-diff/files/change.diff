@@ -1,0 +1,29 @@
+diff --git a/server/src/modules/agents/routes.ts b/server/src/modules/agents/routes.ts
+@@ -60,6 +60,20 @@ export default async function agentsRoutes(appBase: FastifyInstance) {
++  app.post('/agents/:id/duplicate', { schema: { params: IdParams } }, async (req) => {
++    const { workspaceId } = await getContext(container, req);
++    const [src] = await container.db.select().from(t.agents).where(eq(t.agents.id, req.params.id));
++    if (!src) throw new NotFoundError('Agent not found');
++    const copy = await service.duplicate(workspaceId, src);
++    return copy;
++  });
+diff --git a/server/src/modules/agents/service.ts b/server/src/modules/agents/service.ts
+@@ -1,5 +1,7 @@
++import type { RestEndpointMethodTypes } from '@octokit/rest';
++import * as t from '../../db/schema.js';
+@@ -180,6 +182,26 @@ export class AgentsService {
++  async duplicate(workspaceId: string, src: typeof t.agents.$inferSelect) {
++    const [copy] = await this.container.db
++      .insert(t.agents)
++      .values({ ...src, id: undefined, name: `${src.name} (copy)`, workspaceId })
++      .returning();
++    const links = await this.container.db.select().from(t.agentSkills).where(eq(t.agentSkills.agentId, src.id));
++    for (const l of links) {
++      await this.container.db.insert(t.agentSkills).values({ ...l, agentId: copy!.id });
++    }
++    return copy;
++  }
++
++  async ownerOf(pr: RestEndpointMethodTypes['pulls']['get']['response']['data']) {
++    return pr.user?.login ?? 'unknown';
++  }

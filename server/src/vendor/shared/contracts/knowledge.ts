@@ -115,7 +115,13 @@ export type MemoryItem = z.infer<typeof MemoryItem>;
 export const SkillType = z.enum(['rubric', 'convention', 'security', 'custom']);
 export type SkillType = z.infer<typeof SkillType>;
 
-export const SkillSource = z.enum(['manual', 'imported_url', 'extracted', 'community']);
+export const SkillSource = z.enum([
+  'manual',
+  'imported_url',
+  'imported_file',
+  'extracted',
+  'community',
+]);
 export type SkillSource = z.infer<typeof SkillSource>;
 
 export const Skill = z.object({
@@ -128,8 +134,44 @@ export const Skill = z.object({
   enabled: z.boolean(),
   version: z.number().int(),
   evidence_files: z.array(z.string()).nullish(),
+  /** Last name/description/type/body edit (NOT bumped by the enabled toggle). */
+  updated_at: z.string().optional(),
+  /** Imported and never enabled yet — the user must vet it before use. */
+  needs_vetting: z.boolean().default(false),
+  /** Number of agents linking this skill (list endpoint). */
+  used_by_count: z.number().int().optional(),
 });
 export type Skill = z.infer<typeof Skill>;
+
+/**
+ * Skill limits — ONE source of truth for server validation, client validation
+ * and the reviewer-core prompt budget. A skill is configuration TEXT only: it
+ * never executes anything, it is delimited into the prompt as review criteria.
+ */
+export const SKILL_LIMITS = {
+  NAME_PATTERN: /^[a-z0-9][a-z0-9-]{0,63}$/,
+  NAME_MAX: 64,
+  DESCRIPTION_MAX: 500,
+  BODY_MAX_CHARS: 20_000,
+  VERSION_NOTE_MAX: 200,
+  MAX_SKILLS_PER_AGENT: 12,
+  MAX_SKILLS_PROMPT_CHARS: 40_000,
+} as const;
+
+export const SkillUsedBy = z.object({ agent_id: z.string(), name: z.string() });
+export type SkillUsedBy = z.infer<typeof SkillUsedBy>;
+
+export const SkillDetail = Skill.extend({ used_by: z.array(SkillUsedBy) });
+export type SkillDetail = z.infer<typeof SkillDetail>;
+
+export const SkillVersion = z.object({
+  skill_id: z.string(),
+  version: z.number().int(),
+  body: z.string(),
+  note: z.string(),
+  created_at: z.string(),
+});
+export type SkillVersion = z.infer<typeof SkillVersion>;
 
 export const CommunitySkill = z.object({
   name: z.string(),
@@ -150,6 +192,22 @@ export const ConventionCandidate = z.object({
   accepted: z.boolean(),
 });
 export type ConventionCandidate = z.infer<typeof ConventionCandidate>;
+
+/** PATCH /conventions/:id — "Edit first": rewrite the rule before accepting. */
+export const ConventionUpdate = z.object({ rule: z.string().min(1).max(500) });
+export type ConventionUpdate = z.infer<typeof ConventionUpdate>;
+
+/**
+ * POST /conventions/:id/accept — the candidate is accepted and the repo's
+ * `repo-conventions` skill is (re)built from ALL accepted rules of that repo.
+ */
+export const ConventionAcceptResult = z.object({
+  convention: ConventionCandidate,
+  skill_id: z.string(),
+  skill_name: z.string(),
+  skill_version: z.number().int(),
+});
+export type ConventionAcceptResult = z.infer<typeof ConventionAcceptResult>;
 
 // ---- Agents ----
 // 'openrouter' routes through the OpenAI-compatible API (OpenAIProvider with a
@@ -188,6 +246,8 @@ export const Agent = z.object({
   // Inject repo-intel context (repo skeleton + callers + rank note) into this
   // agent's review prompt. Default on; gated again by the global flag.
   repo_intel: z.boolean().default(true),
+  // Number of linked skills (enabled or not) — shown on the agent card.
+  skill_count: z.number().int().optional(),
 });
 export type Agent = z.infer<typeof Agent>;
 

@@ -1,0 +1,21 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup, within } from "@testing-library/react";
+import { Sidebar } from "./Sidebar";
+
+afterEach(cleanup);
+
+describe("Sidebar", () => {
+  it("renders the SKILLS LAB section with Skills, Agents and Conventions", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: "skills" }} />);
+    const section = screen.getByText("SKILLS LAB").parentElement!;
+    expect(within(section).getByText("Skills").closest("a")).toHaveAttribute("href", "/skills");
+    expect(within(section).getByText("Agents").closest("a")).toHaveAttribute("href", "/agents");
+    expect(within(section).getByText("Conventions").closest("a")).toHaveAttribute(
+      "href",
+      "/repos/r1/conventions",
+    );
+    const workspace = screen.getByText("WORKSPACE").parentElement!;
+    expect(within(workspace).getByText("Pull Requests")).toBeInTheDocument();
+    expect(within(workspace).queryByText("Agents")).not.toBeInTheDocument();
+  });
+});

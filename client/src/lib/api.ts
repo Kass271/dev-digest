@@ -2,6 +2,19 @@
    All hooks build on `apiFetch`. Errors are normalized to ApiError so the
    error-UX taxonomy (toast/inline/full-screen) can branch on status. */
 
+import type {
+  Agent,
+  AgentSkillLink,
+  ConventionAcceptResult,
+  ConventionCandidate,
+  ConventionUpdate,
+  Skill,
+  SkillDetail,
+  SkillSource,
+  SkillType,
+  SkillVersion,
+} from "@devdigest/shared";
+
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:3001";
 
@@ -72,3 +85,53 @@ export const api = {
     apiFetch<T>(path, { method: "PATCH", body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => apiFetch<T>(path, { method: "DELETE" }),
 };
+
+/* ---- Skills (L04) — typed endpoint functions used by hooks/skills.ts ---- */
+
+export interface CreateSkillInput {
+  name: string;
+  description?: string;
+  type: SkillType;
+  body: string;
+  source?: Extract<SkillSource, "manual" | "imported_file">;
+}
+
+export interface UpdateSkillPatch {
+  /** Required for content edits; an enabled-only PUT may omit it. */
+  expected_version?: number;
+  name?: string;
+  description?: string;
+  type?: SkillType;
+  body?: string;
+  version_note?: string;
+  enabled?: boolean;
+}
+
+export const listSkills = () => api.get<Skill[]>("/skills");
+export const getSkill = (id: string) => api.get<SkillDetail>(`/skills/${id}`);
+export const createSkill = (input: CreateSkillInput) => api.post<Skill>("/skills", input);
+export const updateSkill = (id: string, patch: UpdateSkillPatch) => api.put<Skill>(`/skills/${id}`, patch);
+export const deleteSkill = (id: string) =>
+  api.del<{ ok: boolean; unlinked_agents: number }>(`/skills/${id}`);
+export const listSkillVersions = (id: string) => api.get<SkillVersion[]>(`/skills/${id}/versions`);
+export const getSkillVersion = (id: string, version: number) =>
+  api.get<SkillVersion>(`/skills/${id}/versions/${version}`);
+export const restoreSkillVersion = (id: string, version: number, expected_version: number) =>
+  api.post<Skill>(`/skills/${id}/versions/${version}/restore`, { expected_version });
+export const getAgentSkills = (agentId: string) => api.get<AgentSkillLink[]>(`/agents/${agentId}/skills`);
+export const setAgentSkills = (agentId: string, skill_ids: string[]) =>
+  api.post<AgentSkillLink[]>(`/agents/${agentId}/skills`, { skill_ids });
+export const getAgent = (agentId: string) => api.get<Agent>(`/agents/${agentId}`);
+
+/* ---- Conventions — typed endpoint functions used by hooks/conventions.ts ---- */
+
+/** Scan the repo's clone with the LLM (slow: ~10–60 s). 409 `repo_not_indexed` when not cloned/indexed. */
+export const extractConventions = (repoId: string) =>
+  api.post<ConventionCandidate[]>(`/repos/${repoId}/conventions/extract`);
+export const listConventions = (repoId: string) =>
+  api.get<ConventionCandidate[]>(`/repos/${repoId}/conventions`);
+export const updateConvention = (id: string, patch: ConventionUpdate) =>
+  api.patch<ConventionCandidate>(`/conventions/${id}`, patch);
+export const acceptConvention = (id: string) =>
+  api.post<ConventionAcceptResult>(`/conventions/${id}/accept`);
+export const rejectConvention = (id: string) => api.del<{ ok: true }>(`/conventions/${id}`);

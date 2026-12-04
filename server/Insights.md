@@ -41,3 +41,87 @@
 - **Where:** `server/Specs/run-cost.md` §4 N4, §5, §7; `server/src/modules/pulls/routes.ts:132-144`
 - **Evidence:** The spec says "extend the latest-review query … join `agent_runs.cost_usd`" and "reuse the existing single IN query", but the code adds a second `IN` query on `agent_runs` (still no N+1). Spec §7 also plans a run-executor unit test (completed → cost, failed → null); none exists — both cases are only covered by `test/cost.it.test.ts` (3/3 green, needs Docker).
 - **Suggestion:** Either update the spec to the two-query approach or switch to a `leftJoin`; add the hermetic run-executor unit test so cost persistence is checked without Docker.
+
+### 2026-12-01 - A failed background job becomes an unhandled rejection
+- **Category:** Problem
+- **Where:** `server/src/platform/jobs.ts:59-100`; callers `server/src/modules/repos/service.ts:69`, `server/src/modules/repo-intel/routes.ts:53`
+- **Evidence:** The `catch` block marks the `jobs` row as failed and then `throw err`. The resulting `done` promise is returned, but a grep for `.done` across `src/` and `test/` finds no consumer. A single failed clone or index job therefore rejects with no handler, and Node 22 crashes on that by default.
+- **Suggestion:** Treat failure as state: don't rethrow inside the runner, since the row already records it. Or attach `.catch` at enqueue. Add a test that a failing handler doesn't reject.
+
+### 2026-12-01 - Agents can link skills from another workspace
+- **Category:** Problem
+- **Where:** `server/src/modules/agents/repository.ts:208-235` (`linkSkill`, `setSkills`), `server/src/modules/agents/service.ts:148-172`
+- **Evidence:** Both insert any `skillId` into `agent_skills` without checking `skills.workspace_id` (`db/schema/skills.ts:7`). This breaks the AGENTS.md rule that repository methods take `workspaceId` and filter explicitly.
+- **Suggestion:** Verify ownership in the service before linking (`count where workspace_id = ws and id in (...)`), and add a test with a foreign skill id.
+
+### 2026-12-01 - Run events/cancel/trace and repo-intel state/resync are not workspace-scoped
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/routes.ts:48-52,114-126`, `server/src/modules/reviews/repository/run.repo.ts:94,187`, `server/src/modules/repo-intel/routes.ts:38-39,53-55`
+- **Evidence:** These handlers call `getContext` but drop `workspaceId`. `cancelRunIfRunning(runId)`, `getRunTrace(runId)` and `getIndexState(repoId)` look up by id only.
+- **Suggestion:** Pass `workspaceId` through, and filter `agent_runs.workspace_id` / check repo ownership before acting.
+
+### 2026-12-01 - 5xx responses leak raw driver and GitHub error messages
+- **Category:** Problem
+- **Where:** `server/src/app.ts:174-177`, `server/src/modules/pulls/routes.ts:334-335`
+- **Evidence:** The central error handler sends `e.message` with status 500, so Postgres and driver texts reach the client. The pulls route returns `cause: String(err)` from GitHub failures.
+- **Suggestion:** Send a generic message for 5xx and keep the details in `req.log.error` only.
+
+### 2026-12-01 - Four modules query Drizzle directly from routes (Onion violation)
+- **Category:** Improvement
+- **Where:** `server/src/modules/pulls/routes.ts:28-266` (~12 `container.db` calls), `settings/routes.ts:30-65`, `polling/routes.ts:22-63`, `workspace/routes.ts:18-21`
+- **Evidence:** These routes import `db/schema` and do upserts, joins and fallbacks in the handler. The PR upsert is duplicated between `pulls` and `polling` and has already drifted (polling omits `openedAt`). `modules/repos/` is the only module that follows route → service → repository.
+- **Suggestion:** Refactor each in its own PR to `PullsService`/`PullSyncService` plus repositories, following `.claude/skills/onion-architecture` §5–§7. Use the `repos` module as the template.
+
+### 2026-12-01 - No transactions anywhere; the agent version bump races
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:218-254`, `server/src/modules/pulls/routes.ts:197-231`, `server/src/modules/agents/repository.ts:85-145`
+- **Evidence:** A grep for `transaction(` in `server/src` finds nothing. The writes for review + findings + markReviewed + completeAgentRun are separate statements. The agent version bump is read-modify-write, so two concurrent PUTs get the same `nextVersion` and `onConflictDoNothing` drops a snapshot.
+- **Suggestion:** Have services own `db.transaction`, with repositories accepting `tx`. Bump the version with `version = version + 1 ... returning`.
+
+### 2026-12-01 - README claims response serialization from schemas, but no route declares one
+- **Category:** Contradiction
+- **Where:** `server/README.md` (Stack), `server/src/app.ts:66`; all `server/src/modules/*/routes.ts`
+- **Evidence:** A grep for `response:` in the route files finds nothing. The serializer compiler is wired, but nothing uses it, so responses can carry extra fields. Also, `reviews/routes.ts:32` calls `RunRequest.parse()` inside the handler, which contradicts the AGENTS.md rule against parsing in handlers.
+- **Suggestion:** Add `response: { 200: Contract }` route by route, and move `RunRequest` into `schema.body`.
+
+### 2026-12-01 - Follow-up: No transactions anywhere; the agent version bump races
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - No transactions anywhere; the agent version bump races"
+- **Update:** new evidence
+- **Evidence:** In `server/src/modules/pulls/routes.ts:193-234`, one `try` wraps both the GitHub fetch and the delete-then-insert of `pr_files`/`pr_commits`. If an insert fails after the delete, the `catch` logs "GitHub … offline" and serves the persisted rows, which are now empty, as if that were normal. The DB failure is masked and the PR's files are lost until the next successful refresh. Two independent refactor plans found this on 2026-12-01.
+
+### 2026-12-02 - Linked agent skills are silently ignored at run time
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:191,427`, `server/src/platform/trace-builder.ts:61`, `server/src/modules/agents/repository.ts:148-165,229-235`
+- **Evidence:** `reviewPullRequest` is called without `skills` even though reviewer-core supports them (`reviewer-core/src/prompt.ts:88,109`), and the trace hard-codes `prompt_assembly.skills: null`. So `POST /agents/:id/skills` links rows that never reach a prompt. `setSkills` also doesn't bump the agent version, so the `agent_versions.config_json.skills` snapshot goes stale.
+- **Suggestion:** Load the enabled linked skills in order and pass them to the engine, record them in the trace, and bump the agent version when links change. This is planned in `server/Specs/skills.md` §5.3–5.4.
+
+### 2026-12-02 - Agent snapshot is not transaction-aware; skills spec relies on it inside a transaction
+- **Category:** Problem
+- **Where:** `server/src/modules/agents/repository.ts:148-165` (`snapshotVersion`), `:204-207` (`skillIdsForAgent`), `server/Specs/skills.md` F6, F8, §5.3
+- **Evidence:** `snapshotVersion` reads the links through `this.db` and inserts with `onConflictDoNothing`. The spec wants skill delete and `setSkills` to bump agent versions "in one transaction". Called as-is from a transaction, the snapshot would read the links from before the uncommitted delete, or be dropped silently on a version conflict. The FK cascade also removes `agent_skills` rows, so the affected agent ids are gone unless they are selected before the delete.
+- **Suggestion:** Add one `bumpVersionAndSnapshot(tx, agentId)` to the agents repository (atomic `version = version + 1 … returning`, links read through `tx`), and use it from agent update, `setSkills` and skill delete. Collect the affected agent ids before deleting the skill.
+
+### 2026-12-02 - Skills specs disagree on the import size limit; no total skills budget per run
+- **Category:** Contradiction
+- **Where:** `client/Specs/skills.md` §4 (import: up to 100 KB), `server/Specs/skills.md` N4 (`body` 1–20,000 chars), `reviewer-core/src/review/run.ts:172` (also recorded in `client/Insights.md` and `reviewer-core/Insights.md`)
+- **Evidence:** A file between 20,000 chars and 100 KB passes the client check and is then rejected by the server with 422. Separately, the spec limits one body but not the number of linked skills or their total size, and in map-reduce mode `assemblePrompt` runs once per file with the same `promptParts`, so the skills text is sent in every call.
+- **Suggestion:** Use one shared limit for import and body. Add a cap on skills per agent and on total skill characters, and write a run-log event when the cap is hit.
+
+### 2026-12-03 - The Settings → Models choice was read by no feature until Conventions
+- **Category:** Problem
+- **Where:** `server/src/modules/settings/feature-models.ts` (`getFeatureModelOverride`, `resolveFeatureModel`), `server/src/modules/conventions/service.ts`
+- **Evidence:** A grep for `resolveFeatureModel|getFeatureModelOverride` outside `feature-models.ts` found 0 callers before this change. The Settings UI saved `feature_models`, but no feature read it, so choosing a model did nothing. The registry default for conventions is `openai/gpt-5.4`, which fails without an OpenAI key. `test/conventions.it.test.ts` now asserts that the override is the model used.
+- **Suggestion:** Any new system-LLM feature (onboarding, intent, risk brief, conformance) must resolve its model through `getFeatureModelOverride(...) ?? defaultFeatureModel(id)`, with a test like the conventions one.
+
+### 2026-12-03 - The dev API watcher can die silently mid-edit
+- **Category:** Problem
+- **Where:** `scripts/dev.sh` (API started with `tsx watch`), `server/src/server.ts`
+- **Evidence:** During multi-file edits the `tsx watch` parent stayed alive but nothing listened on :3001 (`lsof` empty, `curl` exit 7). The same code started fine on :3199 (`/health` ok). `touch src/server.ts` made the watcher restart and recovered it.
+- **Suggestion:** If the UI suddenly can't reach the API after edits, check `lsof -iTCP:3001` and touch `server/src/server.ts` before debugging code.
+
+### 2026-12-03 - Follow-up: Run events/cancel/trace and repo-intel state/resync are not workspace-scoped
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - Run events/cancel/trace and repo-intel state/resync are not workspace-scoped"
+- **Update:** new evidence
+- **Evidence:** The **trace** part is fixed: `GET /runs/:id/trace` passes `workspaceId` and `getRunTrace` joins `run_traces` to `agent_runs.workspace_id`, on `feat/skills` and on `feature/run-cost` (`ced846a`, cross-workspace 404 test in `test/cost.it.test.ts`). Events/cancel (`cancelRunIfRunning`) and repo-intel are still unscoped. `.claude/skills/pr-self-review/baseline.json:9` still says "trace not workspace-scoped", so the baseline would now excuse a NEW unscoped trace query; narrow that note to events/cancel when the baseline is next edited by a person.
