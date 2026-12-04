@@ -125,3 +125,9 @@
 - **Refers to:** "2026-12-01 - Run events/cancel/trace and repo-intel state/resync are not workspace-scoped"
 - **Update:** new evidence
 - **Evidence:** The **trace** part is fixed: `GET /runs/:id/trace` passes `workspaceId` and `getRunTrace` joins `run_traces` to `agent_runs.workspace_id`, on `feat/skills` and on `feature/run-cost` (`ced846a`, cross-workspace 404 test in `test/cost.it.test.ts`). Events/cancel (`cancelRunIfRunning`) and repo-intel are still unscoped. `.claude/skills/pr-self-review/baseline.json:9` still says "trace not workspace-scoped", so the baseline would now excuse a NEW unscoped trace query; narrow that note to events/cancel when the baseline is next edited by a person.
+
+### 2026-12-04 - Run-cost code puts business rules in the reviews repositories
+- **Category:** Improvement
+- **Where:** `server/src/modules/reviews/repository/run.repo.ts:203-205`, `server/src/modules/reviews/repository/review.repo.ts:235-242`, `server/src/modules/pulls/routes.ts:27`
+- **Evidence:** `getRunTrace` fills `stats.cost_usd` for old traces in the repository and casts `row.trace as RunTrace` without validation; onion-architecture SKILL.md:68 names "fall back for old traces" as the service's call. `prListSummaries` counts, ranks (`SEVERITY_RANK` + confidence) and caps previews in the repository while `ReviewService.prListSummaries` only passes through. `new ReviewService(container)` is built in 3 places (`app.ts:82`, `pulls/routes.ts:27`, `reviews/routes.ts:22`). Found by the architecture-reviewer agent on merged PR #1 and checked against the code; PR #1 had passed pr-self-review.
+- **Suggestion:** Repositories return raw rows (`{ trace, costUsd }`, latest review + findings); move the trace fallback into `ReviewService.getRunTrace` with `RunTrace.safeParse`, and the count/rank/cap into a pure helper with a unit test; expose a `container.reviews` getter.
