@@ -157,6 +157,11 @@ export class ReviewService {
   // Reads
   // ===========================================================================
 
+  /** PR list summary per PR: latest score + findings, total cost of successful runs. */
+  async prListSummaries(workspaceId: string, prIds: string[]) {
+    return this.repo.prListSummaries(workspaceId, prIds);
+  }
+
   async reviewsForPull(workspaceId: string, prId: string): Promise<ReviewDto[]> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
@@ -173,7 +178,7 @@ export class ReviewService {
     );
   }
 
-  async getRunTrace(runId: string): Promise<RunTrace | undefined> {
-    return this.repo.getRunTrace(runId);
+  async getRunTrace(workspaceId: string, runId: string): Promise<RunTrace | undefined> {
+    return this.repo.getRunTrace(workspaceId, runId);
   }
 }
