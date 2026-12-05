@@ -1,21 +1,24 @@
 import type { RepoFile } from '@devdigest/shared';
 
-/** Max raw bytes of a file whose content we hand back. Larger files come back with `size` only. */
-export const MAX_FILE_BYTES = 100_000;
-/** Hard safety cap: above this (GitHub itself omits content over 1 MB) a file is not returned at all. */
+/**
+ * Hard safety cap: above this (GitHub itself omits content over 1 MB) a file is
+ * not returned at all. This is the ONLY size limit in the adapter: any domain
+ * limit (e.g. the intent layer's MAX_DOC_RAW_BYTES) is applied by the caller on
+ * `size`, so raising it never yields docs with silently empty content.
+ */
 export const HARD_FILE_CAP_BYTES = 1_000_000;
 
 /**
  * Map a GitHub contents API payload to a `RepoFile`. Pure.
  * Returns null for anything that is not a small, text, base64-encoded file:
  * directories/arrays, symlinks/submodules, files above the hard cap, empty content
- * (GitHub omits content over 1 MB) or NUL bytes (binary). A file above `maxBytes` but
- * within the hard cap is returned with its `size` and EMPTY content: the size POLICY
- * (e.g. "doc too large") belongs to the caller, not the adapter.
+ * (GitHub omits content over 1 MB) or NUL bytes (binary). `maxBytes` defaults to the
+ * hard cap; a caller passing a smaller `maxBytes` gets files above it with `size` and
+ * EMPTY content. The size POLICY (e.g. "doc too large") belongs to the caller.
  */
 export function toRepoFile(
   data: unknown,
-  maxBytes: number = MAX_FILE_BYTES,
+  maxBytes: number = HARD_FILE_CAP_BYTES,
   hardCap: number = HARD_FILE_CAP_BYTES,
 ): RepoFile | null {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;

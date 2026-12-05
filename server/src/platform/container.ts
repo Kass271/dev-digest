@@ -28,7 +28,7 @@ import { SkillsService } from '../modules/skills/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
-import { defaultFeatureModel, getFeatureModelOverride } from '../modules/settings/feature-models.js';
+import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -123,9 +123,7 @@ export class Container {
       store: new IntentRepository(this.db),
       github: () => this.github(),
       llm: (provider) => this.llm(provider),
-      resolveModel: async (workspaceId) =>
-        (await getFeatureModelOverride(this, workspaceId, 'review_intent')) ??
-        defaultFeatureModel('review_intent'),
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'review_intent'),
     }));
   }
 

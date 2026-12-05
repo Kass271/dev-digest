@@ -154,8 +154,10 @@ describe('IntentService.derive', () => {
 
   it('an oversize doc coming through the real toRepoFile path is classified doc_too_large by the service', async () => {
     const s = setup({ detail: { detail: { body: 'See docs/big.md', head_sha: 'head1' } } });
-    // Raw GitHub payload: 150 KB file, content omitted-by-adapter policy (size only).
-    const raw = { type: 'file', path: 'docs/big.md', sha: 'x', size: 150_000, encoding: 'base64', content: 'AAAA' };
+    // Raw GitHub payload: a real 150 KB text file; the adapter returns it whole (below its
+    // 1 MB cap) and only the service's MAX_DOC_RAW_BYTES decides it is too large.
+    const text = Buffer.from('a'.repeat(150_000));
+    const raw = { type: 'file', path: 'docs/big.md', sha: 'x', size: text.length, encoding: 'base64', content: text.toString('base64') };
     s.github.getFileContent = async () => toRepoFile(raw);
     const r = await s.service.derive('ws', 'pr1');
     expect(r.record.unresolved_refs).toContainEqual({ kind: 'doc_too_large', ref: 'docs/big.md' });

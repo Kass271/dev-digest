@@ -179,3 +179,27 @@
 - **Refers to:** "2026-12-04 - Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted"
 - **Update:** fixed
 - **Evidence:** Blob-ref part partly fixed: `blobPath` in `server/src/modules/intent/helpers.ts` strips the PR's own head branch (slashes allowed) before the path; `collectRefs` passes `branch` to `extractRefs`. Links to OTHER slash-containing branches are still read as a one-segment ref (would need GitHub ref lookups). Test `blob links on the PR branch with a slash…` in `server/test/intent-helpers.test.ts`. `github_error` still never emitted.
+
+### 2026-12-05 - Intent model resolution re-implements resolveFeatureModel in the container
+- **Category:** Improvement
+- **Where:** `server/src/platform/container.ts:126-128`, `server/src/modules/settings/feature-models.ts:51-57`
+- **Evidence:** `resolveModel` in the intent wiring is `(await getFeatureModelOverride(this, ws, 'review_intent')) ?? defaultFeatureModel('review_intent')`, the same override-else-default rule `resolveFeatureModel` already implements. Found by the new-flow architecture review of 8366c58 (2026-12-05), re-checked by reading both files.
+- **Suggestion:** `resolveModel: (ws) => resolveFeatureModel(this, ws, 'review_intent')`, so every system-LLM feature resolves its model through one function.
+
+### 2026-12-05 - Follow-up: Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** disagree
+- **Evidence:** The size-limit part is only half fixed: `doc_too_large` is now decided in the service, but `adapters/github/contents.ts:4` `MAX_FILE_BYTES = 100_000` still drops content above 100 KB while `intent/constants.ts:16` `MAX_DOC_RAW_BYTES = 100_000` is the service limit. Raising only the service limit would accept docs between the two limits as `linked_doc` sources with empty content. Suggest: adapter drops content only above `HARD_FILE_CAP_BYTES`, or the service treats `size > 0 && content === ''` as `doc_too_large`.
+
+### 2026-12-05 - Follow-up: Intent model resolution re-implements resolveFeatureModel in the container
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent model resolution re-implements resolveFeatureModel in the container"
+- **Update:** fixed
+- **Evidence:** `container.ts` intent wiring is now `resolveModel: (ws) => resolveFeatureModel(this, ws, 'review_intent')`; `intent.it.test.ts` (a) still asserts the Settings override is the model called. Server 308 tests pass.
+
+### 2026-12-05 - Follow-up: Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** fixed
+- **Evidence:** `MAX_FILE_BYTES` removed from `adapters/github/contents.ts`; `toRepoFile` now withholds content only above `HARD_FILE_CAP_BYTES` (1 MB), so `intent/constants.ts` `MAX_DOC_RAW_BYTES` is the single doc limit. `intent-service.test.ts` sends a real 150 KB file through `toRepoFile` and expects `doc_too_large`.
