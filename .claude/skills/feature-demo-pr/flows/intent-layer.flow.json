@@ -1,0 +1,271 @@
+{
+ "name": "PR Intent Layer: Intent panel, cheap separate model, review with intent, outside-intent tag, trace intent section, linked specs on a real PR",
+ "spec": [
+  "server/Specs/intent-layer.md",
+  "client/Specs/intent-layer.md",
+  "server/Specs/prompt-logging.md"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls"
+  },
+  {
+   "do": "waitText",
+   "text": "Add rate limiting to public API endpoints"
+  },
+  {
+   "do": "caption",
+   "text": "1 · Seeded PR #482 — open it"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "Add rate limiting to public API endpoints",
+   "note": "open PR #482"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/482"
+  },
+  {
+   "do": "waitText",
+   "text": "No intent derived yet"
+  },
+  {
+   "do": "caption",
+   "text": "2 · New Intent panel on the Overview tab — nothing derived yet"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Derive intent"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Confidence (High|Medium|Low|None) · \\d+%$",
+   "timeout": 120000,
+   "note": "intent derived"
+  },
+  {
+   "do": "caption",
+   "text": "3 · Derived by a separate cheap model (deepseek-v4-flash) from title, description, commits and the file list — never the diff"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "waitText",
+   "text": "Out of scope",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "In scope / out of scope / acceptance, each grounded in a cited source"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run Review"
+  },
+  {
+   "do": "click",
+   "text": "Security Reviewer",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "4 · Run the Security Reviewer — the PR intent goes into its prompt as guarded, untrusted data"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\$\\d+\\.\\d{2,3}$",
+   "timeout": 300000,
+   "note": "run finished"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "waitText",
+   "text": "Outside stated intent",
+   "timeout": 20000,
+   "note": "a finding outside the PR's purpose is tagged"
+  },
+  {
+   "do": "caption",
+   "text": "5 · Findings unrelated to the stated purpose are tagged \"Outside stated intent\" — severity unchanged"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Open run trace & logs"
+  },
+  {
+   "do": "waitText",
+   "text": "PR intent",
+   "exact": true,
+   "within": "dialog"
+  },
+  {
+   "do": "caption",
+   "text": "6 · Run trace: intent status (cached — derived once per PR head), model, cost shared per PR"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "click",
+   "text": "Prompt assembly",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "PR intent (dynamic)"
+  },
+  {
+   "do": "caption",
+   "text": "Prompt assembly shows the intent block the reviewer received"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Close",
+   "exact": true,
+   "note": "close the trace drawer"
+  },
+  {
+   "do": "goto",
+   "path": "/onboarding"
+  },
+  {
+   "do": "caption",
+   "text": "7 · A real PR whose description links its specs: add Kass271/dev-digest"
+  },
+  {
+   "do": "fill",
+   "placeholder": "https://github.com/owner/repo",
+   "value": "https://github.com/Kass271/dev-digest"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add repository"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls",
+   "timeout": 120000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Refresh",
+   "exact": true,
+   "note": "a fresh add syncs open PRs only; Refresh syncs all, incl. merged #1"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "All",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "feat: run cost — PR list column, timeline, trace drawer, breakdown modal",
+   "timeout": 180000
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "feat: run cost — PR list column, timeline, trace drawer, breakdown modal",
+   "note": "open real PR #1"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/1"
+  },
+  {
+   "do": "waitText",
+   "text": "No intent derived yet"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Derive intent"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^Confidence (High|Medium|Low|None) · \\d+%$",
+   "timeout": 120000
+  },
+  {
+   "do": "waitText",
+   "text": "server/Specs/run-cost.md",
+   "note": "the PR's own spec was fetched and used"
+  },
+  {
+   "do": "caption",
+   "text": "8 · Specs linked in the PR description are fetched at the PR head and ranked first — out-of-scope comes from them"
+  },
+  {
+   "do": "pause",
+   "ms": 8000
+  },
+  {
+   "do": "evidence",
+   "title": "9 · Prompt logging and read-only agents",
+   "subtitle": "Real file contents, read at record time.",
+   "items": [
+    {
+     "file": "server/Specs/prompt-logging.md",
+     "label": "what a prompt log record holds / never holds",
+     "match": "^(`correlationId`|One structured pino|## Never logged|Diff text, skill bodies|secrets\\. The record|`PROMPT_LOG_VERBOSE=true`)",
+     "max": 6
+    },
+    {
+     "file": ".claude/agents/plan-verifier.md",
+     "label": "read-only Bash guard in the agent's frontmatter",
+     "match": "^(name:|tools:|disallowedTools:|hooks:|  PreToolUse:|    - matcher:|          command:)",
+     "max": 7
+    }
+   ]
+  },
+  {
+   "do": "pause",
+   "ms": 8000
+  }
+ ]
+}
