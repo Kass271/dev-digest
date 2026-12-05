@@ -30,26 +30,12 @@ export default async function intentRoutes(appBase: FastifyInstance) {
     },
     async (req) => {
       const { workspaceId } = await getContext(app.container, req);
-      const { response: res, latencyMs } = await app.container.intent.deriveForPull(
+      return app.container.intent.deriveForPull(
         workspaceId,
         req.params.id,
         req.body?.force ?? false,
+        req.log,
       );
-      req.log.info(
-        {
-          prId: req.params.id,
-          cache: res.cached ? 'hit' : 'miss',
-          latencyMs,
-          provider: res.intent?.provider,
-          model: res.intent?.model,
-          level: res.intent?.confidence_level,
-          sources: res.intent?.sources.length,
-          unresolved: res.intent?.unresolved_refs.length,
-          costUsd: res.intent?.cost_usd,
-        },
-        'intent: derived',
-      );
-      return res;
     },
   );
 }

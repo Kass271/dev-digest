@@ -223,7 +223,8 @@ describe('toPromptIntent / isStale', () => {
   const rec = { intent: 's', type: 'feature' as const, confidence_level: 'low' as const, in_scope: [], out_of_scope: [], acceptance: [] };
   it('returns null for none/absent and maps otherwise', () => {
     expect(toPromptIntent(null)).toBeNull();
-    expect(toPromptIntent({ ...rec, confidence_level: 'none' })).toBeNull();
+    // plain mapper: level 'none' is mapped; reviewer-core omits it from the prompt
+    expect(toPromptIntent({ ...rec, confidence_level: 'none' })?.confidence_level).toBe('none');
     expect(toPromptIntent(rec)?.summary).toBe('s');
   });
   it('stale only when both shas known and different', () => {

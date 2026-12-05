@@ -130,7 +130,7 @@ New `contracts/intent.ts`: `IntentType`, `EvidenceTier`, `ConfidenceLevel`, `Int
 
 - `step('Deriving PR intent', …, {kind:'tool'})`, then `result` "PR intent: <type>, confidence <level> (<0.00>), <cached|derived> via <provider>/<model>, <n> source(s), <m> unresolved ref(s)" with `{event:'intent.ready', cache, provider, model, confidence, level, source_ids, unresolved_kinds, tokens_in, tokens_out, cost_usd, latency_ms}`.
 - Failure: `info` "PR intent unavailable — reviewing without it (<reason>)" with `{event:'intent.failed', reason: no_key|timeout|github_error|llm_error|schema_error}`.
-- Route: `req.log.info({prId, cache, provider, model, level, sources, unresolved, latencyMs, costUsd}, 'intent: derived')`.
+- Route (logged by `IntentService.deriveForPull` through the request logger the route passes in): `info({prId, cache, provider, model, level, sources, unresolved, latencyMs, costUsd}, 'intent: derived')`.
 - Never log bodies, doc contents, summary/scope text, full external URLs, keys. `RunLogger.event` mirrors `data` to pino: ids and counts only.
 
 ### Critical findings outside intent

@@ -155,3 +155,21 @@
 - **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
 - **Update:** fixed
 - **Evidence:** `ForReviewResult.promptIntent` now computed in `intent/service.ts` (executor no longer imports `intent/helpers`); `IntentStore.upsert(workspaceId, prId, v)` checks `pull_requests.workspace_id`; `toRepoFile` returns oversize files with `size` and empty content up to a 1 MB hard cap, and `service.ts` alone classifies `doc_too_large`. Covered by `test/intent-service.test.ts` and `test/github-contents.test.ts`.
+
+### 2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Where:** `server/src/modules/intent/helpers.ts:522`, `reviewer-core/src/prompt.ts:161`, `server/src/modules/intent/routes.ts:31-53`, `server/src/modules/intent/service.ts:88-93`
+- **Evidence:** Architecture-reviewer on commit 8366c58, quotes re-checked: `toPromptIntent` returns null for `confidence_level === 'none'` and reviewer-core `renderIntent` repeats the same check (rule in two rings, see reviewer-core/Insights.md); the POST handler builds a 10-field `req.log.info` so `deriveForPull` returns `{response, latencyMs}` only for logging (introduced by fix round 1, AC5); `isTimeout`/`isSchema` regex-match vendor `err.message` to pick `timeout|schema_error|llm_error`, so a provider rewording changes the trace reason.
+- **Suggestion:** Keep the "none" rule only in reviewer-core and make `toPromptIntent` a plain mapper; log inside `IntentService.deriveForPull` and return `PrIntentResponse`; have LLM adapters throw typed errors (`kind: 'timeout'|'schema'`) and map on the type.
+
+### 2026-12-05 - Follow-up: Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex"
+- **Update:** fixed
+- **Evidence:** Parts 1 and 2 fixed: `toPromptIntent` is now a plain mapper (null only without a record; reviewer-core `renderIntent` alone omits level 'none'); `deriveForPull(ws, prId, force, log?)` logs and returns `PrIntentResponse`, the POST handler is a single service call. Part 3 (regex error classification in `service.ts:88-93`) still present — deferred, needs typed errors from the LLM port. server 306, client 199, reviewer-core 53 tests pass; typechecks clean.
+
+### 2026-12-05 - Follow-up: Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex"
+- **Update:** new evidence
+- **Evidence:** Architecture re-review of the part-2 fix: the moved `intent: derived` log had no hermetic test and the `ForReviewResult.promptIntent` doc still described the removed rule. Added `deriveForPull logs ids/counts/model/cost only…` in `server/test/intent-service.test.ts` (asserts exact log keys, miss→hit, no summary text) and reworded the comment in `service.ts`. Part 3 (regex error classification) remains open.

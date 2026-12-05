@@ -46,6 +46,11 @@ export interface IntentDeps {
   now?: () => Date;
 }
 
+/** The slice of a request (pino) logger deriveForPull uses. */
+export interface RequestLog {
+  info(obj: Record<string, unknown>, msg: string): void;
+}
+
 /** The slice of RunLogger the service uses. */
 export interface IntentLog {
   step<T>(
@@ -74,7 +79,7 @@ export interface DeriveResult {
 export interface ForReviewResult {
   snapshot: IntentTraceSnapshot;
   record: PrIntentRecord | null;
-  /** Ready for the review prompt; null when there is nothing to tell the reviewer. */
+  /** Mapped intent for the engine; null only when derivation failed (reviewer-core decides what reaches the prompt). */
   promptIntent: PromptIntent | null;
   prBody: string | null;
 }
@@ -109,17 +114,33 @@ export class IntentService {
     };
   }
 
-  /** (Re)derive on demand (route). Throws AppErrors; response shape = GET. */
+  /**
+   * (Re)derive on demand (route). Throws AppErrors; response shape = GET.
+   * Logs ids, counts, model and cost only — never PR text, docs or summary.
+   */
   async deriveForPull(
     workspaceId: string,
     prId: string,
     force: boolean,
-  ): Promise<{ response: PrIntentResponse; latencyMs: number }> {
+    log?: RequestLog,
+  ): Promise<PrIntentResponse> {
     const res = await this.derive(workspaceId, prId, { force });
-    return {
-      response: { intent: res.record, stale: false, cached: res.cached },
-      latencyMs: res.latencyMs,
-    };
+    const r = res.record;
+    log?.info(
+      {
+        prId,
+        cache: res.cached ? 'hit' : 'miss',
+        latencyMs: res.latencyMs,
+        provider: r.provider,
+        model: r.model,
+        level: r.confidence_level,
+        sources: r.sources.length,
+        unresolved: r.unresolved_refs.length,
+        costUsd: r.cost_usd,
+      },
+      'intent: derived',
+    );
+    return { intent: r, stale: false, cached: res.cached };
   }
 
   /**

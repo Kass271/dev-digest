@@ -226,6 +226,23 @@ describe('IntentService.getForPull / forReview', () => {
     expect((await s.service.forReview('ws', 'pr1', undefined, new Log())).snapshot.status).toBe('cached');
   });
 
+  it('deriveForPull logs ids/counts/model/cost only and returns the route response', async () => {
+    const s = setup();
+    const lines: { obj: Record<string, unknown>; msg: string }[] = [];
+    const log = { info: (obj: Record<string, unknown>, msg: string) => lines.push({ obj, msg }) };
+    const first = await s.service.deriveForPull('ws', 'pr1', false, log);
+    expect(first).toMatchObject({ stale: false, cached: false });
+    expect(first.intent?.intent).toBe('Adds a rate limiter');
+    const second = await s.service.deriveForPull('ws', 'pr1', false, log);
+    expect(second.cached).toBe(true);
+    expect(lines.map((l) => l.msg)).toEqual(['intent: derived', 'intent: derived']);
+    expect(Object.keys(lines[0]!.obj).sort()).toEqual(
+      ['cache', 'costUsd', 'latencyMs', 'level', 'model', 'prId', 'provider', 'sources', 'unresolved'],
+    );
+    expect(lines.map((l) => l.obj.cache)).toEqual(['miss', 'hit']);
+    expect(JSON.stringify(lines)).not.toContain('Adds a rate limiter');
+  });
+
   it('forReview never throws: LLM error → failed, no key → skipped', async () => {
     const llm = new MockLLMProvider('openrouter');
     llm.completeStructured = (async () => { throw new Error('boom secret body'); }) as typeof llm.completeStructured;

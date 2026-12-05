@@ -234,8 +234,8 @@ export class ReviewRunExecutor {
         // truncates it. Falls back to the body the intent step fetched from
         // GitHub when the DB row has none (AC11). Omitted when absent.
         ...(prDescription ? { prDescription } : {}),
-        // Derived PR intent — untrusted, wrapped by the engine; passed only
-        // when the level is not 'none' (toPromptIntent returns null then).
+        // Derived PR intent — untrusted, wrapped by the engine; reviewer-core
+        // decides whether it reaches the prompt (level 'none' is omitted).
         ...(promptIntent ? { intent: promptIntent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,

@@ -77,3 +77,15 @@
 - **Where:** `reviewer-core/test/` (prompt, run, to-review only), `reviewer-core/src/grounding.ts`, `reviewer-core/src/review/reduce.ts`
 - **Evidence:** `grep -l "groundFindings\|reduceReviews\|scoreFromFindings" test/*.ts` returns nothing. The gate is only covered indirectly by `run.test.ts` and by `server/test/grounding.test.ts` (the server's own copy, `server/src/platform/grounding.ts`).
 - **Suggestion:** add `test/grounding.test.ts` (full-file kinds, range edges, file not in diff) and `test/reduce.test.ts` (penalties, clamp at 0, worst verdict), so the core's invariants are tested where they live.
+
+### 2026-12-05 - "Intent level none → omit from prompt" is decided in both core and server
+- **Category:** Improvement
+- **Where:** `reviewer-core/src/prompt.ts:161`, `server/src/modules/intent/helpers.ts:522`
+- **Evidence:** `renderIntent` returns undefined for `confidence_level === 'none'` and the server's `toPromptIntent` already returns null for the same case (architecture review of commit 8366c58); the two copies agree today but can drift (see server/Insights.md 2026-12-05 entry).
+- **Suggestion:** Core owns prompt policy: keep the check only in `renderIntent` and have the server pass the mapped intent unconditionally.
+
+### 2026-12-05 - Follow-up: "Intent level none → omit from prompt" is decided in both core and server
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - "Intent level none → omit from prompt" is decided in both core and server"
+- **Update:** fixed
+- **Evidence:** The server's `toPromptIntent` no longer checks the level; `renderIntent` (`reviewer-core/src/prompt.ts:161`) is the only place the rule lives, covered by `reviewer-core/test/prompt.test.ts:87`.

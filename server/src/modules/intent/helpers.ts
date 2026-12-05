@@ -512,14 +512,18 @@ export function finalizeIntent(
 
 // ------------------------------------------------------------ review hand-off
 
-/** Map a stored record to the prompt input; null when there is nothing to tell the reviewer. */
+/**
+ * Map a stored record to the prompt input (plain mapper; null only without a record).
+ * Whether an intent reaches the prompt (e.g. level 'none' is omitted) is decided
+ * by reviewer-core's renderIntent, which owns prompt policy.
+ */
 export function toPromptIntent(
   record: Pick<
     PrIntentRecord,
     'intent' | 'type' | 'confidence_level' | 'in_scope' | 'out_of_scope' | 'acceptance'
   > | null | undefined,
 ): PromptIntent | null {
-  if (!record || record.confidence_level === 'none') return null;
+  if (!record) return null;
   return {
     summary: record.intent,
     type: record.type,

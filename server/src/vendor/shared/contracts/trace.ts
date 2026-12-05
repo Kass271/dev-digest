@@ -89,9 +89,9 @@ export const RunTrace = z.object({
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
   log: z.array(RunLogLine),
-  /** Skills actually included in the prompt (after the budget), with versions. */
   /** Intent Layer snapshot for this run's PR; absent on older traces. */
   intent: IntentTraceSnapshot.nullish(),
+  /** Skills actually included in the prompt (after the budget), with versions. */
   skills_used: z
     .array(
       z.object({
