@@ -269,3 +269,21 @@
 - **Refers to:** "2026-12-05 - Intent route log uses the key `level`, which overwrites pino's level"
 - **Update:** fixed
 - **Evidence:** `src/modules/intent/service.ts` log field renamed to `confidenceLevel`; `test/intent-service.test.ts` updated. The run-record `record?.()` payload at service.ts:203 still has `level:` (a record-sink field, not a pino log object; left unchanged). No other `log.*({ level: })` keys found in `src/` (`app.ts:77` is pino config).
+
+### 2026-12-05 - depgraph adapter contains a raw NUL byte, so git and tools treat it as binary
+- **Category:** Problem
+- **Where:** `src/adapters/depgraph/index.ts:93` (edge dedupe key `${from}<NUL>${to}`)
+- **Evidence:** `grep -naP '\x00'` hits only line 93; `file` reports `data`; `git show --numstat` prints `-	-` for it, so its diffs appear as "Binary files differ" (pr-self-review subagents and DevDigest's own diff view cannot see changes), and Claude's Edit/Write refuse the file.
+- **Suggestion:** Write the separator as the escape `\0` (or `'\u0000'`) instead of a literal NUL byte; same runtime key, plain-text file. Required before any edit there (e.g. the Java import graph in `Specs/java-angular-review-support.md`).
+
+### 2026-12-05 - Follow-up: depgraph adapter contains a raw NUL byte, so git and tools treat it as binary
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - depgraph adapter contains a raw NUL byte, so git and tools treat it as binary"
+- **Update:** fixed
+- **Evidence:** Line 93 now reads `${from}\0${to}` (escape, identical runtime key, checked with node); `file` reports UTF-8 text. The fixing diff itself still shows as binary (old blob had the NUL); later diffs are text. `pnpm typecheck` clean; `pnpm test` 327/328, the one failure `test/cost.it.test.ts` passed on rerun (testcontainers flake, unrelated).
+
+### 2026-12-05 - Review re-derives the intent the route derived a minute earlier (file list differs)
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/service.ts:345-356` (`files = diffFiles ?? ctx.files`, replaced by GitHub's `d.files` only when no `diffFiles`), `server/src/modules/reviews/run-executor.ts:112` (`forReview(..., diff.files, ...)`)
+- **Evidence:** Live on Kass271/dev-digest PR #1 (2026-12-05, same head SHA): `POST /pulls/:id/intent` logged a `prompt.assembled` intent record with 7,996 tokens; the review started right after logged a second intent record with 7,917 tokens and a paid derive (about $0.0005) instead of a cache hit. The route builds the file list from GitHub's PR files, the review from the local git diff; the lists differ, so `input_hash` differs. Exact differing entries were not traced.
+- **Suggestion:** Hash a file list from one source (or leave files out of `input_hash` and key on head SHA + text inputs), and add a test that route-derive followed by `forReview` on the same head is a cache hit.
