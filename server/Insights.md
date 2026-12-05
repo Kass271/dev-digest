@@ -227,3 +227,45 @@
 - **Where:** `server/src/app.ts:78-82` (`BuildAppOptions.logStream`, `transport: pino-pretty` when development)
 - **Evidence:** While adding the verbose prompt-log test (fix round F6), a `NODE_ENV=development` app with a custom `logStream` could not capture output: pino rejects a `stream` together with a `transport`. The test therefore builds a `NODE_ENV=test` config and sets `promptLogVerbose` directly, so the development-only gate is covered by `loadConfig` unit tests, not by an end-to-end dev-mode app test.
 - **Suggestion:** When `logStream` is given, skip the pretty transport (stream wins), so dev-mode logging can be tested end to end; until then, test dev-only logging paths via config overrides.
+
+### 2026-12-05 - Intent output language is not pinned; the cheap model answered in Chinese
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/prompt.ts` (system prompt has no language rule), `pr_intent` row of PR #482 in the dev DB
+- **Evidence:** A forced re-derive of seeded PR #482 via `deepseek/deepseek-v4-flash` on 2026-12-05 stored summary, in_scope and evidence in Chinese ("添加速率限制到公共API端点…") although title and body are English; the same PR derived in English earlier. `grep -i "english\|language" src/modules/intent/prompt.ts` → no match. The Intent card and the review prompt then carry Chinese text.
+- **Suggestion:** Add "Write every field in the language of the PR title/description (default English)" to the intent system prompt, and a test that the instruction is present.
+
+### 2026-12-05 - MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/helpers.ts:225` (`docs.slice(MAX_DOCS)` → `over_limit`), `server/src/modules/intent/constants.ts:15`
+- **Evidence:** Live derive of Kass271/dev-digest PR #1 (2026-12-05): loaded `reviewer-core/Specs/review-engine.md` and `server/Specs/pr-list-findings.md`, while the feature's own specs `server/Specs/run-cost.md` and `client/Specs/run-cost.md` went to `unresolved_refs` as `over_limit` (10 refs, the `MAX_UNRESOLVED` cap, so a third kept-but-unavailable doc is not visible either). The intent was still accurate because the 8 000-char description carried it.
+- **Suggestion:** Rank doc refs before capping (e.g. `Specs/`/`docs/` paths and names matching the branch or title first, root workflow files last), and surface `over_limit` docs in the Intent card.
+
+### 2026-12-05 - Intent route log uses the key `level`, which overwrites pino's level
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/service.ts:151` (`level: r.confidence_level` inside `log?.info({...}, 'intent: derived')`)
+- **Evidence:** In the dev log the line prints as `USERLVL (…): intent: derived` instead of `INFO`; in JSON output the record's `level` becomes `"high"`, so level filters and aggregators misclassify it.
+- **Suggestion:** Rename the field to `confidenceLevel`.
+
+### 2026-12-05 - Follow-up: A failed background job becomes an unhandled rejection
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - A failed background job becomes an unhandled rejection"
+- **Update:** still present
+- **Evidence:** 2026-12-05: a second API instance (port 3011) refreshing Kass271/dev-digest while the :3001 instance fetched the same clone failed with `cannot lock ref 'refs/remotes/origin/main'` from `adapters/git/simple-git.ts:187` `fetch()`; the GitError was not caught and the process exited (Node v24.21.0). One failed fetch kills the API, including in-flight reviews.
+
+### 2026-12-05 - Follow-up: Intent output language is not pinned; the cheap model answered in Chinese
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - Intent output language is not pinned; the cheap model answered in Chinese"
+- **Update:** fixed
+- **Evidence:** `INTENT_SYSTEM` in `src/modules/intent/prompt.ts` now tells the model to write in the language of the PR title/description (English when unclear); asserted in `test/intent-helpers.test.ts` (buildIntentMessages).
+
+### 2026-12-05 - Follow-up: MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped"
+- **Update:** fixed
+- **Evidence:** `extractRefs` in `src/modules/intent/helpers.ts` now ranks docs with `scoreDoc` (branch/title token +3, Specs/docs folder +2, root process files -2, stable) before the cap; test with a PR #1-like body keeps both run-cost specs. Surfacing over_limit docs in the Intent card is still open.
+
+### 2026-12-05 - Follow-up: Intent route log uses the key `level`, which overwrites pino's level
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - Intent route log uses the key `level`, which overwrites pino's level"
+- **Update:** fixed
+- **Evidence:** `src/modules/intent/service.ts` log field renamed to `confidenceLevel`; `test/intent-service.test.ts` updated. The run-record `record?.()` payload at service.ts:203 still has `level:` (a record-sink field, not a pino log object; left unchanged). No other `log.*({ level: })` keys found in `src/` (`app.ts:77` is pino config).

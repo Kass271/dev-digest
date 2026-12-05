@@ -148,7 +148,7 @@ export class IntentService {
         latencyMs: res.latencyMs,
         provider: r.provider,
         model: r.model,
-        level: r.confidence_level,
+        confidenceLevel: r.confidence_level,
         sources: r.sources.length,
         unresolved: r.unresolved_refs.length,
         costUsd: r.cost_usd,

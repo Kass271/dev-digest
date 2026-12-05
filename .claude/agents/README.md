@@ -4,12 +4,12 @@ Project subagents for DevDigest. Claude delegates to them by their `description`
 
 | Agent | Responsibility | Tools | Model | Input | Output | File |
 |---|---|---|---|---|---|---|
-| researcher | Repository and external research, read-only | Read, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion | sonnet | research question | research report | [researcher.md](researcher.md) |
+| researcher | Repository and external research, read-only (Bash limited by the `readonly-bash` hook) | Read, Grep, Glob, Bash, WebSearch, WebFetch, AskUserQuestion | sonnet | research question | research report | [researcher.md](researcher.md) |
 | planner | Task → Development Plan (steps, files, skills, verify commands), read-only | Read, Grep, Glob | opus | task description | Development Plan + Verification ledger + Context pack | [planner.md](planner.md) |
 | implementer | Executes an approved plan, runs tests and typecheck | Read, Grep, Glob, Edit, Write, Bash, Skill | sonnet | approved plan (verbatim or path), optional phase and report path | Implementation report (file + short summary) | [implementer.md](implementer.md) |
 | test-writer | Writes and runs client / server / reviewer-core tests; edits test files only | Read, Grep, Glob, Edit, Write, Bash, Skill | sonnet | plan + report, plan-verifier gaps, or named targets | Test report | [test-writer.md](test-writer.md) |
 | architecture-reviewer | Architecture review of a diff (onion layering, reviewer-core purity, client placement); technically read-only | Read, Grep, Glob | opus | base ref + changed files + diff file path(s) (one or per module), optional Context pack; re-review mode: fix diff + prior findings | findings JSON (reviewer-prompt schema) | [architecture-reviewer.md](architecture-reviewer.md) |
-| plan-verifier | Checks the implementation against every plan item, re-runs Verify commands | Read, Grep, Glob, Bash | sonnet | Verification ledger (or plan) + implementation report, optional base ref | PASS/PARTIAL/MISSING ledger with file:line evidence | [plan-verifier.md](plan-verifier.md) |
+| plan-verifier | Checks the implementation against every plan item, re-runs Verify commands; Bash limited by the `readonly-bash` hook | Read, Grep, Glob, Bash | sonnet | Verification ledger (or plan) + implementation report, optional base ref | PASS/PARTIAL/MISSING ledger with file:line evidence | [plan-verifier.md](plan-verifier.md) |
 | doc-writer | Documents implemented features as Markdown with Mermaid diagrams; edits `.md` only | Read, Grep, Glob, Edit, Write, Skill | sonnet | plan / report / materials + feature name | Doc report | [doc-writer.md](doc-writer.md) |
 
 Only `tools` is enforced; every other restriction in these prompts is a prompt rule.

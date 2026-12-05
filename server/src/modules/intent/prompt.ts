@@ -19,6 +19,7 @@ export const INTENT_SYSTEM = [
   '- linked_doc: stated in a linked plan/spec document.',
   '- inferred: only guessed from branch name, commit messages or changed file paths.',
   '- none: no support.',
+  'Write every free-text field in the language of the PR title and description; default to English when it is unclear.',
   'Cite ONLY source ids from the allowed list. Never invent sources. If the purpose is unclear, use type "unknown" and say so.',
 ].join('\n');
 

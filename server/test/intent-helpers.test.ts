@@ -93,6 +93,21 @@ describe('extractRefs', () => {
     ]);
     expect(JSON.stringify(r)).not.toContain('token');
   });
+  it('ranks linked docs before the cap (PR #1-like body keeps both run-cost specs)', () => {
+    const body =
+      'See reviewer-core/Specs/review-engine.md, server/Specs/pr-list-findings.md, ENGINEERING_WORKFLOW.md, ' +
+      'CLAUDE.md, server/Specs/run-cost.md and client/Specs/run-cost.md';
+    const r = collectRefs({ title: 'Run cost', body, branch: 'feature/run-cost' }, repo);
+    expect(r.docs).toEqual(['server/Specs/run-cost.md', 'client/Specs/run-cost.md', 'reviewer-core/Specs/review-engine.md']);
+    const over = r.unresolved.filter((u) => u.kind === 'over_limit').map((u) => u.ref);
+    expect(over).toEqual(['server/Specs/pr-list-findings.md', 'ENGINEERING_WORKFLOW.md', 'CLAUDE.md']);
+  });
+  it('ties keep appearance order; no hint only demotes process files', () => {
+    expect(extractRefs('a.md b.md c.md d.md', repo).docs).toEqual(['a.md', 'b.md', 'c.md']);
+    const r = extractRefs('CLAUDE.md x/one.md x/two.md x/three.md', repo);
+    expect(r.docs).toEqual(['x/one.md', 'x/two.md', 'x/three.md']);
+    expect(r.unresolved.map((u) => u.ref)).toContain('CLAUDE.md');
+  });
   it('limits to 3 issues and 3 docs; extras become over_limit', () => {
     const r = extractRefs('#1 #2 #3 #4 a.md b.md c.md d.md', repo);
     expect(r.issues).toEqual([1, 2, 3]);
@@ -257,6 +272,8 @@ describe('buildIntentMessages', () => {
     );
     const [sys, user] = buildIntentMessages(n);
     expect(sys?.role).toBe('system');
+    expect(sys?.content).toContain('language of the PR title and description');
+    expect(sys?.content).toContain('default to English');
     const u = user!.content;
     for (const id of ['pr-title', 'pr-description', 'issue#5', 'doc:docs/plan.md', 'branch', 'commits', 'files']) {
       expect(u).toContain(`<untrusted source="${id}">`);

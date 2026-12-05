@@ -241,7 +241,7 @@ describe('IntentService.getForPull / forReview', () => {
     expect(lines.map((l) => l.msg)).toEqual(['prompt assembled', 'intent: derived', 'intent: derived']);
     lines.shift();
     expect(Object.keys(lines[0]!.obj).sort()).toEqual(
-      ['cache', 'costUsd', 'latencyMs', 'level', 'model', 'prId', 'provider', 'sources', 'unresolved'],
+      ['cache', 'confidenceLevel', 'costUsd', 'latencyMs', 'model', 'prId', 'provider', 'sources', 'unresolved'],
     );
     expect(lines.map((l) => l.obj.cache)).toEqual(['miss', 'hit']);
     expect(JSON.stringify(lines)).not.toContain('Adds a rate limiter');

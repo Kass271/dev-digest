@@ -144,6 +144,25 @@ function trimUrlTail(u: string): string {
   return u.slice(0, end);
 }
 
+const PROCESS_FILE_RE = /^(claude|agents|readme|insights|changelog)\.md$/i;
+const SPEC_DIR_RE = /(^|\/)(specs|docs)\//i;
+const hintTokens = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+
+/**
+ * Relevance of a linked doc to the PR: +3 basename shares a >=3-char token with the
+ * branch/title, +2 under a specs/docs folder, -2 for root-level process files.
+ * Pure; used to rank docs before the MAX_DOCS cap.
+ */
+export function scoreDoc(path: string, hint: Set<string>): number {
+  const base = path.split('/').pop() ?? path;
+  const stem = base.replace(/\.[^.]*$/, '');
+  let score = 0;
+  if (hint.size && hintTokens(stem).some((t) => hint.has(t))) score += 3;
+  if (SPEC_DIR_RE.test(path)) score += 2;
+  if (!path.includes('/') && (PROCESS_FILE_RE.test(base) || /WORKFLOW/i.test(base))) score -= 2;
+  return score;
+}
+
 /**
  * Extract issue refs, doc paths and unresolved refs from one text. Only same-repo
  * issues and docs are returned as fetchable; everything else is recorded, never fetched.
@@ -154,7 +173,7 @@ function trimUrlTail(u: string): string {
  * whose branch contains `/` (e.g. `feature/x`) resolve to the right path; any
  * other ref is assumed to be one segment (a SHA, tag or slash-free branch).
  */
-export function extractRefs(text: string, repo: RepoSlug, branch?: string): ExtractedRefs {
+export function extractRefs(text: string, repo: RepoSlug, branch?: string, title?: string): ExtractedRefs {
   const issues: number[] = [];
   const docs: string[] = [];
   const unresolved: UnresolvedRef[] = [];
@@ -221,8 +240,13 @@ export function extractRefs(text: string, repo: RepoSlug, branch?: string): Extr
 
   const keptIssues = issues.slice(0, MAX_ISSUES);
   for (const n of issues.slice(MAX_ISSUES)) addUnresolved('over_limit', `#${n}`);
-  const keptDocs = docs.slice(0, MAX_DOCS);
-  for (const p of docs.slice(MAX_DOCS)) addUnresolved('over_limit', p);
+  const hint = new Set([...hintTokens(branch ?? ''), ...hintTokens(title ?? '')]);
+  const ranked = docs
+    .map((p, i) => ({ p, i, s: scoreDoc(p, hint) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.p);
+  const keptDocs = ranked.slice(0, MAX_DOCS);
+  for (const p of ranked.slice(MAX_DOCS)) addUnresolved('over_limit', p);
   return { issues: keptIssues, docs: keptDocs, unresolved: unresolved.slice(0, MAX_UNRESOLVED) };
 }
 
@@ -242,7 +266,7 @@ export function collectRefs(
   input: { title: string; body: string | null; branch: string },
   repo: RepoSlug,
 ): ExtractedRefs {
-  const body = extractRefs(stripHtmlComments(input.body ?? ''), repo, input.branch);
+  const body = extractRefs(stripHtmlComments(input.body ?? ''), repo, input.branch, input.title);
   const head = extractRefs(`${input.title}\n${input.branch}`, repo, input.branch);
   const issues = [...new Set([...body.issues, ...head.issues])];
   const unresolved = [...body.unresolved];
