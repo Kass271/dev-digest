@@ -135,4 +135,69 @@ describe('reviewPullRequest (engine)', () => {
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((s) => s === 'sess-abc')).toBe(true);
   });
+
+  describe('intent', () => {
+    const intent = {
+      summary: 'Adds config', type: 'chore', confidence_level: 'medium' as const,
+      in_scope: ['config'], out_of_scope: [], acceptance: [],
+    };
+    const labelled = {
+      ...fixture,
+      findings: [{ ...fixture.findings[0]!, outside_intent: true }],
+    };
+
+    it('a CRITICAL finding labelled outside_intent survives grounding with the same severity and score', async () => {
+      const diff = await new MockGitClient().diff();
+      const withIntent = await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff, intent,
+        llm: new MockLLMProvider('openai', { structured: labelled }),
+      });
+      const plain = await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff,
+        llm: new MockLLMProvider('openai', { structured: { ...labelled, findings: [fixture.findings[0]!] } }),
+      });
+      const f = withIntent.review.findings[0]!;
+      expect(f.severity).toBe('CRITICAL');
+      expect(f.outside_intent).toBe(true);
+      expect(withIntent.review.score).toBe(plain.review.score);
+      expect(withIntent.review.score).toBe(65);
+    });
+
+    it('without intent the label is nulled but severity and score are unchanged', async () => {
+      const diff = await new MockGitClient().diff();
+      const out = await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff,
+        llm: new MockLLMProvider('openai', { structured: labelled }),
+      });
+      expect(out.review.findings[0]!.outside_intent).toBeNull();
+      expect(out.review.findings[0]!.severity).toBe('CRITICAL');
+      expect(out.review.score).toBe(65);
+    });
+
+    it('sends the intent section to the model, records it, and emits intent.attached', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: labelled });
+      const events: { msg: string; data?: unknown }[] = [];
+      const out = await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff, intent, llm, onEvent: (e) => events.push(e),
+      });
+      const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as { messages: { content: string }[] };
+      expect(req.messages[1]!.content).toContain('<untrusted source="pr-intent">');
+      expect(req.messages[0]!.content).toContain('PR INTENT');
+      expect(out.assembly.intent).toContain('pr-intent');
+      const ev = events.find((e) => (e.data as { event?: string } | undefined)?.event === 'intent.attached');
+      expect(ev?.data).toMatchObject({ event: 'intent.attached', level: 'medium' });
+      expect(ev?.msg).toBe('PR intent attached (confidence: medium)');
+    });
+
+    it('no intent: no event and an unchanged prompt', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: labelled });
+      const events: string[] = [];
+      await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, onEvent: (e) => events.push(e.msg) });
+      expect(events.some((m) => m.includes('PR intent'))).toBe(false);
+      const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as { messages: { content: string }[] };
+      expect(req.messages[1]!.content).not.toContain('## PR intent');
+    });
+  });
 });

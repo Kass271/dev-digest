@@ -26,6 +26,9 @@ import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import { IntentRepository } from '../modules/intent/repository.js';
+import { IntentService } from '../modules/intent/service.js';
+import { defaultFeatureModel, getFeatureModelOverride } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -74,6 +77,7 @@ export class Container {
   private _agentsRepo?: AgentsRepository;
   private _skills?: SkillsService;
   private _reviewRepo?: ReviewRepository;
+  private _intent?: IntentService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -107,6 +111,22 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  /**
+   * PR intent layer. Built here with NARROW deps (repo, github, llm, model
+   * resolver) so the service never sees the container. The model is the
+   * Settings override for `review_intent`, else the registry default.
+   */
+  get intent(): IntentService {
+    return (this._intent ??= new IntentService({
+      store: new IntentRepository(this.db),
+      github: () => this.github(),
+      llm: (provider) => this.llm(provider),
+      resolveModel: async (workspaceId) =>
+        (await getFeatureModelOverride(this, workspaceId, 'review_intent')) ??
+        defaultFeatureModel('review_intent'),
+    }));
   }
 
   get codeIndex(): CodeIndex {

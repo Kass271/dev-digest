@@ -19,6 +19,7 @@ export {
   resolveSkills,
   neutralizeFenceTags,
   type SkillInput,
+  type PromptIntent,
   type ResolvedSkills,
   type PromptParts,
   type AssembledPrompt,

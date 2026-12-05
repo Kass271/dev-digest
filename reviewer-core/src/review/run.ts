@@ -7,7 +7,7 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt, type SkillInput } from '../prompt.js';
+import { assemblePrompt, type PromptIntent, type SkillInput } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -76,6 +76,12 @@ export interface ReviewInput {
   /** PR author's description/body (untrusted; truncated + delimiter-wrapped in
       the prompt). Empty/undefined → section omitted. */
   prDescription?: string;
+  /**
+   * Derived PR intent (untrusted hint; see `PromptIntent`). Adds a `## PR intent`
+   * section + scope rules. It NEVER affects grounding, score or verdict. Absent →
+   * the prompt is unchanged and every finding's `outside_intent` is nulled.
+   */
+  intent?: PromptIntent;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -144,6 +150,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent,
     task: input.task,
   };
 
@@ -179,6 +186,14 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     emit('info', `Skills budget exceeded — skipped: ${skillsSkipped.join(', ')}`, {
       event: 'skills.budget_exceeded',
       skipped: skillsSkipped,
+    });
+  }
+
+  if (whole.assembly.intent) {
+    emit('info', `PR intent attached (confidence: ${input.intent?.confidence_level})`, {
+      event: 'intent.attached',
+      level: input.intent?.confidence_level,
+      chars: whole.assembly.intent.length,
     });
   }
 
@@ -240,8 +255,14 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   // Score is derived from the findings that SURVIVED grounding (not the model's
   // self-reported number, and not the pre-grounding set) so the score, the
   // findings list, and the deterministic event always agree.
+  // `outside_intent` is a label only. Without an intent the model had nothing to
+  // compare against, so any label it invented is discarded (null). Severity, score
+  // and verdict are untouched either way.
+  const kept = whole.assembly.intent
+    ? ground.kept
+    : ground.kept.map((f) => ({ ...f, outside_intent: null }));
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: kept, score: scoreFromFindings(kept) },
     grounding,
     dropped: ground.dropped,
     mode,

@@ -58,3 +58,17 @@ describe("FindingCard (smoke, both themes)", () => {
     expect(onAction).toHaveBeenCalledWith("dismiss");
   });
 });
+
+describe("FindingCard — outside stated intent", () => {
+  it("shows the tag only when outside_intent is true, without changing severity", () => {
+    renderWithIntl(<FindingCard f={{ ...FINDING, outside_intent: true }} onAction={() => {}} />);
+    expect(screen.getByText("Outside stated intent")).toBeInTheDocument();
+    expect(screen.getByText("Hardcoded Stripe secret key")).toBeInTheDocument();
+    cleanup();
+    renderWithIntl(<FindingCard f={{ ...FINDING, outside_intent: null }} onAction={() => {}} />);
+    expect(screen.queryByText("Outside stated intent")).not.toBeInTheDocument();
+    cleanup();
+    renderWithIntl(<FindingCard f={FINDING} onAction={() => {}} />);
+    expect(screen.queryByText("Outside stated intent")).not.toBeInTheDocument();
+  });
+});

@@ -101,3 +101,15 @@
 - **Where:** `client/src/app/settings/[section]/_components/SettingsView/_components/SettingsModels/SettingsModels.tsx:24-28`, `client/src/vendor/ui/kit/SearchableSelect.tsx`
 - **Evidence:** `noModels` is `models !== undefined && models.length === 0`, so while `useProviderModels("openrouter")` is still loading the page shows "Prices are pulled live from OpenRouter", and each dropdown holds only the current value. Two demo recordings opened the Conventions select before the list arrived. The search found "No matches", nothing was picked, and extraction then failed with "OPENAI_API_KEY is not configured" because the `openai/gpt-5.4` default stayed in place.
 - **Suggestion:** Show a loading state in the dropdown (or disable it) until `models` is defined, and show the live-prices note only once the list has loaded. Browser flows should wait for a real option before picking.
+
+### 2026-12-04 - Intent panel cannot show "cached": PrIntentResponse has no such flag
+- **Category:** Contradiction
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/IntentPanel/IntentPanel.tsx`, `client/Specs/intent-layer.md`
+- **Evidence:** The plan's AC10 lists "cached/stale state" in the panel, but `PrIntentResponse = {intent, stale}` carries no `cached`; only the run trace snapshot has `status: cached|derived`. The panel therefore shows `stale` only.
+- **Suggestion:** If the panel should show cached, add `cached: boolean` to `PrIntentResponse` in both vendored copies and the POST handler; otherwise strike it from the AC.
+
+### 2026-12-04 - Follow-up: 2026-12-04 - Intent panel cannot show "cached": PrIntentResponse has no such flag
+- **Category:** Contradiction
+- **Refers to:** "2026-12-04 - Intent panel cannot show \"cached\": PrIntentResponse has no such flag"
+- **Update:** fixed
+- **Evidence:** `PrIntentResponse.cached` added to both vendored copies (GET: stored record present; POST: `DeriveResult.cached`); `IntentPanel` renders a `intent.cached` badge; covered in `IntentPanel.test.tsx`.

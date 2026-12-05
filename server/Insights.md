@@ -131,3 +131,27 @@
 - **Where:** `server/src/modules/reviews/repository/run.repo.ts:203-205`, `server/src/modules/reviews/repository/review.repo.ts:235-242`, `server/src/modules/pulls/routes.ts:27`
 - **Evidence:** `getRunTrace` fills `stats.cost_usd` for old traces in the repository and casts `row.trace as RunTrace` without validation; onion-architecture SKILL.md:68 names "fall back for old traces" as the service's call. `prListSummaries` counts, ranks (`SEVERITY_RANK` + confidence) and caps previews in the repository while `ReviewService.prListSummaries` only passes through. `new ReviewService(container)` is built in 3 places (`app.ts:82`, `pulls/routes.ts:27`, `reviews/routes.ts:22`). Found by the architecture-reviewer agent on merged PR #1 and checked against the code; PR #1 had passed pr-self-review.
 - **Suggestion:** Repositories return raw rows (`{ trace, costUsd }`, latest review + findings); move the trace fallback into `ReviewService.getRunTrace` with `RunTrace.safeParse`, and the count/rank/cap into a pure helper with a unit test; expose a `container.reviews` getter.
+
+### 2026-12-04 - Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/helpers.ts` (blob ref parsing), `server/src/modules/intent/service.ts` (`IntentFailureReason`, `forReview`)
+- **Evidence:** A `github.com/<o>/<r>/blob/<ref>/<path>` link is parsed assuming the ref is ONE segment, so `blob/feature/x/docs/p.md` fetches path `x/docs/p.md` (doc_unavailable instead of the doc). `github_error` is in the reason enum and the plan's logging spec but GitHub failures degrade to DB/unresolved refs, so it is never emitted. `forReview` takes `(workspaceId, prId, diffFiles, log)`, not the plan's `(ws, pull, repo, diff, log)`; the service reloads the pull via `loadPullContext`.
+- **Suggestion:** Resolve slash-containing refs (try progressively longer ref prefixes, or drop the ref and use the head SHA with the longest `docs/`-like suffix); remove `github_error` or emit it; keep the spec's signature note.
+
+### 2026-12-04 - POST with an empty body arrives as null under fastify-type-provider-zod
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/routes.ts` (POST `/pulls/:id/intent`)
+- **Evidence:** `body: IntentDeriveRequest.optional()` returned 422 "Expected object, received null" for a bodyless POST (integration test); `.nullish()` fixes it. Unit tests via mocks never hit this.
+- **Suggestion:** Use `.nullish()` for any optional route body, and cover the bodyless call in an `app.inject` test.
+
+### 2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:11`, `server/src/modules/intent/repository.ts:95`, `server/src/adapters/github/contents.ts:16`, `server/src/modules/intent/service.ts:320`
+- **Evidence:** Architecture-reviewer agent on the uncommitted Intent Layer change, re-checked with grep: run-executor imports `toPromptIntent` from `../intent/helpers.js` (onion §10 cross-module internals); `IntentRepository.upsert(prId, v)` takes no `workspaceId` while the file header claims every method checks ownership via `pull_requests` (safe only because `IntentService.derive` calls `loadPullContext` first); `toRepoFile` returns null above 100 KB, so with the real adapter `service.ts:320`'s `doc_too_large` branch is unreachable and oversize docs show as `doc_unavailable` — only `MockGitHubClient` (no size cap) exercises it.
+- **Suggestion:** Return `promptIntent` from `IntentService.forReview` and drop the helpers import; give `upsert` a `workspaceId` scoped like `setHeadSha`; keep the size rule in the service (adapter returns `size`, only a hard safety cap above the domain limit). Add a follow-up here when fixed.
+
+### 2026-12-04 - Follow-up: 2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** fixed
+- **Evidence:** `ForReviewResult.promptIntent` now computed in `intent/service.ts` (executor no longer imports `intent/helpers`); `IntentStore.upsert(workspaceId, prId, v)` checks `pull_requests.workspace_id`; `toRepoFile` returns oversize files with `size` and empty content up to a 1 MB hard cap, and `service.ts` alone classifies `doc_too_large`. Covered by `test/intent-service.test.ts` and `test/github-contents.test.ts`.

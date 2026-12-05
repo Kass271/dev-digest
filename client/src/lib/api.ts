@@ -8,6 +8,7 @@ import type {
   ConventionAcceptResult,
   ConventionCandidate,
   ConventionUpdate,
+  PrIntentResponse,
   Skill,
   SkillDetail,
   SkillSource,
@@ -135,3 +136,11 @@ export const updateConvention = (id: string, patch: ConventionUpdate) =>
 export const acceptConvention = (id: string) =>
   api.post<ConventionAcceptResult>(`/conventions/${id}/accept`);
 export const rejectConvention = (id: string) => api.del<{ ok: true }>(`/conventions/${id}`);
+
+/* ---- PR intent — typed endpoint functions used by hooks/intent.ts ---- */
+
+/** Stored intent for a PR (null until derived) + whether the PR head moved since. */
+export const getPrIntent = (prId: string) => api.get<PrIntentResponse>(`/pulls/${prId}/intent`);
+/** (Re)derive the intent on demand (one cheap LLM call; `force` skips the server cache). */
+export const derivePrIntent = (prId: string, input: { force: boolean }) =>
+  api.post<PrIntentResponse>(`/pulls/${prId}/intent`, input);

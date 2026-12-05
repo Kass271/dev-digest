@@ -69,6 +69,7 @@ flowchart TB
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
+    intent["intent<br/>GET/POST /pulls/:id/intent<br/>derived PR intent — see Specs/intent-layer.md"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents & skills"]
@@ -148,3 +149,7 @@ hermetic:
 
 A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 `*.it.test.ts` suffix so the split stays correct. See [`../TESTING.md`](../TESTING.md).
+
+## Intent layer
+
+`POST /pulls/:id/review` runs one non-fatal "Deriving PR intent" step after "Diff ready" and before any agent (`container.intent.forReview`). Same-repo issues and plan/spec docs are fetched (docs at the PR head SHA); everything else is only recorded as `unresolved_refs`. The result is cached per PR by `input_hash` (`pr_intent`), computed with the `review_intent` feature model (Settings override, else `openrouter`/`deepseek/deepseek-v4-flash`), and reaches every agent as a `## PR intent` untrusted block. Its cost is stored on `pr_intent`, never in run cost. `GET /pulls/:id/intent` → `{intent, stale}` (404 outside the workspace); `POST /pulls/:id/intent {force?}` re-derives (5/min). Details: [Specs/intent-layer.md](Specs/intent-layer.md).
