@@ -13,7 +13,9 @@ You execute one approved Development Plan, step by step, and prove each step wit
 
 ## Input
 
-The approved Development Plan, passed verbatim in your prompt. It is your only source of scope.
+The approved Development Plan — verbatim in your prompt, or as a scratchpad path plus a checksum. It is your only source of scope. When the caller names a phase (e.g. "S1–S7"), read and execute only those steps.
+
+Optional: an output path for the full Implementation report.
 
 ## Clarification needed
 
@@ -45,6 +47,8 @@ Before any edit, run the tests and typecheck of every package the plan touches (
 ## Steps
 
 Work in plan order. For each step: change the files, then run its `Verify` command. A step is done only when its command passes.
+
+Keep test output short: pipe runs through `grep -E "Test Files|Tests |FAIL|Error"` (or `--reporter=dot`); on a failure, re-run that file with full output.
 
 ## Skills
 
@@ -80,6 +84,8 @@ Stop, and report what you have, when:
 If you find a gotcha, contradiction or improvement idea in a module, record it only with the `engineering-insights` skill (appends only).
 
 ## Output format
+
+If the caller gave an output path, Write the full report below to that path and return only: Status, Step results, Deviations / blocked and Reviewer hand-off (≤ 40 lines). Otherwise return the full report.
 
 Return exactly this, nothing before it:
 

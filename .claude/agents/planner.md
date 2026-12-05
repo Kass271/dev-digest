@@ -58,6 +58,14 @@ A step that changes `server/src/db/schema*` includes `cd server && pnpm db:gener
 
 Take commands from `TESTING.md`: `pnpm` for `server` and `client`, `npm` for `reviewer-core` and `e2e`. Server unit lane: `cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'`. Include integration tests (`*.it.test.ts`, need Docker) only when the DB or a route's data path is touched. Every step gets a `Verify` command that runs in a few minutes at most.
 
+## Verification ledger and context pack
+
+Two short blocks at the end of the plan, written so later agents do not have to re-read the whole plan or all module docs (token budget):
+- **Verification ledger** (≤ 8 KB): one line per AC, step, constraint and Scope-Out item, plus the whole-change verification and (if any step touches `server/src/db/schema*`) the schema rule — `ID · requirement in one line · files · verify command`. Same IDs as in the plan; nothing new.
+- **Context pack** (≤ 3 KB): the facts every later agent needs, each with its source path — applicable Insights entries (titles), the constraints, the skill names + rule IDs per module, baseline debt overlapping the touched files. Pointers, not copied text.
+
+The main session saves both to the scratchpad and passes them to the verifier and reviewers.
+
 ## Security
 
 You do not review security. List security-sensitive spots (auth, workspace scoping, untrusted input, secrets, prompts built from PR content) only in "Reviewer hand-off".
@@ -98,4 +106,17 @@ Return exactly this, nothing before it:
 ## Reviewer hand-off
 - Architecture: <layers/boundaries worth checking>
 - Security-sensitive spots: <file — why>
+
+## Verification ledger
+- AC1 · <requirement> · <files> · `<verify command>`
+- S1 · …
+- C1 · …
+- OUT1 · …
+- WC · whole-change verification · — · `<commands>`
+
+## Context pack
+- Insights: <module — entry title> …
+- Constraints: C1 … (<source path>)
+- Skills: <module> → <skill> (<rule IDs>)
+- Known debt touching these files: <baseline.json id> or "None"
 ```

@@ -113,3 +113,15 @@
 - **Refers to:** "2026-12-04 - Intent panel cannot show \"cached\": PrIntentResponse has no such flag"
 - **Update:** fixed
 - **Evidence:** `PrIntentResponse.cached` added to both vendored copies (GET: stored record present; POST: `DeriveResult.cached`); `IntentPanel` renders a `intent.cached` badge; covered in `IntentPanel.test.tsx`.
+
+### 2026-12-05 - A long-running `next dev` misses route folders added by a git merge (404)
+- **Category:** Problem
+- **Where:** `client/src/app/skills/page.tsx`, `client/src/app/repos/[repoId]/conventions/page.tsx`; dev server from `./scripts/dev.sh` / `pnpm dev`
+- **Evidence:** `next dev -p 3000` started 2026-11-25 kept serving after PR #2 (merged 2026-12-04) added `/skills` and `/repos/:id/conventions`: both returned 404 while edits to existing routes (Intent panel) hot-reloaded fine. A fresh `next dev -p 3002` on the same checkout returned 200 for both. The API (tsx watch) was not affected.
+- **Suggestion:** After a pull/merge/branch switch that adds route folders, restart the client dev server before treating a 404 as a code bug; check the server's start time with `ps -o lstart= -p $(lsof -tiTCP:3000 -sTCP:LISTEN)`.
+
+### 2026-12-05 - Follow-up: A long-running `next dev` misses route folders added by a git merge (404)
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - A long-running `next dev` misses route folders added by a git merge (404)"
+- **Update:** new evidence
+- **Evidence:** Do NOT verify by starting a second `next dev` (e.g. on port 3002) in the same `client/` folder: both share the `client/.next` build folder, the second rewrote it and the running :3000 server then served "Application error: a client-side exception has occurred". Fix: stop the old server, clear the `client/.next` folder, start one `pnpm dev`, hard-reload the browser. To compare servers side by side, use a separate worktree (its own `.next`).
