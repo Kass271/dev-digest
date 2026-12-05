@@ -237,7 +237,9 @@ describe('IntentService.getForPull / forReview', () => {
     expect(first.intent?.intent).toBe('Adds a rate limiter');
     const second = await s.service.deriveForPull('ws', 'pr1', false, log);
     expect(second.cached).toBe(true);
-    expect(lines.map((l) => l.msg)).toEqual(['intent: derived', 'intent: derived']);
+    // the miss also logs the content-free prompt record before the LLM call
+    expect(lines.map((l) => l.msg)).toEqual(['prompt assembled', 'intent: derived', 'intent: derived']);
+    lines.shift();
     expect(Object.keys(lines[0]!.obj).sort()).toEqual(
       ['cache', 'costUsd', 'latencyMs', 'level', 'model', 'prId', 'provider', 'sources', 'unresolved'],
     );

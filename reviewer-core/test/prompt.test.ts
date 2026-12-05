@@ -4,7 +4,14 @@
  * truncation, and ordering (before the diff).
  */
 import { describe, it, expect } from 'vitest';
-import { assemblePrompt, MAX_INTENT_CHARS, type PromptIntent } from '../src/prompt.js';
+import {
+  assemblePrompt,
+  describePrompt,
+  redactSecrets,
+  wrapUntrusted,
+  MAX_INTENT_CHARS,
+  type PromptIntent,
+} from '../src/prompt.js';
 
 function userOf(parts: Parameters<typeof assemblePrompt>[0]): string {
   const { messages } = assemblePrompt(parts);
@@ -133,5 +140,118 @@ describe('assemblePrompt — ## PR intent', () => {
     expect(sys).toMatch(/outside_intent: true/);
     expect(sys).toMatch(/CRITICAL, security and correctness/);
     expect(sys.startsWith('AGENT')).toBe(true);
+  });
+});
+
+describe('describePrompt / redactSecrets', () => {
+  const MARK = {
+    diff: 'DIFFMARKER_7f3a',
+    skill: 'SKILLBODY_91bc',
+    spec: 'SPECTEXT_44de',
+    memory: 'MEMTEXT_5a5a',
+    callers: 'CALLERS_c0c0',
+    map: 'REPOMAP_d1d1',
+    desc: 'PRDESC_e2e2',
+  };
+  const parts = {
+    system: 'You are a reviewer',
+    skills: [{ name: 'Sec Rules', version: 3, body: MARK.skill }],
+    memory: [MARK.memory],
+    specs: [MARK.spec],
+    callers: MARK.callers,
+    repoMap: MARK.map,
+    prDescription: MARK.desc,
+    diff: `+${MARK.diff}\n`,
+    task: 'Review PR #1 sk-abcdefghijklmnop',
+    intent: {
+      summary: 'adds x',
+      type: 'feature',
+      confidence_level: 'high' as const,
+      in_scope: [],
+      out_of_scope: [],
+      acceptance: [],
+    },
+  };
+
+  it('lists every section with names, sources and char counts, no text', () => {
+    const a = assemblePrompt(parts);
+    const secs = describePrompt(parts, a);
+    expect(secs.map((s) => s.name)).toEqual([
+      'system', 'injection_guard', 'skills_guard', 'intent_guard', 'task', 'pr_description',
+      'pr_intent', 'skills', 'memory', 'repo_map', 'specs', 'callers', 'diff',
+    ]);
+    expect(secs.find((s) => s.name === 'skills')).toMatchObject({
+      source: 'skills',
+      chars: a.assembly.skills!.length,
+      tokens: Math.ceil(a.assembly.skills!.length / 4),
+      items: [{ name: 'sec-rules', version: 3 }],
+    });
+    expect(secs.find((s) => s.name === 'diff')!.chars).toBe(wrapUntrusted('diff', parts.diff).length);
+    const json = JSON.stringify(secs);
+    for (const m of Object.values(MARK)) expect(json).not.toContain(m);
+    expect(json).not.toContain('sk-abcdefghijklmnop');
+    expect(secs.some((s) => 'sample' in s || 'sha256' in s)).toBe(false);
+  });
+
+  it('omits optional sections and uses the injected token counter', () => {
+    const p = { system: 's', diff: 'd' };
+    const secs = describePrompt(p, assemblePrompt(p), { countTokens: () => 7 });
+    expect(secs.map((s) => s.name)).toEqual(['system', 'injection_guard', 'diff']);
+    expect(secs.every((s) => s.tokens === 7)).toBe(true);
+  });
+
+  it('verbose adds hashes, redacted previews for low-risk sections only', () => {
+    const secs = describePrompt(parts, assemblePrompt(parts), {
+      verbose: true,
+      diffFiles: [{ path: 'a.ts', additions: 1, deletions: 0, chars: 5 }],
+    });
+    const task = secs.find((s) => s.name === 'task')!;
+    expect(task.sample).toContain('[REDACTED]');
+    expect(task.sample).not.toContain('sk-abcdefghijklmnop');
+    expect(task.sha256).toMatch(/^[0-9a-f]{12}$/);
+    expect(secs.find((s) => s.name === 'pr_intent')!.sample).toBeUndefined();
+    for (const n of ['diff', 'skills', 'specs', 'memory', 'callers', 'repo_map', 'pr_description'])
+      expect(secs.find((s) => s.name === n)!.sample).toBeUndefined();
+    expect(secs.find((s) => s.name === 'diff')!.fileStats).toEqual([
+      { path: 'a.ts', additions: 1, deletions: 0, chars: 5 },
+    ]);
+    const json = JSON.stringify(secs);
+    for (const m of Object.values(MARK)) expect(json).not.toContain(m);
+  });
+
+  it.each([
+    ['openai', 'key sk-abcdef1234567890'],
+    ['ghp', 'tok ghp_abcdefghij1234567890'],
+    ['gho', 'tok gho_abcdefghij1234567890'],
+    ['pat', 'tok github_pat_abcdefghij1234567890'],
+    ['aws', 'id AKIAABCDEFGHIJKLMNOP'],
+    ['bearer', 'Authorization: Bearer abc.def-ghi12345'],
+    ['pem', '-----BEGIN RSA PRIVATE KEY-----\nMIIEabc\n-----END RSA PRIVATE KEY-----'],
+    ['kv', 'api_key=hunter2hunter2 and token: abc123xyz'],
+  ])('redactSecrets covers %s', (_n, input) => {
+    const out = redactSecrets(input);
+    expect(out).toContain('[REDACTED]');
+    expect(out).not.toMatch(/sk-abcdef|ghp_abc|gho_abc|github_pat_abc|AKIAABC|abc\.def|MIIEabc|hunter2|abc123xyz/);
+  });
+});
+
+describe('redactSecrets patterns', () => {
+  it.each([
+    ['stripe live', 'sk_live_abcdefgh12345678'],
+    ['stripe test', 'sk_test_abcdefgh12345678'],
+    ['stripe restricted', 'rk_live_abcdefgh12345678'],
+    ['slack', 'xoxb-1234567890-abcdefghij'],
+    ['gitlab', 'glpat-abcdefghij1234567890'],
+    ['jwt', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcDEF123_-xyz'],
+  ])('redacts %s', (_n, secret) => {
+    const out = redactSecrets(`before ${secret} after`);
+    expect(out).not.toContain(secret);
+    expect(out).toContain('[REDACTED]');
+  });
+  it('redacts URL userinfo but keeps scheme and host', () => {
+    const out = redactSecrets('clone https://alice:hunter2pw@github.com/o/r.git now');
+    expect(out).not.toContain('hunter2pw');
+    expect(out).not.toContain('alice');
+    expect(out).toContain('https://[REDACTED]@github.com/o/r.git');
   });
 });

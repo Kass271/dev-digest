@@ -1,4 +1,4 @@
-import type { PromptIntent } from '@devdigest/reviewer-core';
+import type { PromptIntent, PromptSectionInfo } from '@devdigest/reviewer-core';
 import type {
   FeatureModelChoice,
   GitHubClient,
@@ -21,7 +21,8 @@ import {
   toPromptIntent,
   type RawIntentInputs,
 } from './helpers.js';
-import { buildIntentMessages } from './prompt.js';
+import { buildIntentPrompt } from './prompt.js';
+import { correlationIdOf, logPrompt, type PromptLogSink } from '../../platform/prompt-log.js';
 import type { IntentStore, PullContext } from './repository.js';
 
 export type IntentFailureReason = 'no_key' | 'timeout' | 'github_error' | 'llm_error' | 'schema_error';
@@ -43,11 +44,13 @@ export interface IntentDeps {
   github: () => Promise<GitHubClient>;
   llm: (provider: FeatureModelChoice['provider']) => Promise<LLMProvider>;
   resolveModel: (workspaceId: string) => Promise<FeatureModelChoice>;
+  /** Token counter for prompt logging; chars/4 when omitted. */
+  countTokens?: (text: string) => number;
   now?: () => Date;
 }
 
 /** The slice of a request (pino) logger deriveForPull uses. */
-export interface RequestLog {
+export interface RequestLog extends PromptLogSink {
   info(obj: Record<string, unknown>, msg: string): void;
 }
 
@@ -60,12 +63,16 @@ export interface IntentLog {
   ): Promise<T>;
   info(msg: string, data?: unknown): void;
   result(msg: string, data?: unknown): void;
+  /** Pino-only record (no SSE / trace); used for `prompt.assembled`. */
+  record?(level: 'info' | 'debug', data: Record<string, unknown>, msg: string): void;
 }
 
 export interface DeriveOptions {
   force?: boolean;
   /** Changed files from the loaded diff (fresher than pr_files). */
   diffFiles?: { path: string; additions: number; deletions: number }[];
+  /** Receives the sized (content-free) prompt description right before the LLM call. */
+  onPrompt?: (p: { provider: string; model: string; sessionId: string; sections: PromptSectionInfo[] }) => void;
 }
 
 export interface DeriveResult {
@@ -124,7 +131,15 @@ export class IntentService {
     force: boolean,
     log?: RequestLog,
   ): Promise<PrIntentResponse> {
-    const res = await this.derive(workspaceId, prId, { force });
+    const res = await this.derive(workspaceId, prId, {
+      force,
+      ...(log
+        ? {
+            onPrompt: (p: Parameters<NonNullable<DeriveOptions['onPrompt']>>[0]) =>
+              logPrompt(log, { feature: 'intent', ...p, correlationId: correlationIdOf(log) }),
+          }
+        : {}),
+    });
     const r = res.record;
     log?.info(
       {
@@ -157,7 +172,21 @@ export class IntentService {
     try {
       const res = await log.step(
         'Deriving PR intent',
-        () => this.withBudget(this.derive(workspaceId, prId, { diffFiles })),
+        () =>
+          this.withBudget(
+            this.derive(workspaceId, prId, {
+              diffFiles,
+              ...(log.record
+                ? {
+                    onPrompt: (p: Parameters<NonNullable<DeriveOptions['onPrompt']>>[0]) =>
+                      logPrompt(
+                        { info: (o, m) => log.record!('info', o, m) },
+                        { feature: 'intent', ...p },
+                      ),
+                  }
+                : {}),
+            }),
+          ),
         { kind: 'tool' },
       );
       const r = res.record;
@@ -231,17 +260,20 @@ export class IntentService {
       if (err instanceof AppError) throw err; // ConfigError (no key) etc.
       throw new IntentError('llm_error', { cause: err });
     }
+    const prompt = buildIntentPrompt(normalized, this.deps.countTokens);
+    const sessionId = `${ctx.repo.fullName}#${ctx.pull.number}:intent`;
+    opts.onPrompt?.({ provider: choice.provider, model: choice.model, sessionId, sections: prompt.sections });
     let result;
     try {
       result = await llm.completeStructured({
         model: choice.model,
         schema: IntentDerivation,
         schemaName: 'IntentDerivation',
-        messages: buildIntentMessages(normalized),
+        messages: prompt.messages,
         maxRetries: 1,
         timeoutMs: INTENT_TIMEOUT_MS,
         temperature: 0,
-        sessionId: `${ctx.repo.fullName}#${ctx.pull.number}:intent`,
+        sessionId,
       });
     } catch (err) {
       throw new IntentError(isTimeout(err) ? 'timeout' : isSchema(err) ? 'schema_error' : 'llm_error', {

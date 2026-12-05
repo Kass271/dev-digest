@@ -2,6 +2,7 @@ import type { Container } from '../../platform/container.js';
 import type { IntentTraceSnapshot, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers, wrapSkill } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
+import { buildPromptRecord, correlationIdOf } from '../../platform/prompt-log.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
@@ -24,6 +25,8 @@ export type Logger = {
   warn: (obj: unknown, msg?: string) => void;
   error: (obj: unknown, msg?: string) => void;
   debug: (obj: unknown, msg?: string) => void;
+  /** pino child loggers expose bindings (incl. reqId = the correlation id). */
+  bindings?: () => Record<string, unknown>;
 };
 
 // A reduced "Review per file" — same schema as Review (the model returns a small
@@ -68,7 +71,10 @@ export class ReviewRunExecutor {
       this.container.runBus,
       jobs.map((j) => j.runId),
       logger,
-      { prId: pull.id },
+      {
+        prId: pull.id,
+        ...(correlationIdOf(logger) !== undefined ? { correlationId: correlationIdOf(logger) } : {}),
+      },
     );
 
     // Pre-work failure (e.g. diff load) fails EVERY queued run. The error was
@@ -156,7 +162,8 @@ export class ReviewRunExecutor {
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
     // events are already in this run's buffer, so the persisted trace below
     // (built from the buffer) includes them too.
-    const runLog = parentLog.forRun(runId, { agent: agent.name });
+    const sessionId = `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`;
+    const runLog = parentLog.forRun(runId, { agent: agent.name, runId, sessionId });
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
@@ -238,7 +245,27 @@ export class ReviewRunExecutor {
         // decides whether it reaches the prompt (level 'none' is omitted).
         ...(promptIntent ? { intent: promptIntent } : {}),
         task,
-        sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
+        sessionId,
+        promptLog: {
+          countTokens: (t) => this.container.tokenizer.count(t),
+          verbose: this.container.config.promptLogVerbose,
+          // Typed side channel -> pino ONLY (never SSE / trace): metadata, no text.
+          onPrompt: (p) =>
+            runLog.record(
+              this.container.config.promptLogVerbose ? 'debug' : 'info',
+              buildPromptRecord({
+                feature: 'review',
+                provider: agent.provider,
+                model: p.model,
+                runId,
+                sessionId,
+                mode: p.mode,
+                chunk: p.chunk,
+                sections: p.sections,
+              }),
+              'prompt assembled',
+            ),
+        },
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
         checkCancelled: () => {
           if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();

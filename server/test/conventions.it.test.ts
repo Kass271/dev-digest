@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -63,7 +64,7 @@ d('Conventions (Testcontainers pg)', () => {
   });
 
   let llm: MockLLMProvider;
-  function makeApp(samples: string[] = ['src/users.ts', 'src/orders.ts']) {
+  function makeApp(samples: string[] = ['src/users.ts', 'src/orders.ts'], logStream?: NodeJS.WritableStream) {
     llm = new MockLLMProvider('anthropic', {
       structuredBySchema: {
         ConventionFileSelection: { paths: ['src/users.ts', 'src/orders.ts', '../../etc/passwd'] },
@@ -72,8 +73,9 @@ d('Conventions (Testcontainers pg)', () => {
     });
     const repoIntel = { getConventionSamples: async () => samples } as unknown as RepoIntel;
     return buildApp({
-      config: loadConfig({ ...process.env, NODE_ENV: 'test' } as NodeJS.ProcessEnv),
+      config: loadConfig({ ...process.env, NODE_ENV: 'test', ...(logStream ? { LOG_LEVEL: 'debug' } : {}) } as NodeJS.ProcessEnv),
       db: pg.handle.db,
+      ...(logStream ? { logStream } : {}),
       overrides: { git: new MockGitClient(), repoIntel, llm: { anthropic: llm } },
     });
   }
@@ -116,6 +118,30 @@ d('Conventions (Testcontainers pg)', () => {
     const step2 = (calls[1]!.req as StructuredRequest<unknown>).messages[1]!.content;
     expect(step2).toContain('<untrusted source="file:src/users.ts">');
     expect(step2).not.toContain('passwd');
+    await app.close();
+  });
+
+  it('logs content-free prompt.assembled records (file_list, file:<path>) for both LLM calls', async () => {
+    const lines: Record<string, any>[] = [];
+    const stream = new Writable({
+      write(chunk, _e, cb) {
+        for (const l of chunk.toString().split('\n').filter(Boolean)) lines.push(JSON.parse(l));
+        cb();
+      },
+    });
+    const app = await makeApp(undefined, stream);
+    const repo = await makeRepo();
+    const res = await app.inject({ method: 'POST', url: `/repos/${repo.id}/conventions/extract` });
+    expect(res.statusCode).toBe(200);
+    const recs = lines.filter((l) => l.event === 'prompt.assembled');
+    expect(recs).toHaveLength(2);
+    expect(recs.every((r) => r.feature === 'conventions' && r.model === 'claude-test' && r.correlationId === r.reqId)).toBe(true);
+    expect(recs[0]!.sections.map((x: { name: string }) => x.name)).toEqual(['system', 'file_list']);
+    expect(recs[1]!.sections.map((x: { name: string }) => x.name)).toEqual(['system', 'file:src/users.ts', 'file:src/orders.ts']);
+    const dump = JSON.stringify(lines);
+    for (const marker of [USERS_TS.trim().split('\n')[1]!.trim(), ORDERS_TS.trim().split('\n')[1]!.trim()]) {
+      expect(dump).not.toContain(marker);
+    }
     await app.close();
   });
 

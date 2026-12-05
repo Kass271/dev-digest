@@ -203,3 +203,27 @@
 - **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
 - **Update:** fixed
 - **Evidence:** `MAX_FILE_BYTES` removed from `adapters/github/contents.ts`; `toRepoFile` now withholds content only above `HARD_FILE_CAP_BYTES` (1 MB), so `intent/constants.ts` `MAX_DOC_RAW_BYTES` is the single doc limit. `intent-service.test.ts` sends a real 150 KB file through `toRepoFile` and expects `doc_too_large`.
+
+### 2026-12-05 - run_traces.prompt_assembly keeps full prompt text while logs are content-free
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts` (`prompt_assembly: outcome.assembly`), `server/src/app.ts` (`LOG_REDACT_PATHS`)
+- **Evidence:** `prompt.assembled` records (pino) carry sizes only, but `saveRunTrace` still stores the whole assembly (system, skills, specs, diff text) in `run_traces`. Also pino redact strips keys named `preview`, `text`, `content`, `body`, `diff` anywhere up to 3 levels deep, so any new log field with those names silently disappears (verbose previews therefore use `sample`).
+- **Suggestion:** Decide separately whether the trace should keep the diff/user text; when adding log fields, avoid the names in `LOG_REDACT_PATHS`.
+
+### 2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:255-258`, `server/src/platform/prompt-log.ts:42`, `reviewer-core/src/prompt.ts:389`
+- **Evidence:** Architecture review of the uncommitted prompt-logging change: the core emits the log record via `emit('tool', …, {event:'prompt.assembled', …})` and the executor detects it by the magic string and casts `e.data` unchecked; it stays out of SSE/Live Log only because this executor filters it, so any other `onEvent` consumer that sets `promptLog` would show it as a normal tool event. `sizedSection` (server, chars/4) duplicates the core's sizing (injected tokenizer), so `totalTokens` differs in meaning between review and intent/conventions records. See reviewer-core/Insights.md.
+- **Suggestion:** Typed `ReviewInput.promptLog.onPrompt(record)` callback instead of `emit`; one exported sizing helper in reviewer-core used by intent/conventions with `container.tokenizer.count` where available.
+
+### 2026-12-05 - Follow-up: prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice"
+- **Update:** fixed
+- **Evidence:** `ReviewInput.promptLog.onPrompt(PromptLogRecord)` replaces the emit (reviewer-core/src/review/run.ts); `sizeSection` is exported from reviewer-core and used by describePrompt, intent and conventions (tokenizer wired via container). Verbose now needs NODE_ENV explicitly `development` in the raw env (zod default had made unset look like dev). Tests pass in both packages.
+
+### 2026-12-05 - Dev-mode pino-pretty transport and the test logStream cannot be combined
+- **Category:** Problem
+- **Where:** `server/src/app.ts:78-82` (`BuildAppOptions.logStream`, `transport: pino-pretty` when development)
+- **Evidence:** While adding the verbose prompt-log test (fix round F6), a `NODE_ENV=development` app with a custom `logStream` could not capture output: pino rejects a `stream` together with a `transport`. The test therefore builds a `NODE_ENV=test` config and sets `promptLogVerbose` directly, so the development-only gate is covered by `loadConfig` unit tests, not by an end-to-end dev-mode app test.
+- **Suggestion:** When `logStream` is given, skip the pretty transport (stream wins), so dev-mode logging can be tested end to end; until then, test dev-only logging paths via config overrides.

@@ -93,3 +93,10 @@ cd e2e && npm install && npm test
   because the server type-checks against `../reviewer-core/src`).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.
+
+## Prompt logging tests
+
+`prompt.assembled` records are asserted with unique marker strings (`not.toContain`) in
+`reviewer-core/test/{prompt,run}.test.ts`, `server/test/prompt-log.test.ts` (config gating,
+exact key set, pino redact) and the `reviews`/`conventions` `*.it.test.ts` files, which capture
+pino via `buildApp({ logStream })` with `LOG_LEVEL=debug`.

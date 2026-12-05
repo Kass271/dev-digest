@@ -8,6 +8,7 @@ import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { Writable } from 'node:stream';
 import type { Review } from '@devdigest/shared';
 
 const hasDocker = await dockerAvailable();
@@ -158,6 +159,97 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
 
     await app.close();
   });
+
+  it('logs one content-free prompt.assembled record per agent (pino only, correlated)', async () => {
+    const lines: Record<string, any>[] = [];
+    const logStream = new Writable({
+      write(chunk, _e, cb) {
+        for (const l of chunk.toString().split('\n').filter(Boolean)) lines.push(JSON.parse(l));
+        cb();
+      },
+    });
+    const app = await buildApp({
+      config: loadConfig({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'debug' } as NodeJS.ProcessEnv),
+      db: pg.handle.db,
+      logStream,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }), openrouter: intentMock() },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'PL', provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+      })
+    ).json();
+    const res = await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+    const runs = (await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 }));
+    expect(res.json().runs).toHaveLength(1);
+
+    const recs = lines.filter((l) => l.event === 'prompt.assembled' && l.feature === 'review');
+    expect(recs).toHaveLength(1);
+    const rec = recs[0]!;
+    expect(rec).toMatchObject({ model: 'gpt-4.1', provider: 'openai' });
+    expect(rec.runId).toBe(runs[0]!.id);
+    expect(rec.correlationId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(rec.reqId).toBe(rec.correlationId);
+    expect(rec.sections.map((x: { name: string }) => x.name)).toContain('diff');
+    expect(JSON.stringify(rec)).not.toContain('stripeKey');
+    expect(JSON.stringify(lines)).not.toContain('sk_live_xxx');
+    // never on the Live Log / SSE buffer
+    for (const r of recs) expect(app.container.runBus.buffer(r.runId).map((e) => JSON.stringify(e)).join()).not.toContain('prompt.assembled');
+    await app.close();
+  });
+
+  it.each([
+    [true, 'debug', 20],
+    [false, 'info', 30],
+  ] as const)(
+    'review prompt record with promptLogVerbose=%s is logged at %s (sample/sha256 only when verbose)',
+    async (verbose, _lvl, pinoLevel) => {
+      const lines: Record<string, any>[] = [];
+      const logStream = new Writable({
+        write(chunk, _e, cb) {
+          for (const l of chunk.toString().split('\n').filter(Boolean)) lines.push(JSON.parse(l));
+          cb();
+        },
+      });
+      // NODE_ENV=test keeps pino-pretty (which conflicts with a custom stream) off.
+      const cfg = { ...loadConfig({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'debug' } as NodeJS.ProcessEnv), promptLogVerbose: verbose };
+      const app = await buildApp({
+        config: cfg,
+        db: pg.handle.db,
+        logStream,
+        overrides: {
+          embedder: new MockEmbedder(),
+          git: new MockGitClient({ diff: DIFF }),
+          llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }), openrouter: intentMock() },
+        },
+      });
+      const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+      const agent = (
+        await app.inject({
+          method: 'POST',
+          url: '/agents',
+          payload: { name: `PLV${verbose}`, provider: 'openai', model: 'gpt-4.1', system_prompt: 'sec' },
+        })
+      ).json();
+      await app.inject({ method: 'POST', url: `/pulls/${pr.id}/review`, payload: { agentId: agent.id } });
+      await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+      const recs = lines.filter((l) => l.event === 'prompt.assembled' && l.feature === 'review');
+      expect(recs).toHaveLength(1);
+      expect(recs[0]!.level).toBe(pinoLevel);
+      const secs = recs[0]!.sections as { sample?: string; sha256?: string }[];
+      expect(secs.some((x) => x.sha256 !== undefined)).toBe(verbose);
+      expect(secs.some((x) => x.sample !== undefined)).toBe(verbose);
+      expect(JSON.stringify(recs)).not.toContain('sk_live_xxx');
+      await app.close();
+    },
+  );
 
   it('runs a review: map-reduce + grounding drops the hallucinated finding, keeps the valid one', async () => {
     const app = await appWith(REVIEW_FIXTURE);

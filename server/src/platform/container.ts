@@ -124,6 +124,7 @@ export class Container {
       github: () => this.github(),
       llm: (provider) => this.llm(provider),
       resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'review_intent'),
+      countTokens: (text) => this.tokenizer.count(text),
     }));
   }
 

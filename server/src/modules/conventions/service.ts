@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { ConventionAcceptResult, ConventionCandidate } from '@devdigest/shared';
-import { wrapUntrusted } from '@devdigest/reviewer-core';
+import { sizeSection, wrapUntrusted, type PromptSectionInfo } from '@devdigest/reviewer-core';
 import type { Container } from '../../platform/container.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../platform/errors.js';
 import type { Tx } from '../../db/client.js';
 import { readContainedFile } from '../../platform/contained-read.js';
+import { correlationIdOf, logPrompt, type PromptLogSink } from '../../platform/prompt-log.js';
 import { RepoService } from '../repos/service.js';
 import { defaultFeatureModel, getFeatureModelOverride } from '../settings/feature-models.js';
 import {
@@ -78,7 +79,11 @@ export class ConventionsService {
     return (await this.repo.listForRepo(workspaceId, repoId)).map(toConventionDto);
   }
 
-  async extract(workspaceId: string, repoId: string): Promise<ConventionCandidate[]> {
+  async extract(
+    workspaceId: string,
+    repoId: string,
+    log?: PromptLogSink,
+  ): Promise<ConventionCandidate[]> {
     const repo = await this.requireRepo(workspaceId, repoId);
     if (!repo.clone_path) throw notIndexed();
     const samples = await this.container.repoIntel.getConventionSamples(repoId, SAMPLE_FILES);
@@ -91,7 +96,22 @@ export class ConventionsService {
     const llm = await this.container.llm(choice.provider);
     const sessionId = `${repo.full_name}:conventions`;
 
+    // Content-free prompt log (sizes only) — one record per LLM call.
+    const count = (t: string) => this.container.tokenizer.count(t);
+    const size = (name: string, source: PromptSectionInfo['source'], text: string, wrapped: boolean) =>
+      sizeSection(name, source, text, wrapped, count);
+    const logCall = (sections: PromptSectionInfo[]) =>
+      logPrompt(log, {
+        feature: 'conventions',
+        provider: choice.provider,
+        model: choice.model,
+        correlationId: correlationIdOf(log),
+        sessionId,
+        sections: [size('system', 'builtin', SYSTEM, false), ...sections],
+      });
+
     // Step 1 — choose files (paths not in the sample are ignored).
+    logCall([size('file_list', 'repo_file', samples.join('\n'), true)]);
     const pick = await llm.completeStructured({
       model: choice.model,
       schema: ConventionFileSelection,
@@ -124,6 +144,9 @@ export class ConventionsService {
     const files = [...filesRead.entries()]
       .map(([p, c]) => wrapUntrusted(`file:${p}`, c))
       .join('\n\n');
+    logCall(
+      [...filesRead.entries()].map(([p, c]) => size(`file:${p}`, 'repo_file', c, true)),
+    );
     const out = await llm.completeStructured({
       model: choice.model,
       schema: ConventionExtraction,

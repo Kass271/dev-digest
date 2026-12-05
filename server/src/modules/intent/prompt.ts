@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@devdigest/shared';
-import { wrapUntrusted } from '@devdigest/reviewer-core';
+import { sizeSection, wrapUntrusted, type PromptSectionInfo } from '@devdigest/reviewer-core';
 import { buildSources, type NormalizedIntentInputs } from './helpers.js';
 
 /**
@@ -25,35 +25,64 @@ export const INTENT_SYSTEM = [
 const SAFE_LABEL = /^[\w.:#/-]{1,220}$/;
 const label = (id: string) => (SAFE_LABEL.test(id) ? id : 'source');
 
-/** Build the classifier messages from normalized inputs. */
-export function buildIntentMessages(n: NormalizedIntentInputs): ChatMessage[] {
+/**
+ * Build the classifier messages AND the content-free section metadata for the
+ * `prompt.assembled` log (names, sources, sizes — never text).
+ */
+export function buildIntentPrompt(
+  n: NormalizedIntentInputs,
+  countTokens?: (text: string) => number,
+): {
+  messages: ChatMessage[];
+  sections: PromptSectionInfo[];
+} {
   const sources = buildSources(n);
   const parts: string[] = [];
+  const sections: PromptSectionInfo[] = [sizeSection('system', 'builtin', INTENT_SYSTEM, false, countTokens)];
+  const push = (name: string, source: PromptSectionInfo['source'], text: string, wrapped = true) => {
+    parts.push(text);
+    sections.push(sizeSection(name, source, text, wrapped, countTokens));
+  };
   parts.push(`Allowed source ids: ${sources.map((s) => s.id).join(', ') || '(none)'}`);
-  parts.push(`## PR title\n${wrapUntrusted('pr-title', n.title)}`);
-  if (n.description) parts.push(`## PR description\n${wrapUntrusted('pr-description', n.description)}`);
-  else parts.push('## PR description\n(none provided)');
+  push('pr_title', 'pull_request', `## PR title\n${wrapUntrusted('pr-title', n.title)}`);
+  if (n.description) {
+    push('pr_description', 'pull_request', `## PR description\n${wrapUntrusted('pr-description', n.description)}`);
+  } else parts.push('## PR description\n(none provided)');
   for (const i of n.issues) {
-    parts.push(
+    push(
+      `issue#${i.number}`,
+      'github_issue',
       `## Linked issue #${i.number} (${i.state === 'closed' ? 'closed' : 'open'})\n` +
         wrapUntrusted(`issue#${i.number}`, `${i.title}\n\n${i.body}`),
     );
   }
   for (const d of n.docs) {
-    parts.push(`## Linked document\n${wrapUntrusted(label(`doc:${d.path}`), d.content)}`);
+    push(`doc:${d.path}`, 'repo_doc', `## Linked document\n${wrapUntrusted(label(`doc:${d.path}`), d.content)}`);
   }
-  if (n.branch) parts.push(`## Branch\n${wrapUntrusted('branch', n.branch)}`);
-  if (n.commits.length) parts.push(`## Commit messages\n${wrapUntrusted('commits', n.commits.join('\n'))}`);
+  if (n.branch) push('branch', 'pull_request', `## Branch\n${wrapUntrusted('branch', n.branch)}`);
+  if (n.commits.length) {
+    push('commits', 'pull_request', `## Commit messages\n${wrapUntrusted('commits', n.commits.join('\n'))}`);
+  }
   if (n.files.length) {
-    parts.push(
+    push(
+      'files',
+      'git_diff',
       `## Changed files\n${wrapUntrusted(
         'files',
         n.files.map((f) => `${f.path} +${f.additions} -${f.deletions}`).join('\n'),
       )}`,
     );
   }
-  return [
-    { role: 'system', content: INTENT_SYSTEM },
-    { role: 'user', content: parts.join('\n\n') },
-  ];
+  return {
+    messages: [
+      { role: 'system', content: INTENT_SYSTEM },
+      { role: 'user', content: parts.join('\n\n') },
+    ],
+    sections,
+  };
+}
+
+/** Build the classifier messages from normalized inputs. */
+export function buildIntentMessages(n: NormalizedIntentInputs): ChatMessage[] {
+  return buildIntentPrompt(n).messages;
 }

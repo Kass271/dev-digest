@@ -89,3 +89,27 @@
 - **Refers to:** "2026-12-05 - "Intent level none → omit from prompt" is decided in both core and server"
 - **Update:** fixed
 - **Evidence:** The server's `toPromptIntent` no longer checks the level; `renderIntent` (`reviewer-core/src/prompt.ts:161`) is the only place the rule lives, covered by `reviewer-core/test/prompt.test.ts:87`.
+
+### 2026-12-05 - prompt.ts now imports node:crypto for verbose section hashes
+- **Category:** Problem
+- **Where:** `reviewer-core/src/prompt.ts` (`describePrompt`, `createHash`)
+- **Evidence:** The verbose prompt description hashes section text with `node:crypto`. It touches no fs/env/network so onion section 9 purity holds, but the CI runner bundle (ncc) and any non-Node consumer now depend on a Node builtin in the prompt module.
+- **Suggestion:** If the core must run outside Node, inject the hash function through `DescribePromptOptions` instead.
+
+### 2026-12-05 - Prompt-log record is sent over the generic onEvent channel
+- **Category:** Problem
+- **Where:** `reviewer-core/src/review/run.ts` (`emit('tool', 'Prompt assembled', {event:'prompt.assembled', …})`), `reviewer-core/src/prompt.ts:389`
+- **Evidence:** `ReviewEvent.data` is `unknown`; the server recognises the record by the string `'prompt.assembled'` and casts it (`server/src/modules/reviews/run-executor.ts:255-258`). Consumers that forward all events (e.g. a CI runner) would surface it as progress output. Section sizing is also re-implemented in `server/src/platform/prompt-log.ts:42` (see server/Insights.md).
+- **Suggestion:** A typed `promptLog.onPrompt` callback in `ReviewInput` and one exported section-sizing helper.
+
+### 2026-12-05 - Follow-up: prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice"
+- **Update:** fixed
+- **Evidence:** `ReviewInput.promptLog.onPrompt(PromptLogRecord)` replaces the emit (reviewer-core/src/review/run.ts); `sizeSection` is exported from reviewer-core and used by describePrompt, intent and conventions (tokenizer wired via container). Verbose now needs NODE_ENV explicitly `development` in the raw env (zod default had made unset look like dev). Tests pass in both packages.
+
+### 2026-12-05 - Follow-up: Prompt-log record is sent over the generic onEvent channel
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Prompt-log record is sent over the generic onEvent channel"
+- **Update:** fixed
+- **Evidence:** replaced by the typed `promptLog.onPrompt(PromptLogRecord)` callback in reviewer-core/src/review/run.ts; the record no longer goes through `onEvent` (run.test.ts asserts no `prompt.assembled` event). The preceding follow-up in this file cites the server-side entry title and can be ignored.

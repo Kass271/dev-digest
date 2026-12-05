@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { SKILL_LIMITS, type ChatMessage, type PromptAssembly } from '@devdigest/shared';
 
 /**
@@ -307,4 +308,139 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     assembly,
     skills: { included: resolved.included, skipped: resolved.skipped },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Prompt description — SAFE metadata about an assembled prompt (for logs).
+// Never returns section TEXT, except short redacted previews of low-risk
+// sections when `verbose` is set (the caller only sets it in local dev).
+// ---------------------------------------------------------------------------
+
+export type PromptSectionSource =
+  | 'agent_config'
+  | 'builtin'
+  | 'pull_request'
+  | 'pr_intent'
+  | 'skills'
+  | 'repo_intel'
+  | 'project_context'
+  | 'git_diff'
+  | 'github_issue'
+  | 'repo_doc'
+  | 'repo_file';
+
+/** Counts / identifiers only — never text. */
+export type PromptSectionItems =
+  | Array<{ name: string; version: number | null }>
+  | { files: number }
+  | { count: number };
+
+export interface PromptSectionInfo {
+  name: string;
+  source: PromptSectionSource;
+  chars: number;
+  tokens: number;
+  wrapped: boolean;
+  items?: PromptSectionItems;
+  /** verbose only: first 12 hex chars of sha256(section text). */
+  sha256?: string;
+  /** verbose only: per-file diff stats (no diff text). */
+  fileStats?: Array<{ path: string; additions: number; deletions: number; chars: number }>;
+  /** verbose only: <=200 chars, redacted, low-risk sections only. */
+  sample?: string;
+}
+
+export interface DescribePromptOptions {
+  countTokens?: (text: string) => number;
+  verbose?: boolean;
+  /** Per-file diff stats for the diff section (verbose only). */
+  diffFiles?: Array<{ path: string; additions: number; deletions: number; chars: number }>;
+  /** File count of the diff section (counts only). */
+  diffFileCount?: number;
+}
+
+const PREVIEW_MAX = 200;
+// `pr_intent` is excluded on purpose: it paraphrases linked docs/issues.
+const PREVIEWABLE = new Set(['task', 'system', 'pr_title']);
+
+/** Content-free size metadata for one prompt section (tokens default to chars/4). */
+export function sizeSection(
+  name: string,
+  source: PromptSectionSource,
+  text: string,
+  wrapped: boolean,
+  countTokens?: (text: string) => number,
+): PromptSectionInfo {
+  const count = countTokens ?? ((t: string) => Math.ceil(t.length / 4));
+  return { name, source, chars: text.length, tokens: count(text), wrapped };
+}
+
+/** Best-effort secret scrubber for verbose previews. */
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[REDACTED]')
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, '[REDACTED]')
+    .replace(/\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{10,}/g, '[REDACTED]')
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{10,}/g, '[REDACTED]')
+    .replace(/\bAKIA[0-9A-Z]{12,}/g, '[REDACTED]')
+    .replace(/\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}/g, '[REDACTED]')
+    .replace(/\bxox[abposr]-[A-Za-z0-9-]{8,}/g, '[REDACTED]')
+    .replace(/\bglpat-[A-Za-z0-9_-]{10,}/g, '[REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED]')
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[REDACTED]@')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [REDACTED]')
+    .replace(
+      /\b([A-Za-z0-9_-]*(?:key|token|secret|password|passwd)[A-Za-z0-9_-]*)\s*[=:]\s*["']?[^\s"',;]+/gi,
+      '$1=[REDACTED]',
+    );
+}
+
+/**
+ * Describe the sections of a prompt built by `assemblePrompt(parts)`: name,
+ * source, size (chars + tokens). Same section names as the prompt headings.
+ */
+export function describePrompt(
+  parts: PromptParts,
+  assembled: AssembledPrompt,
+  opts: DescribePromptOptions = {},
+): PromptSectionInfo[] {
+  const a = assembled.assembly;
+  const out: PromptSectionInfo[] = [];
+  const add = (
+    name: string,
+    source: PromptSectionSource,
+    text: string,
+    wrapped: boolean,
+    extra: Partial<PromptSectionInfo> = {},
+  ): void => {
+    const info: PromptSectionInfo = { ...sizeSection(name, source, text, wrapped, opts.countTokens), ...extra };
+    if (opts.verbose) {
+      info.sha256 = createHash('sha256').update(text).digest('hex').slice(0, 12);
+      if (PREVIEWABLE.has(name)) info.sample = redactSecrets(text).slice(0, PREVIEW_MAX);
+    }
+    out.push(info);
+  };
+
+  add('system', 'agent_config', parts.system, false);
+  add('injection_guard', 'builtin', INJECTION_GUARD, false);
+  if (a.skills) add('skills_guard', 'builtin', SKILLS_GUARD, false);
+  if (a.intent) add('intent_guard', 'builtin', INTENT_GUARD, false);
+  if (parts.task) add('task', 'pull_request', neutralizeFenceTags(parts.task), false);
+  if (a.pr_description) add('pr_description', 'pull_request', a.pr_description, true);
+  if (a.intent) add('pr_intent', 'pr_intent', a.intent, true);
+  if (a.skills) {
+    add('skills', 'skills', a.skills, true, {
+      items: assembled.skills.included.map((s) => ({ name: s.name, version: s.version ?? null })),
+    });
+  }
+  if (a.memory) add('memory', 'project_context', a.memory, false, { items: { count: parts.memory?.length ?? 0 } });
+  if (a.repo_map) add('repo_map', 'repo_intel', a.repo_map, true);
+  if (a.specs) add('specs', 'project_context', a.specs, true, { items: { count: parts.specs?.length ?? 0 } });
+  if (a.callers) add('callers', 'repo_intel', a.callers, true);
+  const diffText = wrapUntrusted('diff', parts.diff);
+  add('diff', 'git_diff', diffText, true, {
+    ...(opts.diffFileCount !== undefined ? { items: { files: opts.diffFileCount } } : {}),
+    ...(opts.verbose && opts.diffFiles ? { fileStats: opts.diffFiles } : {}),
+  });
+  return out;
 }

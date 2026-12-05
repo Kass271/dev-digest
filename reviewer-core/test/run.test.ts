@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { LLMProvider, StructuredResult } from '@devdigest/shared';
 import { MockLLMProvider, MockGitClient } from '../../server/src/adapters/mocks.js';
-import { reviewPullRequest } from '../src/index.js';
+import { reviewPullRequest, type PromptLogRecord } from '../src/index.js';
 
 /**
  * Engine-level test for reviewPullRequest (the core lifted out of the server's
@@ -198,6 +198,73 @@ describe('reviewPullRequest (engine)', () => {
       expect(events.some((m) => m.includes('PR intent'))).toBe(false);
       const req = llm.calls.find((c) => c.method === 'completeStructured')!.req as { messages: { content: string }[] };
       expect(req.messages[1]!.content).not.toContain('## PR intent');
+    });
+  });
+  describe('promptLog.onPrompt', () => {
+    const SKILL = 'SKILLBODY_zz91';
+    const SPEC = 'SPECTEXT_zz44';
+
+    it('calls onPrompt once per chunk with model + safe sections; never the diff/skill/spec text; no progress event', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: fixture });
+      const events: { msg: string; data?: unknown }[] = [];
+      const recs: PromptLogRecord[] = [];
+      await reviewPullRequest({
+        systemPrompt: 's', model: 'gpt-x', diff, llm, strategy: 'single-pass',
+        skills: [{ name: 'a', version: 1, body: SKILL }], specs: [SPEC],
+        promptLog: { countTokens: () => 3, onPrompt: (r) => recs.push(r) },
+        onEvent: (e) => events.push(e),
+      });
+      expect(recs).toHaveLength(1);
+      const d = recs[0]!;
+      expect(d.model).toBe('gpt-x');
+      expect(d.mode).toBe('single-pass');
+      expect(d.sections.map((x) => x.name)).toContain('diff');
+      expect(d.sections.every((x) => x.tokens === 3)).toBe(true);
+      const json = JSON.stringify(recs);
+      const diffLine = diff.files[0]!.hunks[0]!.lines?.[0];
+      expect(json).not.toContain(SKILL);
+      expect(json).not.toContain(SPEC);
+      if (typeof diffLine === 'string') expect(json).not.toContain(diffLine);
+      expect(json).not.toContain('"sample"');
+      expect(json).not.toContain('"sha256"');
+      expect(JSON.stringify(events)).not.toContain('prompt.assembled');
+    });
+
+    it('does nothing without onPrompt', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: fixture });
+      const events: unknown[] = [];
+      await reviewPullRequest({ systemPrompt: 's', model: 'm', diff, llm, promptLog: {}, onEvent: (e) => events.push(e.data) });
+      expect(JSON.stringify(events)).not.toContain('prompt.assembled');
+    });
+
+    it('map-reduce with >=2 files emits one record per chunk', async () => {
+      const base = await new MockGitClient().diff();
+      const f0 = base.files[0]!;
+      const diff = { ...base, files: [f0, { ...f0, path: 'src/second.ts' }] };
+      const llm = new MockLLMProvider('openai', { structured: fixture });
+      const recs: PromptLogRecord[] = [];
+      await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff, llm, strategy: 'map-reduce',
+        promptLog: { onPrompt: (r) => recs.push(r) },
+      });
+      expect(recs).toHaveLength(2);
+      expect(recs.every((r) => r.mode === 'map-reduce')).toBe(true);
+      expect(recs.map((r) => r.chunk)).toEqual([f0.path, 'src/second.ts']);
+    });
+
+    it('verbose adds fileStats and hashes but still no diff text', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: fixture });
+      const recs: PromptLogRecord[] = [];
+      await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff, llm, promptLog: { verbose: true, onPrompt: (r) => recs.push(r) },
+      });
+      const json = JSON.stringify(recs[0]);
+      expect(json).toContain('"fileStats"');
+      expect(json).toContain('"sha256"');
+      expect(json).not.toContain(diff.raw.split('\n').find((l) => l.startsWith('+') && l.length > 12)!);
     });
   });
 });

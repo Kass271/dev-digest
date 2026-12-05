@@ -7,7 +7,13 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt, type PromptIntent, type SkillInput } from '../prompt.js';
+import {
+  assemblePrompt,
+  describePrompt,
+  type PromptIntent,
+  type PromptSectionInfo,
+  type SkillInput,
+} from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
 import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
@@ -39,6 +45,14 @@ export interface ReviewEvent {
   kind: RunEventKind;
   msg: string;
   data?: unknown;
+}
+
+/** One prompt-log record: which call (mode/chunk) and its content-free sections. */
+export interface PromptLogRecord {
+  model: string;
+  mode: ReviewMode;
+  chunk: string;
+  sections: PromptSectionInfo[];
 }
 
 export interface ReviewInput {
@@ -93,6 +107,17 @@ export interface ReviewInput {
    * review group into one session in the OpenRouter dashboard.
    */
   sessionId?: string;
+  /**
+   * Prompt logging. When set with `onPrompt`, it is called once per LLM call
+   * with section metadata only (never text) — a typed side channel, NOT a
+   * progress event. The core reads no env: the caller decides `verbose`
+   * (adds hashes/previews/diff stats — dev only).
+   */
+  promptLog?: {
+    countTokens?: (text: string) => number;
+    verbose?: boolean;
+    onPrompt?: (rec: PromptLogRecord) => void;
+  };
   /** Progress sink. */
   onEvent?: (e: ReviewEvent) => void;
   /**
@@ -222,6 +247,22 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     );
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
     if (mode === 'single-pass') assembly = a.assembly;
+    if (input.promptLog?.onPrompt) {
+      const chunkFiles =
+        mode === 'map-reduce' ? input.diff.files.filter((f) => f.path === chunk.label) : input.diff.files;
+      const sections = describePrompt({ ...promptParts, diff: chunk.diffText }, a, {
+        ...(input.promptLog.countTokens ? { countTokens: input.promptLog.countTokens } : {}),
+        ...(input.promptLog.verbose ? { verbose: true } : {}),
+        diffFileCount: chunkFiles.length,
+        diffFiles: (input.promptLog.verbose ? chunkFiles : []).map((f) => ({
+          path: f.path,
+          additions: f.additions,
+          deletions: f.deletions,
+          chars: mode === 'map-reduce' ? chunk.diffText.length : sliceDiff(input.diff, f.path).length,
+        })),
+      });
+      input.promptLog.onPrompt({ model: input.model, mode, chunk: chunk.label, sections });
+    }
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,

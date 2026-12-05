@@ -10,6 +10,7 @@ import {
   isResponseSerializationError,
 } from 'fastify-type-provider-zod';
 import { sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { loadConfig, type AppConfig } from './platform/config.js';
 import { createDb, type Db } from './db/client.js';
@@ -30,6 +31,8 @@ export interface BuildAppOptions {
   config?: AppConfig;
   db?: Db;
   overrides?: ContainerOverrides;
+  /** Test hook: send pino output here (e.g. to capture log records). */
+  logStream?: NodeJS.WritableStream;
 }
 
 /**
@@ -39,6 +42,23 @@ export interface BuildAppOptions {
  * DI container and the statically-registered feature modules, plus a structured
  * error handler returning the ApiErrorBody envelope.
  */
+/**
+ * Pino safety net: content-bearing keys are REMOVED wherever they sit in a log
+ * record (top level, nested 1-2 deep, array items). Prompt metadata uses other
+ * names (`sections[*].name|source|chars|tokens|items|sample`) so it survives.
+ * The verbose preview lives under `sample` precisely because `preview`/`text`
+ * are stripped.
+ */
+const CONTENT_KEYS = ['messages', 'content', 'diff', 'body', 'text', 'preview', 'apiKey', 'key', 'token'];
+export const LOG_REDACT_PATHS = [
+  ...CONTENT_KEYS,
+  ...CONTENT_KEYS.map((k) => `*.${k}`),
+  ...CONTENT_KEYS.map((k) => `*.*.${k}`),
+  ...CONTENT_KEYS.map((k) => `*.*.*.${k}`),
+  'req.headers.authorization',
+  'req.headers.cookie',
+];
+
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const config = opts.config ?? loadConfig();
   const handle = opts.db ? null : createDb(config.databaseUrl);
@@ -48,17 +68,25 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     // Explicit 1MB cap on request bodies (PR comments, settings payloads are
     // small). Protects against oversized/abusive payloads.
     bodyLimit: 1_048_576,
+    // Correlation id for every request (and the background runs it starts).
+    genReqId: () => randomUUID(),
     logger:
       config.logLevel === 'silent'
         ? false
         : {
             level: config.logLevel,
+            ...(opts.logStream ? { stream: opts.logStream } : {}),
+            redact: { paths: LOG_REDACT_PATHS, remove: true },
             transport:
               config.nodeEnv === 'development'
                 ? { target: 'pino-pretty', options: { colorize: true } }
                 : undefined,
           },
   });
+
+  if (config.promptLogVerboseIgnored) {
+    app.log.warn('PROMPT_LOG_VERBOSE is ignored: verbose prompt logging only works with NODE_ENV=development');
+  }
 
   // Use zod schemas directly for request validation + response serialization.
   // Routes opt in per-module via `app.withTypeProvider<ZodTypeProvider>()`.
