@@ -113,3 +113,9 @@
 - **Refers to:** "2026-12-05 - Prompt-log record is sent over the generic onEvent channel"
 - **Update:** fixed
 - **Evidence:** replaced by the typed `promptLog.onPrompt(PromptLogRecord)` callback in reviewer-core/src/review/run.ts; the record no longer goes through `onEvent` (run.test.ts asserts no `prompt.assembled` event). The preceding follow-up in this file cites the server-side entry title and can be ignored.
+
+### 2026-12-05 - pr-self-review secret check blocks on fake key fixtures in redactSecrets tests
+- **Category:** Problem
+- **Where:** `reviewer-core/test/prompt.test.ts:227,229,243`, `.claude/skills/pr-self-review/scripts/checks.py:28-36` (`SECRET_PATTERNS`), `.claude/skills/pr-self-review/scripts/report.py` (~:100, every deterministic finding goes to `blocking`)
+- **Evidence:** `/pr-self-review` on feat/dev-agents (head 8115e85) reported 3 CRITICAL `DET-SECRET` findings for the test inputs for three fake test inputs (an AWS-style access key, an RSA private-key header and a Slack-style token)., all fake. The scanner has no allowlist and the baseline does not apply to deterministic findings, so the gate blocks the PR on test data.
+- **Suggestion:** Build such fixtures at runtime (`'AKIA' + 'ABCDEFGHIJKLMNOP'`, `['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ')`) so source never matches a real-key pattern; keep the scanner strict rather than allowlisting test files.

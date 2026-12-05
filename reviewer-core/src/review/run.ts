@@ -15,7 +15,7 @@ import {
   type SkillInput,
 } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
-import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
+import { charsPerFile, reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
 /**
  * reviewPullRequest — the review engine entry point.
@@ -235,6 +235,8 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   let costUsd: number | null = 0;
   const raws: string[] = [];
 
+  // Per-file char counts for verbose prompt logs, computed once (one pass over the raw diff).
+  let diffChars: Map<string, number> | undefined;
   for (const chunk of chunks) {
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
     input.checkCancelled?.();
@@ -248,20 +250,25 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
     if (mode === 'single-pass') assembly = a.assembly;
     if (input.promptLog?.onPrompt) {
-      const chunkFiles =
-        mode === 'map-reduce' ? input.diff.files.filter((f) => f.path === chunk.label) : input.diff.files;
-      const sections = describePrompt({ ...promptParts, diff: chunk.diffText }, a, {
-        ...(input.promptLog.countTokens ? { countTokens: input.promptLog.countTokens } : {}),
-        ...(input.promptLog.verbose ? { verbose: true } : {}),
-        diffFileCount: chunkFiles.length,
-        diffFiles: (input.promptLog.verbose ? chunkFiles : []).map((f) => ({
-          path: f.path,
-          additions: f.additions,
-          deletions: f.deletions,
-          chars: mode === 'map-reduce' ? chunk.diffText.length : sliceDiff(input.diff, f.path).length,
-        })),
-      });
-      input.promptLog.onPrompt({ model: input.model, mode, chunk: chunk.label, sections });
+      // Logging is a side channel: a failing logger or tokenizer must never fail the review.
+      try {
+        const chunkFiles =
+          mode === 'map-reduce' ? input.diff.files.filter((f) => f.path === chunk.label) : input.diff.files;
+        const sections = describePrompt({ ...promptParts, diff: chunk.diffText }, a, {
+          ...(input.promptLog.countTokens ? { countTokens: input.promptLog.countTokens } : {}),
+          ...(input.promptLog.verbose ? { verbose: true } : {}),
+          diffFileCount: chunkFiles.length,
+          diffFiles: (input.promptLog.verbose ? chunkFiles : []).map((f) => ({
+            path: f.path,
+            additions: f.additions,
+            deletions: f.deletions,
+            chars: mode === 'map-reduce' ? chunk.diffText.length : (diffChars ??= charsPerFile(input.diff)).get(f.path) ?? 0,
+          })),
+        });
+        input.promptLog.onPrompt({ model: input.model, mode, chunk: chunk.label, sections });
+      } catch {
+        emit('info', 'Prompt log unavailable for this call');
+      }
     }
     const res = await input.llm.completeStructured<Review>({
       model: input.model,

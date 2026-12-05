@@ -77,8 +77,9 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
             level: config.logLevel,
             ...(opts.logStream ? { stream: opts.logStream } : {}),
             redact: { paths: LOG_REDACT_PATHS, remove: true },
+            // A test logStream wins: pino rejects `stream` together with `transport`.
             transport:
-              config.nodeEnv === 'development'
+              config.nodeEnv === 'development' && !opts.logStream
                 ? { target: 'pino-pretty', options: { colorize: true } }
                 : undefined,
           },

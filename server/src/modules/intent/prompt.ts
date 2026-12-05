@@ -44,7 +44,7 @@ export function buildIntentPrompt(
     parts.push(text);
     sections.push(sizeSection(name, source, text, wrapped, countTokens));
   };
-  parts.push(`Allowed source ids: ${sources.map((s) => s.id).join(', ') || '(none)'}`);
+  parts.push(`Allowed source ids: ${sources.map((s) => label(s.id)).join(', ') || '(none)'}`);
   push('pr_title', 'pull_request', `## PR title\n${wrapUntrusted('pr-title', n.title)}`);
   if (n.description) {
     push('pr_description', 'pull_request', `## PR description\n${wrapUntrusted('pr-description', n.description)}`);

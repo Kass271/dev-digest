@@ -416,7 +416,7 @@ export function describePrompt(
     const info: PromptSectionInfo = { ...sizeSection(name, source, text, wrapped, opts.countTokens), ...extra };
     if (opts.verbose) {
       info.sha256 = createHash('sha256').update(text).digest('hex').slice(0, 12);
-      if (PREVIEWABLE.has(name)) info.sample = redactSecrets(text).slice(0, PREVIEW_MAX);
+      if (PREVIEWABLE.has(name)) info.sample = redactSecrets(text.slice(0, PREVIEW_MAX * 2)).slice(0, PREVIEW_MAX);
     }
     out.push(info);
   };

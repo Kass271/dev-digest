@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Finding, Review } from '@devdigest/shared';
-import { reduceReviews } from '../src/review/reduce.js';
+import { charsPerFile, reduceReviews, sliceDiff } from '../src/review/reduce.js';
+import { MockGitClient } from '../../server/src/adapters/mocks.js';
 
 function finding(id: string): Finding {
   return {
@@ -58,5 +59,14 @@ describe('reduceReviews', () => {
   it('does not dedupe identical findings across partials', () => {
     const dup = finding('same');
     expect(reduceReviews([partial({ findings: [dup] }), partial({ findings: [dup] })]).findings).toHaveLength(2);
+  });
+});
+
+describe('charsPerFile', () => {
+  it('matches sliceDiff(diff, path).length for every file, from one pass', async () => {
+    const diff = await new MockGitClient().diff();
+    const m = charsPerFile(diff);
+    expect(diff.files.length).toBeGreaterThan(0);
+    for (const f of diff.files) expect(m.get(f.path)).toBe(sliceDiff(diff, f.path).length);
   });
 });

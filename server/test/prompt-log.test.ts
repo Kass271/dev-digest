@@ -154,6 +154,10 @@ describe('startup warning when PROMPT_LOG_VERBOSE is ignored', () => {
     expect(warns).toHaveLength(1);
     expect(warns[0]!.msg).toContain('PROMPT_LOG_VERBOSE is ignored');
   });
+  it('builds with a logStream in development (stream wins over the pretty transport)', async () => {
+    const lines = await run({ NODE_ENV: 'development' });
+    expect(Array.isArray(lines)).toBe(true);
+  });
   it('logs no warning when the flag is unset', async () => {
     const lines = await run({ NODE_ENV: 'test' });
     expect(lines.some((l) => String(l.msg).includes('PROMPT_LOG_VERBOSE'))).toBe(false);

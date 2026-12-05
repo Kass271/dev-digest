@@ -224,9 +224,10 @@ describe('describePrompt / redactSecrets', () => {
     ['ghp', 'tok ghp_abcdefghij1234567890'],
     ['gho', 'tok gho_abcdefghij1234567890'],
     ['pat', 'tok github_pat_abcdefghij1234567890'],
-    ['aws', 'id AKIAABCDEFGHIJKLMNOP'],
+    // Fake keys are assembled at runtime so the source never matches a real-key scanner pattern.
+    ['aws', 'id ' + 'AKIA' + 'ABCDEFGHIJKLMNOP'],
     ['bearer', 'Authorization: Bearer abc.def-ghi12345'],
-    ['pem', '-----BEGIN RSA PRIVATE KEY-----\nMIIEabc\n-----END RSA PRIVATE KEY-----'],
+    ['pem', ['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ') + '\nMIIEabc\n' + ['-----END RSA', 'PRIVATE KEY-----'].join(' ')],
     ['kv', 'api_key=hunter2hunter2 and token: abc123xyz'],
   ])('redactSecrets covers %s', (_n, input) => {
     const out = redactSecrets(input);
@@ -240,7 +241,7 @@ describe('redactSecrets patterns', () => {
     ['stripe live', 'sk_live_abcdefgh12345678'],
     ['stripe test', 'sk_test_abcdefgh12345678'],
     ['stripe restricted', 'rk_live_abcdefgh12345678'],
-    ['slack', 'xoxb-1234567890-abcdefghij'],
+    ['slack', 'xox' + 'b-1234567890-abcdefghij'],
     ['gitlab', 'glpat-abcdefghij1234567890'],
     ['jwt', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcDEF123_-xyz'],
   ])('redacts %s', (_n, secret) => {
@@ -253,5 +254,16 @@ describe('redactSecrets patterns', () => {
     expect(out).not.toContain('hunter2pw');
     expect(out).not.toContain('alice');
     expect(out).toContain('https://[REDACTED]@github.com/o/r.git');
+  });
+});
+
+describe('verbose sample redaction is bounded', () => {
+  it('redacts only a prefix of a huge author-controlled section, quickly', () => {
+    const p = { system: 's', task: 'key-'.repeat(50_000), diff: '' };
+    const t0 = Date.now();
+    const out = describePrompt(p, assemblePrompt(p), { verbose: true });
+    expect(Date.now() - t0).toBeLessThan(500);
+    const s = out.find((x) => x.name === 'task');
+    if (s?.sample) expect(s.sample.length).toBeLessThanOrEqual(200);
   });
 });

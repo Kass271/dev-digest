@@ -231,6 +231,16 @@ describe('reviewPullRequest (engine)', () => {
       expect(JSON.stringify(events)).not.toContain('prompt.assembled');
     });
 
+    it('a throwing onPrompt never fails the review (logging is a side channel)', async () => {
+      const diff = await new MockGitClient().diff();
+      const llm = new MockLLMProvider('openai', { structured: fixture });
+      const out = await reviewPullRequest({
+        systemPrompt: 's', model: 'm', diff, llm, strategy: 'single-pass',
+        promptLog: { onPrompt: () => { throw new Error('logger down'); } },
+      });
+      expect(out.review).toBeDefined();
+    });
+
     it('does nothing without onPrompt', async () => {
       const diff = await new MockGitClient().diff();
       const llm = new MockLLMProvider('openai', { structured: fixture });

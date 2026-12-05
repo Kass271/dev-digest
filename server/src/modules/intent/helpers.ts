@@ -109,7 +109,6 @@ export function sanitizeUrl(raw: string): string | null {
   }
 }
 
-/** Normalize a relative doc path; null when it escapes the repo or has a bad extension. */
 /**
  * Path part of `blob/<ref>/<path>` segments: strips the PR's own branch when the
  * URL starts with it (branch names may contain `/`), else one ref segment.
@@ -126,11 +125,14 @@ export function blobPath(refAndPath: string[], branch?: string): string {
   return refAndPath.slice(1).join('/');
 }
 
+/** Normalize a relative doc path; null when it escapes the repo, has a bad extension or carries control or markup characters. */
 export function normalizeDocPath(path: string): string | null {
   let p = path.trim();
   while (p.startsWith('./')) p = p.slice(2);
   if (p.length === 0 || p.length > MAX_REF_CHARS) return null;
   if (p.startsWith('/') || p.startsWith('~') || p.includes('\0') || p.includes('\\')) return null;
+  // Paths reach the prompt as source ids: no control characters or markup.
+  if (/[\u0000-\u001f\u007f<>]/.test(p)) return null;
   const segs = p.split('/');
   if (segs.some((s) => s === '..' || s === '.' || s === '')) return null;
   const ext = p.slice(p.lastIndexOf('.') + 1).toLowerCase();
@@ -167,8 +169,7 @@ export function scoreDoc(path: string, hint: Set<string>): number {
  * Extract issue refs, doc paths and unresolved refs from one text. Only same-repo
  * issues and docs are returned as fetchable; everything else is recorded, never fetched.
  * Counts above MAX_ISSUES / MAX_DOCS become `over_limit`.
- */
-/**
+ *
  * `branch` (the PR's head branch) lets a same-repo `blob/<branch>/<path>` link
  * whose branch contains `/` (e.g. `feature/x`) resolve to the right path; any
  * other ref is assumed to be one segment (a SHA, tag or slash-free branch).
@@ -338,9 +339,9 @@ export function normalizeInputs(raw: RawIntentInputs): NormalizedIntentInputs {
       .map((c) => cap(firstLine(c).trim(), MAX_COMMIT_LINE_CHARS))
       .filter((c) => c.length > 0),
     files: raw.files
-      .slice(0, MAX_FILES)
       .map((f) => ({ path: f.path, additions: f.additions, deletions: f.deletions }))
-      .sort((a, b) => a.path.localeCompare(b.path)),
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .slice(0, MAX_FILES),
     issues: [...raw.issues]
       .sort((a, b) => a.number - b.number)
       .slice(0, MAX_ISSUES)
