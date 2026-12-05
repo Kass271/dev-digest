@@ -70,6 +70,16 @@ describe('extractRefs', () => {
     const same = extractRefs('https://github.com/Acme/App/blob/feat-x/docs/plan.md#L3', repo);
     expect(same.docs).toEqual(['docs/plan.md']);
   });
+
+  it('blob links on the PR branch with a slash in its name resolve the right path', () => {
+    const url = 'https://github.com/acme/app/blob/feature/x/docs/p.md';
+    expect(extractRefs(url, repo, 'feature/x').docs).toEqual(['docs/p.md']);
+    // without the branch (or a different one) the ref is one segment, as before
+    expect(extractRefs(url, repo).docs).toEqual(['x/docs/p.md']);
+    expect(extractRefs(url, repo, 'other/y').docs).toEqual(['x/docs/p.md']);
+    // collectRefs passes the PR branch through
+    expect(collectRefs({ title: 't', body: url, branch: 'feature/x' }, repo).docs).toEqual(['docs/p.md']);
+  });
   it('finds relative doc paths, strips ./, rejects traversal and absolute paths', () => {
     const r = extractRefs('See docs/plan.md and ./Specs/x.md, not ../secret.md or /etc/a.md or ~/h.md', repo);
     expect(r.docs).toEqual(['docs/plan.md', 'Specs/x.md']);

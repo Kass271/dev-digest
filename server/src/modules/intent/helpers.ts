@@ -110,6 +110,22 @@ export function sanitizeUrl(raw: string): string | null {
 }
 
 /** Normalize a relative doc path; null when it escapes the repo or has a bad extension. */
+/**
+ * Path part of `blob/<ref>/<path>` segments: strips the PR's own branch when the
+ * URL starts with it (branch names may contain `/`), else one ref segment.
+ */
+export function blobPath(refAndPath: string[], branch?: string): string {
+  const bSegs = branch ? branch.split('/').filter(Boolean) : [];
+  if (
+    bSegs.length > 1 &&
+    refAndPath.length > bSegs.length &&
+    bSegs.every((b, i) => decodeSafe(refAndPath[i]!) === b)
+  ) {
+    return refAndPath.slice(bSegs.length).join('/');
+  }
+  return refAndPath.slice(1).join('/');
+}
+
 export function normalizeDocPath(path: string): string | null {
   let p = path.trim();
   while (p.startsWith('./')) p = p.slice(2);
@@ -133,7 +149,12 @@ function trimUrlTail(u: string): string {
  * issues and docs are returned as fetchable; everything else is recorded, never fetched.
  * Counts above MAX_ISSUES / MAX_DOCS become `over_limit`.
  */
-export function extractRefs(text: string, repo: RepoSlug): ExtractedRefs {
+/**
+ * `branch` (the PR's head branch) lets a same-repo `blob/<branch>/<path>` link
+ * whose branch contains `/` (e.g. `feature/x`) resolve to the right path; any
+ * other ref is assumed to be one segment (a SHA, tag or slash-free branch).
+ */
+export function extractRefs(text: string, repo: RepoSlug, branch?: string): ExtractedRefs {
   const issues: number[] = [];
   const docs: string[] = [];
   const unresolved: UnresolvedRef[] = [];
@@ -165,8 +186,9 @@ export function extractRefs(text: string, repo: RepoSlug): ExtractedRefs {
       if (owner && name && sameName(owner, repo.owner) && sameName(name, repo.name)) {
         if (kind === 'issues' && seg[3] && /^\d{1,7}$/.test(seg[3])) addIssue(Number(seg[3]));
         else if (kind === 'blob' && seg.length >= 5) {
-          // seg[3] is the URL's own ref; docs are always read at the PR head SHA.
-          addDoc(normalizeDocPath(decodeSafe(seg.slice(4).join('/'))));
+          // seg[3..] = <ref>/<path>; docs are always read at the PR head SHA, so
+          // the ref only matters for where the path starts.
+          addDoc(normalizeDocPath(decodeSafe(blobPath(seg.slice(3), branch))));
         }
       } else if (owner && name) {
         addUnresolved('cross_repo', `${owner}/${name}`);
@@ -220,8 +242,8 @@ export function collectRefs(
   input: { title: string; body: string | null; branch: string },
   repo: RepoSlug,
 ): ExtractedRefs {
-  const body = extractRefs(stripHtmlComments(input.body ?? ''), repo);
-  const head = extractRefs(`${input.title}\n${input.branch}`, repo);
+  const body = extractRefs(stripHtmlComments(input.body ?? ''), repo, input.branch);
+  const head = extractRefs(`${input.title}\n${input.branch}`, repo, input.branch);
   const issues = [...new Set([...body.issues, ...head.issues])];
   const unresolved = [...body.unresolved];
   for (const u of head.unresolved) {

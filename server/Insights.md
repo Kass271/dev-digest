@@ -173,3 +173,9 @@
 - **Refers to:** "2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex"
 - **Update:** new evidence
 - **Evidence:** Architecture re-review of the part-2 fix: the moved `intent: derived` log had no hermetic test and the `ForReviewResult.promptIntent` doc still described the removed rule. Added `deriveForPull logs ids/counts/model/cost only…` in `server/test/intent-service.test.ts` (asserts exact log keys, miss→hit, no summary text) and reworded the comment in `service.ts`. Part 3 (regex error classification) remains open.
+
+### 2026-12-05 - Follow-up: Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted"
+- **Update:** fixed
+- **Evidence:** Blob-ref part partly fixed: `blobPath` in `server/src/modules/intent/helpers.ts` strips the PR's own head branch (slashes allowed) before the path; `collectRefs` passes `branch` to `extractRefs`. Links to OTHER slash-containing branches are still read as a one-segment ref (would need GitHub ref lookups). Test `blob links on the PR branch with a slash…` in `server/test/intent-helpers.test.ts`. `github_error` still never emitted.
