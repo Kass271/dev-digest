@@ -37,6 +37,10 @@ const EnvSchema = z.object({
   WEB_PORT: z.coerce.number().int().default(3000),
   DEVDIGEST_CLONE_DIR: z.string().optional(),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Verbose prompt logging (hashes, diff stats, redacted previews of low-risk
+  // sections). Honoured ONLY when NODE_ENV=development is set explicitly
+  // (unset counts as not-development); ignored elsewhere.
+  PROMPT_LOG_VERBOSE: z.string().optional(),
   // `.env` (and .env.example) ship `LOG_LEVEL=` empty; an empty string is not a
   // valid enum member, so coerce '' → undefined to fall through to the default.
   LOG_LEVEL: z.preprocess(
@@ -75,6 +79,10 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Effective verbose prompt logging: flag AND NODE_ENV explicitly 'development' in the raw env. */
+  promptLogVerbose: boolean;
+  /** True when PROMPT_LOG_VERBOSE was set but ignored (not development). */
+  promptLogVerboseIgnored: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -82,6 +90,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const cloneDirRaw =
     parsed.DEVDIGEST_CLONE_DIR ?? join(homedir(), '.devdigest', 'workspace');
   const cloneDir = isAbsolute(cloneDirRaw) ? cloneDirRaw : resolve(process.cwd(), cloneDirRaw);
+  const verboseFlag = parsed.PROMPT_LOG_VERBOSE === 'true';
+  // The zod default makes an unset NODE_ENV look like 'development'; verbose
+  // logging must be an explicit opt-in, so check the raw env.
+  const explicitDev = env.NODE_ENV === 'development';
   return {
     databaseUrl: parsed.DATABASE_URL,
     apiPort: parsed.API_PORT,
@@ -104,5 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    promptLogVerbose: verboseFlag && explicitDev,
+    promptLogVerboseIgnored: verboseFlag && !explicitDev,
   };
 }

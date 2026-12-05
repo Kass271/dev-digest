@@ -7,9 +7,15 @@ import type {
   UnifiedDiff,
 } from '@devdigest/shared';
 import { Review as ReviewSchema } from '@devdigest/shared';
-import { assemblePrompt, type SkillInput } from '../prompt.js';
+import {
+  assemblePrompt,
+  describePrompt,
+  type PromptIntent,
+  type PromptSectionInfo,
+  type SkillInput,
+} from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
-import { reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
+import { charsPerFile, reduceReviews, scoreFromFindings, sliceDiff } from './reduce.js';
 
 /**
  * reviewPullRequest — the review engine entry point.
@@ -39,6 +45,14 @@ export interface ReviewEvent {
   kind: RunEventKind;
   msg: string;
   data?: unknown;
+}
+
+/** One prompt-log record: which call (mode/chunk) and its content-free sections. */
+export interface PromptLogRecord {
+  model: string;
+  mode: ReviewMode;
+  chunk: string;
+  sections: PromptSectionInfo[];
 }
 
 export interface ReviewInput {
@@ -76,6 +90,12 @@ export interface ReviewInput {
   /** PR author's description/body (untrusted; truncated + delimiter-wrapped in
       the prompt). Empty/undefined → section omitted. */
   prDescription?: string;
+  /**
+   * Derived PR intent (untrusted hint; see `PromptIntent`). Adds a `## PR intent`
+   * section + scope rules. It NEVER affects grounding, score or verdict. Absent →
+   * the prompt is unchanged and every finding's `outside_intent` is nulled.
+   */
+  intent?: PromptIntent;
   /** Task framing line, e.g. "Review PR #482 …". */
   task?: string;
   /** Override the structured-output retry budget. */
@@ -87,6 +107,17 @@ export interface ReviewInput {
    * review group into one session in the OpenRouter dashboard.
    */
   sessionId?: string;
+  /**
+   * Prompt logging. When set with `onPrompt`, it is called once per LLM call
+   * with section metadata only (never text) — a typed side channel, NOT a
+   * progress event. The core reads no env: the caller decides `verbose`
+   * (adds hashes/previews/diff stats — dev only).
+   */
+  promptLog?: {
+    countTokens?: (text: string) => number;
+    verbose?: boolean;
+    onPrompt?: (rec: PromptLogRecord) => void;
+  };
   /** Progress sink. */
   onEvent?: (e: ReviewEvent) => void;
   /**
@@ -144,6 +175,7 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
+    intent: input.intent,
     task: input.task,
   };
 
@@ -182,6 +214,14 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     });
   }
 
+  if (whole.assembly.intent) {
+    emit('info', `PR intent attached (confidence: ${input.intent?.confidence_level})`, {
+      event: 'intent.attached',
+      level: input.intent?.confidence_level,
+      chars: whole.assembly.intent.length,
+    });
+  }
+
   emit(
     'info',
     mode === 'map-reduce'
@@ -195,6 +235,8 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   let costUsd: number | null = 0;
   const raws: string[] = [];
 
+  // Per-file char counts for verbose prompt logs, computed once (one pass over the raw diff).
+  let diffChars: Map<string, number> | undefined;
   for (const chunk of chunks) {
     // Cancellation checkpoint — stop before the next (expensive) LLM call.
     input.checkCancelled?.();
@@ -207,6 +249,27 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     );
     const a = assemblePrompt({ ...promptParts, diff: chunk.diffText });
     if (mode === 'single-pass') assembly = a.assembly;
+    if (input.promptLog?.onPrompt) {
+      // Logging is a side channel: a failing logger or tokenizer must never fail the review.
+      try {
+        const chunkFiles =
+          mode === 'map-reduce' ? input.diff.files.filter((f) => f.path === chunk.label) : input.diff.files;
+        const sections = describePrompt({ ...promptParts, diff: chunk.diffText }, a, {
+          ...(input.promptLog.countTokens ? { countTokens: input.promptLog.countTokens } : {}),
+          ...(input.promptLog.verbose ? { verbose: true } : {}),
+          diffFileCount: chunkFiles.length,
+          diffFiles: (input.promptLog.verbose ? chunkFiles : []).map((f) => ({
+            path: f.path,
+            additions: f.additions,
+            deletions: f.deletions,
+            chars: mode === 'map-reduce' ? chunk.diffText.length : (diffChars ??= charsPerFile(input.diff)).get(f.path) ?? 0,
+          })),
+        });
+        input.promptLog.onPrompt({ model: input.model, mode, chunk: chunk.label, sections });
+      } catch {
+        emit('info', 'Prompt log unavailable for this call');
+      }
+    }
     const res = await input.llm.completeStructured<Review>({
       model: input.model,
       schema: ReviewSchema,
@@ -240,8 +303,14 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
   // Score is derived from the findings that SURVIVED grounding (not the model's
   // self-reported number, and not the pre-grounding set) so the score, the
   // findings list, and the deterministic event always agree.
+  // `outside_intent` is a label only. Without an intent the model had nothing to
+  // compare against, so any label it invented is discarded (null). Severity, score
+  // and verdict are untouched either way.
+  const kept = whole.assembly.intent
+    ? ground.kept
+    : ground.kept.map((f) => ({ ...f, outside_intent: null }));
   return {
-    review: { ...merged, findings: ground.kept, score: scoreFromFindings(ground.kept) },
+    review: { ...merged, findings: kept, score: scoreFromFindings(kept) },
     grounding,
     dropped: ground.dropped,
     mode,

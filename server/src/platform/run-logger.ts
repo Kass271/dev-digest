@@ -20,13 +20,15 @@ import type { RunBus } from './sse.js';
 /** Minimal pino-compatible logger: (obj, msg). Optional stdout mirror. */
 export type PinoLike = {
   info: (obj: unknown, msg?: string) => void;
+  /** pino child loggers carry request bindings (reqId). */
+  bindings?: () => Record<string, unknown>;
   warn: (obj: unknown, msg?: string) => void;
   error: (obj: unknown, msg?: string) => void;
   debug: (obj: unknown, msg?: string) => void;
 };
 
 /** Which stdout level a run-event kind mirrors to. */
-const LEVEL: Record<RunEventKind, keyof PinoLike> = {
+const LEVEL: Record<RunEventKind, 'info' | 'warn' | 'error' | 'debug'> = {
   info: 'info',
   tool: 'debug',
   result: 'info',
@@ -50,6 +52,14 @@ export class RunLogger {
   event(kind: RunEventKind, msg: string, data?: unknown): void {
     for (const runId of this.runIds) this.bus.publish(runId, kind, msg, data);
     this.base?.[LEVEL[kind]]({ ...this.ctx, runIds: this.runIds, kind, ...(data !== undefined ? { data } : {}) }, msg);
+  }
+
+  /**
+   * Pino-ONLY record (no SSE, no run trace, no event buffer). For operational
+   * metadata that must never reach the Live Log, e.g. `prompt.assembled`.
+   */
+  record(level: 'info' | 'debug', data: Record<string, unknown>, msg: string): void {
+    this.base?.[level]({ ...this.ctx, ...data }, msg);
   }
 
   info(msg: string, data?: unknown): void {

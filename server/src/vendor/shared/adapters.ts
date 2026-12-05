@@ -140,6 +140,14 @@ export interface CommitFilesPayload {
   files: CommitFile[];
 }
 
+/** A text file read from a repo at a ref (GitHub contents API). */
+export interface RepoFile {
+  path: string;
+  content: string;
+  size: number;
+  sha: string;
+}
+
 export interface GitHubClient {
   listPullRequests(repo: RepoRef): Promise<PrMeta[]>;
   getPullRequest(repo: RepoRef, n: number): Promise<PrDetail>;
@@ -162,6 +170,13 @@ export interface GitHubClient {
   /** The open PR whose head is `branch`, if any (so re-publish reuses it). */
   findOpenPr(repo: RepoRef, branch: string): Promise<{ url: string } | null>;
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
+  /**
+   * Read ONE text file of `repo` at `ref` (contents API). Null for 404, a non-file,
+   * a file above the adapter's hard safety cap, or binary content. A large file below
+   * that cap comes back with its `size` and empty `content` (callers apply their size policy). Deliberately (repo, path, ref) only —
+   * no arbitrary URL, so it can never be pointed at another host.
+   */
+  getFileContent(repo: RepoRef, path: string, ref: string): Promise<RepoFile | null>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
 }

@@ -125,3 +125,165 @@
 - **Refers to:** "2026-12-01 - Run events/cancel/trace and repo-intel state/resync are not workspace-scoped"
 - **Update:** new evidence
 - **Evidence:** The **trace** part is fixed: `GET /runs/:id/trace` passes `workspaceId` and `getRunTrace` joins `run_traces` to `agent_runs.workspace_id`, on `feat/skills` and on `feature/run-cost` (`ced846a`, cross-workspace 404 test in `test/cost.it.test.ts`). Events/cancel (`cancelRunIfRunning`) and repo-intel are still unscoped. `.claude/skills/pr-self-review/baseline.json:9` still says "trace not workspace-scoped", so the baseline would now excuse a NEW unscoped trace query; narrow that note to events/cancel when the baseline is next edited by a person.
+
+### 2026-12-04 - Run-cost code puts business rules in the reviews repositories
+- **Category:** Improvement
+- **Where:** `server/src/modules/reviews/repository/run.repo.ts:203-205`, `server/src/modules/reviews/repository/review.repo.ts:235-242`, `server/src/modules/pulls/routes.ts:27`
+- **Evidence:** `getRunTrace` fills `stats.cost_usd` for old traces in the repository and casts `row.trace as RunTrace` without validation; onion-architecture SKILL.md:68 names "fall back for old traces" as the service's call. `prListSummaries` counts, ranks (`SEVERITY_RANK` + confidence) and caps previews in the repository while `ReviewService.prListSummaries` only passes through. `new ReviewService(container)` is built in 3 places (`app.ts:82`, `pulls/routes.ts:27`, `reviews/routes.ts:22`). Found by the architecture-reviewer agent on merged PR #1 and checked against the code; PR #1 had passed pr-self-review.
+- **Suggestion:** Repositories return raw rows (`{ trace, costUsd }`, latest review + findings); move the trace fallback into `ReviewService.getRunTrace` with `RunTrace.safeParse`, and the count/rank/cap into a pure helper with a unit test; expose a `container.reviews` getter.
+
+### 2026-12-04 - Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/helpers.ts` (blob ref parsing), `server/src/modules/intent/service.ts` (`IntentFailureReason`, `forReview`)
+- **Evidence:** A `github.com/<o>/<r>/blob/<ref>/<path>` link is parsed assuming the ref is ONE segment, so `blob/feature/x/docs/p.md` fetches path `x/docs/p.md` (doc_unavailable instead of the doc). `github_error` is in the reason enum and the plan's logging spec but GitHub failures degrade to DB/unresolved refs, so it is never emitted. `forReview` takes `(workspaceId, prId, diffFiles, log)`, not the plan's `(ws, pull, repo, diff, log)`; the service reloads the pull via `loadPullContext`.
+- **Suggestion:** Resolve slash-containing refs (try progressively longer ref prefixes, or drop the ref and use the head SHA with the longest `docs/`-like suffix); remove `github_error` or emit it; keep the spec's signature note.
+
+### 2026-12-04 - POST with an empty body arrives as null under fastify-type-provider-zod
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/routes.ts` (POST `/pulls/:id/intent`)
+- **Evidence:** `body: IntentDeriveRequest.optional()` returned 422 "Expected object, received null" for a bodyless POST (integration test); `.nullish()` fixes it. Unit tests via mocks never hit this.
+- **Suggestion:** Use `.nullish()` for any optional route body, and cover the bodyless call in an `app.inject` test.
+
+### 2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:11`, `server/src/modules/intent/repository.ts:95`, `server/src/adapters/github/contents.ts:16`, `server/src/modules/intent/service.ts:320`
+- **Evidence:** Architecture-reviewer agent on the uncommitted Intent Layer change, re-checked with grep: run-executor imports `toPromptIntent` from `../intent/helpers.js` (onion §10 cross-module internals); `IntentRepository.upsert(prId, v)` takes no `workspaceId` while the file header claims every method checks ownership via `pull_requests` (safe only because `IntentService.derive` calls `loadPullContext` first); `toRepoFile` returns null above 100 KB, so with the real adapter `service.ts:320`'s `doc_too_large` branch is unreachable and oversize docs show as `doc_unavailable` — only `MockGitHubClient` (no size cap) exercises it.
+- **Suggestion:** Return `promptIntent` from `IntentService.forReview` and drop the helpers import; give `upsert` a `workspaceId` scoped like `setHeadSha`; keep the size rule in the service (adapter returns `size`, only a hard safety cap above the domain limit). Add a follow-up here when fixed.
+
+### 2026-12-04 - Follow-up: 2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** fixed
+- **Evidence:** `ForReviewResult.promptIntent` now computed in `intent/service.ts` (executor no longer imports `intent/helpers`); `IntentStore.upsert(workspaceId, prId, v)` checks `pull_requests.workspace_id`; `toRepoFile` returns oversize files with `size` and empty content up to a 1 MB hard cap, and `service.ts` alone classifies `doc_too_large`. Covered by `test/intent-service.test.ts` and `test/github-contents.test.ts`.
+
+### 2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Where:** `server/src/modules/intent/helpers.ts:522`, `reviewer-core/src/prompt.ts:161`, `server/src/modules/intent/routes.ts:31-53`, `server/src/modules/intent/service.ts:88-93`
+- **Evidence:** Architecture-reviewer on commit 8366c58, quotes re-checked: `toPromptIntent` returns null for `confidence_level === 'none'` and reviewer-core `renderIntent` repeats the same check (rule in two rings, see reviewer-core/Insights.md); the POST handler builds a 10-field `req.log.info` so `deriveForPull` returns `{response, latencyMs}` only for logging (introduced by fix round 1, AC5); `isTimeout`/`isSchema` regex-match vendor `err.message` to pick `timeout|schema_error|llm_error`, so a provider rewording changes the trace reason.
+- **Suggestion:** Keep the "none" rule only in reviewer-core and make `toPromptIntent` a plain mapper; log inside `IntentService.deriveForPull` and return `PrIntentResponse`; have LLM adapters throw typed errors (`kind: 'timeout'|'schema'`) and map on the type.
+
+### 2026-12-05 - Follow-up: Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex"
+- **Update:** fixed
+- **Evidence:** Parts 1 and 2 fixed: `toPromptIntent` is now a plain mapper (null only without a record; reviewer-core `renderIntent` alone omits level 'none'); `deriveForPull(ws, prId, force, log?)` logs and returns `PrIntentResponse`, the POST handler is a single service call. Part 3 (regex error classification in `service.ts:88-93`) still present — deferred, needs typed errors from the LLM port. server 306, client 199, reviewer-core 53 tests pass; typechecks clean.
+
+### 2026-12-05 - Follow-up: Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent layer: duplicated "level none" prompt rule, route builds the log, errors classified by message regex"
+- **Update:** new evidence
+- **Evidence:** Architecture re-review of the part-2 fix: the moved `intent: derived` log had no hermetic test and the `ForReviewResult.promptIntent` doc still described the removed rule. Added `deriveForPull logs ids/counts/model/cost only…` in `server/test/intent-service.test.ts` (asserts exact log keys, miss→hit, no summary text) and reworded the comment in `service.ts`. Part 3 (regex error classification) remains open.
+
+### 2026-12-05 - Follow-up: Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: blob-URL ref is one segment, forReview takes prId, github_error never emitted"
+- **Update:** fixed
+- **Evidence:** Blob-ref part partly fixed: `blobPath` in `server/src/modules/intent/helpers.ts` strips the PR's own head branch (slashes allowed) before the path; `collectRefs` passes `branch` to `extractRefs`. Links to OTHER slash-containing branches are still read as a one-segment ref (would need GitHub ref lookups). Test `blob links on the PR branch with a slash…` in `server/test/intent-helpers.test.ts`. `github_error` still never emitted.
+
+### 2026-12-05 - Intent model resolution re-implements resolveFeatureModel in the container
+- **Category:** Improvement
+- **Where:** `server/src/platform/container.ts:126-128`, `server/src/modules/settings/feature-models.ts:51-57`
+- **Evidence:** `resolveModel` in the intent wiring is `(await getFeatureModelOverride(this, ws, 'review_intent')) ?? defaultFeatureModel('review_intent')`, the same override-else-default rule `resolveFeatureModel` already implements. Found by the new-flow architecture review of 8366c58 (2026-12-05), re-checked by reading both files.
+- **Suggestion:** `resolveModel: (ws) => resolveFeatureModel(this, ws, 'review_intent')`, so every system-LLM feature resolves its model through one function.
+
+### 2026-12-05 - Follow-up: Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** disagree
+- **Evidence:** The size-limit part is only half fixed: `doc_too_large` is now decided in the service, but `adapters/github/contents.ts:4` `MAX_FILE_BYTES = 100_000` still drops content above 100 KB while `intent/constants.ts:16` `MAX_DOC_RAW_BYTES = 100_000` is the service limit. Raising only the service limit would accept docs between the two limits as `linked_doc` sources with empty content. Suggest: adapter drops content only above `HARD_FILE_CAP_BYTES`, or the service treats `size > 0 && content === ''` as `doc_too_large`.
+
+### 2026-12-05 - Follow-up: Intent model resolution re-implements resolveFeatureModel in the container
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Intent model resolution re-implements resolveFeatureModel in the container"
+- **Update:** fixed
+- **Evidence:** `container.ts` intent wiring is now `resolveModel: (ws) => resolveFeatureModel(this, ws, 'review_intent')`; `intent.it.test.ts` (a) still asserts the Settings override is the model called. Server 308 tests pass.
+
+### 2026-12-05 - Follow-up: Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated
+- **Category:** Problem
+- **Refers to:** "2026-12-04 - Intent layer: executor imports intent helpers, upsert lacks workspaceId, doc size limit duplicated"
+- **Update:** fixed
+- **Evidence:** `MAX_FILE_BYTES` removed from `adapters/github/contents.ts`; `toRepoFile` now withholds content only above `HARD_FILE_CAP_BYTES` (1 MB), so `intent/constants.ts` `MAX_DOC_RAW_BYTES` is the single doc limit. `intent-service.test.ts` sends a real 150 KB file through `toRepoFile` and expects `doc_too_large`.
+
+### 2026-12-05 - run_traces.prompt_assembly keeps full prompt text while logs are content-free
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts` (`prompt_assembly: outcome.assembly`), `server/src/app.ts` (`LOG_REDACT_PATHS`)
+- **Evidence:** `prompt.assembled` records (pino) carry sizes only, but `saveRunTrace` still stores the whole assembly (system, skills, specs, diff text) in `run_traces`. Also pino redact strips keys named `preview`, `text`, `content`, `body`, `diff` anywhere up to 3 levels deep, so any new log field with those names silently disappears (verbose previews therefore use `sample`).
+- **Suggestion:** Decide separately whether the trace should keep the diff/user text; when adding log fields, avoid the names in `LOG_REDACT_PATHS`.
+
+### 2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Problem
+- **Where:** `server/src/modules/reviews/run-executor.ts:255-258`, `server/src/platform/prompt-log.ts:42`, `reviewer-core/src/prompt.ts:389`
+- **Evidence:** Architecture review of the uncommitted prompt-logging change: the core emits the log record via `emit('tool', …, {event:'prompt.assembled', …})` and the executor detects it by the magic string and casts `e.data` unchecked; it stays out of SSE/Live Log only because this executor filters it, so any other `onEvent` consumer that sets `promptLog` would show it as a normal tool event. `sizedSection` (server, chars/4) duplicates the core's sizing (injected tokenizer), so `totalTokens` differs in meaning between review and intent/conventions records. See reviewer-core/Insights.md.
+- **Suggestion:** Typed `ReviewInput.promptLog.onPrompt(record)` callback instead of `emit`; one exported sizing helper in reviewer-core used by intent/conventions with `container.tokenizer.count` where available.
+
+### 2026-12-05 - Follow-up: prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice"
+- **Update:** fixed
+- **Evidence:** `ReviewInput.promptLog.onPrompt(PromptLogRecord)` replaces the emit (reviewer-core/src/review/run.ts); `sizeSection` is exported from reviewer-core and used by describePrompt, intent and conventions (tokenizer wired via container). Verbose now needs NODE_ENV explicitly `development` in the raw env (zod default had made unset look like dev). Tests pass in both packages.
+
+### 2026-12-05 - Dev-mode pino-pretty transport and the test logStream cannot be combined
+- **Category:** Problem
+- **Where:** `server/src/app.ts:78-82` (`BuildAppOptions.logStream`, `transport: pino-pretty` when development)
+- **Evidence:** While adding the verbose prompt-log test (fix round F6), a `NODE_ENV=development` app with a custom `logStream` could not capture output: pino rejects a `stream` together with a `transport`. The test therefore builds a `NODE_ENV=test` config and sets `promptLogVerbose` directly, so the development-only gate is covered by `loadConfig` unit tests, not by an end-to-end dev-mode app test.
+- **Suggestion:** When `logStream` is given, skip the pretty transport (stream wins), so dev-mode logging can be tested end to end; until then, test dev-only logging paths via config overrides.
+
+### 2026-12-05 - Intent output language is not pinned; the cheap model answered in Chinese
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/prompt.ts` (system prompt has no language rule), `pr_intent` row of PR #482 in the dev DB
+- **Evidence:** A forced re-derive of seeded PR #482 via `deepseek/deepseek-v4-flash` on 2026-12-05 stored summary, in_scope and evidence in Chinese ("添加速率限制到公共API端点…") although title and body are English; the same PR derived in English earlier. `grep -i "english\|language" src/modules/intent/prompt.ts` → no match. The Intent card and the review prompt then carry Chinese text.
+- **Suggestion:** Add "Write every field in the language of the PR title/description (default English)" to the intent system prompt, and a test that the instruction is present.
+
+### 2026-12-05 - MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/helpers.ts:225` (`docs.slice(MAX_DOCS)` → `over_limit`), `server/src/modules/intent/constants.ts:15`
+- **Evidence:** Live derive of Kass271/dev-digest PR #1 (2026-12-05): loaded `reviewer-core/Specs/review-engine.md` and `server/Specs/pr-list-findings.md`, while the feature's own specs `server/Specs/run-cost.md` and `client/Specs/run-cost.md` went to `unresolved_refs` as `over_limit` (10 refs, the `MAX_UNRESOLVED` cap, so a third kept-but-unavailable doc is not visible either). The intent was still accurate because the 8 000-char description carried it.
+- **Suggestion:** Rank doc refs before capping (e.g. `Specs/`/`docs/` paths and names matching the branch or title first, root workflow files last), and surface `over_limit` docs in the Intent card.
+
+### 2026-12-05 - Intent route log uses the key `level`, which overwrites pino's level
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/service.ts:151` (`level: r.confidence_level` inside `log?.info({...}, 'intent: derived')`)
+- **Evidence:** In the dev log the line prints as `USERLVL (…): intent: derived` instead of `INFO`; in JSON output the record's `level` becomes `"high"`, so level filters and aggregators misclassify it.
+- **Suggestion:** Rename the field to `confidenceLevel`.
+
+### 2026-12-05 - Follow-up: A failed background job becomes an unhandled rejection
+- **Category:** Problem
+- **Refers to:** "2026-12-01 - A failed background job becomes an unhandled rejection"
+- **Update:** still present
+- **Evidence:** 2026-12-05: a second API instance (port 3011) refreshing Kass271/dev-digest while the :3001 instance fetched the same clone failed with `cannot lock ref 'refs/remotes/origin/main'` from `adapters/git/simple-git.ts:187` `fetch()`; the GitError was not caught and the process exited (Node v24.21.0). One failed fetch kills the API, including in-flight reviews.
+
+### 2026-12-05 - Follow-up: Intent output language is not pinned; the cheap model answered in Chinese
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - Intent output language is not pinned; the cheap model answered in Chinese"
+- **Update:** fixed
+- **Evidence:** `INTENT_SYSTEM` in `src/modules/intent/prompt.ts` now tells the model to write in the language of the PR title/description (English when unclear); asserted in `test/intent-helpers.test.ts` (buildIntentMessages).
+
+### 2026-12-05 - Follow-up: MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - MAX_DOCS keeps the first 3 linked docs by order of appearance, so a PR's main spec can be dropped"
+- **Update:** fixed
+- **Evidence:** `extractRefs` in `src/modules/intent/helpers.ts` now ranks docs with `scoreDoc` (branch/title token +3, Specs/docs folder +2, root process files -2, stable) before the cap; test with a PR #1-like body keeps both run-cost specs. Surfacing over_limit docs in the Intent card is still open.
+
+### 2026-12-05 - Follow-up: Intent route log uses the key `level`, which overwrites pino's level
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - Intent route log uses the key `level`, which overwrites pino's level"
+- **Update:** fixed
+- **Evidence:** `src/modules/intent/service.ts` log field renamed to `confidenceLevel`; `test/intent-service.test.ts` updated. The run-record `record?.()` payload at service.ts:203 still has `level:` (a record-sink field, not a pino log object; left unchanged). No other `log.*({ level: })` keys found in `src/` (`app.ts:77` is pino config).
+
+### 2026-12-05 - depgraph adapter contains a raw NUL byte, so git and tools treat it as binary
+- **Category:** Problem
+- **Where:** `src/adapters/depgraph/index.ts:93` (edge dedupe key `${from}<NUL>${to}`)
+- **Evidence:** `grep -naP '\x00'` hits only line 93; `file` reports `data`; `git show --numstat` prints `-	-` for it, so its diffs appear as "Binary files differ" (pr-self-review subagents and DevDigest's own diff view cannot see changes), and Claude's Edit/Write refuse the file.
+- **Suggestion:** Write the separator as the escape `\0` (or `'\u0000'`) instead of a literal NUL byte; same runtime key, plain-text file. Required before any edit there (e.g. the Java import graph in `Specs/java-angular-review-support.md`).
+
+### 2026-12-05 - Follow-up: depgraph adapter contains a raw NUL byte, so git and tools treat it as binary
+- **Category:** Problem
+- **Refers to:** "2026-12-05 - depgraph adapter contains a raw NUL byte, so git and tools treat it as binary"
+- **Update:** fixed
+- **Evidence:** Line 93 now reads `${from}\0${to}` (escape, identical runtime key, checked with node); `file` reports UTF-8 text. The fixing diff itself still shows as binary (old blob had the NUL); later diffs are text. `pnpm typecheck` clean; `pnpm test` 327/328, the one failure `test/cost.it.test.ts` passed on rerun (testcontainers flake, unrelated).
+
+### 2026-12-05 - Review re-derives the intent the route derived a minute earlier (file list differs)
+- **Category:** Problem
+- **Where:** `server/src/modules/intent/service.ts:345-356` (`files = diffFiles ?? ctx.files`, replaced by GitHub's `d.files` only when no `diffFiles`), `server/src/modules/reviews/run-executor.ts:112` (`forReview(..., diff.files, ...)`)
+- **Evidence:** Live on Kass271/dev-digest PR #1 (2026-12-05, same head SHA): `POST /pulls/:id/intent` logged a `prompt.assembled` intent record with 7,996 tokens; the review started right after logged a second intent record with 7,917 tokens and a paid derive (about $0.0005) instead of a cache hit. The route builds the file list from GitHub's PR files, the review from the local git diff; the lists differ, so `input_hash` differs. Exact differing entries were not traced.
+- **Suggestion:** Hash a file list from one source (or leave files out of `input_hash` and key on head SHA + text inputs), and add a test that route-derive followed by `forReview` on the same head is a cache hit.

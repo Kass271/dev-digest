@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { startPg, dockerAvailable, type PgFixture } from './helpers/pg.js';
 import { waitForPrRuns } from './helpers/runs.js';
+import { intentMock } from './helpers/intent.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
@@ -104,7 +105,7 @@ d('Run cost (Testcontainers pg)', () => {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
         // MockLLMProvider reports costUsd: 0.001 per call
-        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }) },
+        llm: { openai: new MockLLMProvider('openai', { structured: REVIEW_FIXTURE }), openrouter: intentMock() },
       },
     });
   }
@@ -158,7 +159,7 @@ d('Run cost (Testcontainers pg)', () => {
       overrides: {
         embedder: new MockEmbedder(),
         git: new MockGitClient({ diff: DIFF }),
-        llm: { openai: new FailingLLM('openai') },
+        llm: { openai: new FailingLLM('openai'), openrouter: intentMock() },
       },
     });
     const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);

@@ -59,6 +59,8 @@ export const Finding = z.object({
   // Lethal-trifecta variant fields (present only when kind === 'lethal_trifecta')
   trifecta_components: z.array(TrifectaComponent).nullish(),
   evidence: z.array(TrifectaEvidence).nullish(),
+  /** Label only: the finding is unrelated to the PR's stated intent. Never affects severity, score or verdict. */
+  outside_intent: z.boolean().nullish().describe('Set true when the finding is unrelated to the PR intent. A label only; never lowers severity.'),
 });
 export type Finding = z.infer<typeof Finding>;
 

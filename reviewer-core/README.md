@@ -29,7 +29,8 @@ recomputed deterministically from the **surviving** findings, not trusted from t
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
 The engine also accepts optional prompt slots the **later milestones** start
-feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
+feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus an optional
+`intent` (`PromptIntent`: derived PR intent, rendered as a `## PR intent` section wrapped by `wrapUntrusted('pr-intent')`, with an `INTENT_GUARD` added to the system prompt only when present; findings may carry `outside_intent`, a label that never affects severity, score or verdict), a
 `reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.
 In the starter the server passes only the diff, system prompt, and repo map; the
 extra slots are omitted, so `assemblePrompt` simply leaves those sections out.

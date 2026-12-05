@@ -77,3 +77,45 @@
 - **Where:** `reviewer-core/test/` (prompt, run, to-review only), `reviewer-core/src/grounding.ts`, `reviewer-core/src/review/reduce.ts`
 - **Evidence:** `grep -l "groundFindings\|reduceReviews\|scoreFromFindings" test/*.ts` returns nothing. The gate is only covered indirectly by `run.test.ts` and by `server/test/grounding.test.ts` (the server's own copy, `server/src/platform/grounding.ts`).
 - **Suggestion:** add `test/grounding.test.ts` (full-file kinds, range edges, file not in diff) and `test/reduce.test.ts` (penalties, clamp at 0, worst verdict), so the core's invariants are tested where they live.
+
+### 2026-12-05 - "Intent level none → omit from prompt" is decided in both core and server
+- **Category:** Improvement
+- **Where:** `reviewer-core/src/prompt.ts:161`, `server/src/modules/intent/helpers.ts:522`
+- **Evidence:** `renderIntent` returns undefined for `confidence_level === 'none'` and the server's `toPromptIntent` already returns null for the same case (architecture review of commit 8366c58); the two copies agree today but can drift (see server/Insights.md 2026-12-05 entry).
+- **Suggestion:** Core owns prompt policy: keep the check only in `renderIntent` and have the server pass the mapped intent unconditionally.
+
+### 2026-12-05 - Follow-up: "Intent level none → omit from prompt" is decided in both core and server
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - "Intent level none → omit from prompt" is decided in both core and server"
+- **Update:** fixed
+- **Evidence:** The server's `toPromptIntent` no longer checks the level; `renderIntent` (`reviewer-core/src/prompt.ts:161`) is the only place the rule lives, covered by `reviewer-core/test/prompt.test.ts:87`.
+
+### 2026-12-05 - prompt.ts now imports node:crypto for verbose section hashes
+- **Category:** Problem
+- **Where:** `reviewer-core/src/prompt.ts` (`describePrompt`, `createHash`)
+- **Evidence:** The verbose prompt description hashes section text with `node:crypto`. It touches no fs/env/network so onion section 9 purity holds, but the CI runner bundle (ncc) and any non-Node consumer now depend on a Node builtin in the prompt module.
+- **Suggestion:** If the core must run outside Node, inject the hash function through `DescribePromptOptions` instead.
+
+### 2026-12-05 - Prompt-log record is sent over the generic onEvent channel
+- **Category:** Problem
+- **Where:** `reviewer-core/src/review/run.ts` (`emit('tool', 'Prompt assembled', {event:'prompt.assembled', …})`), `reviewer-core/src/prompt.ts:389`
+- **Evidence:** `ReviewEvent.data` is `unknown`; the server recognises the record by the string `'prompt.assembled'` and casts it (`server/src/modules/reviews/run-executor.ts:255-258`). Consumers that forward all events (e.g. a CI runner) would surface it as progress output. Section sizing is also re-implemented in `server/src/platform/prompt-log.ts:42` (see server/Insights.md).
+- **Suggestion:** A typed `promptLog.onPrompt` callback in `ReviewInput` and one exported section-sizing helper.
+
+### 2026-12-05 - Follow-up: prompt.assembled travels as an untyped progress event; section sizing exists twice
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - prompt.assembled travels as an untyped progress event; section sizing exists twice"
+- **Update:** fixed
+- **Evidence:** `ReviewInput.promptLog.onPrompt(PromptLogRecord)` replaces the emit (reviewer-core/src/review/run.ts); `sizeSection` is exported from reviewer-core and used by describePrompt, intent and conventions (tokenizer wired via container). Verbose now needs NODE_ENV explicitly `development` in the raw env (zod default had made unset look like dev). Tests pass in both packages.
+
+### 2026-12-05 - Follow-up: Prompt-log record is sent over the generic onEvent channel
+- **Category:** Improvement
+- **Refers to:** "2026-12-05 - Prompt-log record is sent over the generic onEvent channel"
+- **Update:** fixed
+- **Evidence:** replaced by the typed `promptLog.onPrompt(PromptLogRecord)` callback in reviewer-core/src/review/run.ts; the record no longer goes through `onEvent` (run.test.ts asserts no `prompt.assembled` event). The preceding follow-up in this file cites the server-side entry title and can be ignored.
+
+### 2026-12-05 - pr-self-review secret check blocks on fake key fixtures in redactSecrets tests
+- **Category:** Problem
+- **Where:** `reviewer-core/test/prompt.test.ts:227,229,243`, `.claude/skills/pr-self-review/scripts/checks.py:28-36` (`SECRET_PATTERNS`), `.claude/skills/pr-self-review/scripts/report.py` (~:100, every deterministic finding goes to `blocking`)
+- **Evidence:** `/pr-self-review` on feat/dev-agents (head 8115e85) reported 3 CRITICAL `DET-SECRET` findings for the test inputs for three fake test inputs (an AWS-style access key, an RSA private-key header and a Slack-style token)., all fake. The scanner has no allowlist and the baseline does not apply to deterministic findings, so the gate blocks the PR on test data.
+- **Suggestion:** Build such fixtures at runtime (`'AKIA' + 'ABCDEFGHIJKLMNOP'`, `['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ')`) so source never matches a real-key pattern; keep the scanner strict rather than allowlisting test files.

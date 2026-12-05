@@ -63,6 +63,7 @@ export function FindingCard({
             <CategoryTag category={f.category as Category} />
             {accepted && <span style={s.acceptedTag}>{t("finding.accepted")}</span>}
             {dismissed && <span style={s.dismissedTag}>{t("finding.dismissed")}</span>}
+            {f.outside_intent === true && <span style={s.outsideIntentTag}>{t("finding.outsideIntent")}</span>}
           </div>
           <div style={s.metaRow}>
             <MonoLink href={fileHref}>
