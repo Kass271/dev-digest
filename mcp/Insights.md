@@ -29,3 +29,9 @@
 - **Refers to:** "2026-12-06 - A real review run took 22.8 min, longer than the 15-min stale-run threshold"
 - **Update:** fixed
 - **Evidence:** The user approved raising the threshold: `STALE_RUN_MS` = 2,700,000 (45 min) in `mcp/src/config.ts`; the plan is updated as rev 2.1 (C-2, A10, §3.4, §5.3, R14, AC-18 now test 46 vs 44 min).
+
+### 2026-12-06 - Most of tools/list is output schemas the model never reads; budget the model-visible part
+- **Category:** Contradiction
+- **Where:** `mcp/test/contract/tools-list.test.ts`, `mcp/src/tools/schemas.ts` (outputs), plan §R rev 2.2 / AC-9 / §7.2
+- **Evidence:** At S5 the `tools/list` wire response was 10,529 chars, above the plan's 8,000. Dropping `.int()` from output schemas (each added `±9007199254740991` bounds) cut it to 9,595. Breakdown: model-visible `{name, description, input_schema}` = 4,159 chars; the rest is `outputSchema` (≈4.1k, the review outcome shape twice), annotations, titles and 9 SDK-added `$schema` keys (513). MCP spec 2026-07-28 (server/tools) calls `outputSchema` "for validation of structured results"; client best practices put context minimisation on the host; the Claude API tool shape (platform.claude.com define-tools) has no output-schema field.
+- **Suggestion:** Budget what the model reads (≤ 5,000, now enforced) plus a 10,000-char wire guard; keep output schemas for validation. Confirm with Claude Code `/context` in S8 that output schemas never reach the model; if they do, revisit.

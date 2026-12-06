@@ -1,6 +1,6 @@
 # Development Plan: `devdigest-mcp`, a local MCP server for DevDigest (stdio, thin client over the REST API)
 
-> **Status:** APPROVED (rev 2, 2026-12-06) — approved "with recommendations" plus eight changes; see §R. **S0 gate PASSED 2026-12-06** (SDK v2.4.0 pinned; results in `mcp/Insights.md`). **Rev 2.1:** stale-run threshold 45 min (user-approved).  
+> **Status:** APPROVED (rev 2, 2026-12-06) — approved "with recommendations" plus eight changes; see §R. **S0 gate PASSED 2026-12-06** (SDK v2.4.0 pinned; results in `mcp/Insights.md`). **Rev 2.1:** stale-run threshold 45 min (user-approved). **Rev 2.2:** AC-9 size budget split into model-visible ≤ 5,000 / wire ≤ 10,000 (user-approved; see §R).  
 > **Date:** 2026-12-06 · **Branch:** `feat/lab_mcp` (worktree `dev-digest-lab-mcp`, stacked on PR #3 `feat/dev-agents`) · **Author:** planner agent (Claude), from user-approved decisions A–D and the course slides "4 design principles" / "5 tools unique to DevDigest".  
 > **Audit note:** written to be self-contained for an independent AI auditor. Every repo claim carries file:line; unverified claims are listed under §2 "Unverified information".
 
@@ -22,6 +22,8 @@ The user approved rev 1 "with recommendations" (all OQ1–OQ8 recommendations ac
 | C-6 | `"prepare": "npm run build"` in `mcp/package.json`, so `.mcp.json` works right after `npm ci`. | §4, S1 |
 | C-7 | S0 split: automated checks U1–U3 and U7 gate the work; U5, U6 (and U8) move to the manual demo step. U4 is dropped with progress notifications. Steps merged to S0–S8. | §2, §9 |
 | C-8 | New tests: re-sync after head change; stale run not attached; parallel calls give one POST; `all` with N agents records N starts. | §10, §13 |
+
+**Rev 2.2 (2026-12-06, user-approved):** the rev 1 budget `tools/list` ≤ 8,000 chars measured the whole wire response. At S5 it was 9,595 chars, but ~4.7k of that is output schemas, annotations and titles. The MCP spec 2026-07-28 describes `outputSchema` as "for validation of structured results" and makes context minimisation the client's job (client best practices: defer injecting definitions); the Claude API tool shape has only `name`, `description`, `input_schema` (+ `input_examples`). AC-9 now budgets the model-visible part (≤ 5,000; measured 4,159) and keeps a 10,000-char wire guard. Output schemas and the SDK-added `$schema` keys (513 chars, optional per spec) are kept. Claude Code's actual cost is confirmed with `/context` in S8 (U6).
 
 One value chosen by the implementer, not by the user, and flagged for review: the limiter maximum is **10 runs per rolling 10 min** (rev 1 had 5 calls). Because runs are now counted, the seeded workspace's 5 enabled agents (`server/src/db/seed.ts:191-235`) would otherwise exhaust a limit of 5 with a single `agent:"all"` call.
 
@@ -76,7 +78,7 @@ I checked every file:line in the brief against the worktree. Most are correct. T
 
 ### Non-functional requirements
 - **NFR-1 Flat inputs**: every `inputSchema` property is a scalar (string, integer, boolean, enum). `additionalProperties:false`.
-- **NFR-2 Concise outputs**: one fixed concise shape (no `response_format`, no `limit`). At most 50 findings per result; typical `run_agent_on_pr`/`get_findings` result ≤ 3,000 tokens; hard cap of 24,000 chars of structured JSON per result; `tools/list` ≤ 8,000 chars (about 2,000 tokens); `instructions` ≤ 1,200 chars; each tool description ≤ 300 chars.
+- **NFR-2 Concise outputs**: one fixed concise shape (no `response_format`, no `limit`). At most 50 findings per result; typical `run_agent_on_pr`/`get_findings` result ≤ 3,000 tokens; hard cap of 24,000 chars of structured JSON per result; model-visible tool definitions (name + description + input schema of all tools) ≤ 5,000 chars and the whole `tools/list` wire response ≤ 10,000 chars (rev 2.2); `instructions` ≤ 1,200 chars; each tool description ≤ 300 chars.
 - **NFR-3 stdio hygiene**: stdout carries only JSON-RPC; all logs go to stderr, redacted.
 - **NFR-4 Local-only**: `DEVDIGEST_API_URL` must be `http://` with a loopback host. Anything else → startup error.
 - **NFR-5 Cost safety**: `run_agent_on_pr` is never auto-allowed. An in-process limiter counts **runs started** (10 per rolling 10 min; `all` with N agents counts N). A per-PR in-process lock serialises check-active + POST, so parallel calls on one PR give one POST. Fresh active runs are attached, never duplicated.
@@ -395,7 +397,8 @@ With tool search on (U5), only tool names and `instructions` load at session sta
 | each description | ≤ 300 chars | contract test |
 | each input property description | ≤ 120 chars | contract test |
 | `instructions` | ≤ 1,200 chars (far below 4,096 truncation) | contract test |
-| `tools/list` JSON | ≤ 8,000 chars (≈2,000 tokens) | contract test `JSON.stringify(result).length`; recorded once with Inspector CLI |
+| model-visible tool definitions (`{name, description, input_schema}` per tool, the Claude API tool shape) | ≤ 5,000 chars (≈1,250 tokens; measured 4,159 at S5) | contract test `tools-list.test.ts` |
+| `tools/list` wire response (adds output schemas, annotations, titles — validation/client-side only) | ≤ 10,000 chars (guard; measured 9,595 at S5) | same contract test |
 | `list_agents` (≤10 agents) | ≤ 2,400 chars | contract test with a 10-agent fixture |
 | `run_agent_on_pr`/`get_findings`, 20 findings | ≤ 12,000 chars (≈3,000 tokens) | contract test with a 20-finding fixture |
 | `run_agent_on_pr`/`get_findings`, 500 findings in the API | ≤ 50 rows, ≤ 24,000 chars, `truncated:true` | unit test of `buildOutcome` |
@@ -594,7 +597,7 @@ Testcontainers are not used. The MCP must not import server internals to boot th
 | AC-6 | `get_conventions` returns only accepted rows and never requests a URL containing `/conventions/extract` | FR-5 |
 | AC-7 | `get_blast_radius` → `isError:true`, text contains "not implemented yet"; its description starts with "NOT IMPLEMENTED YET" | FR-6 |
 | AC-8 | The error catalog has exactly 10 codes; each has a unit test asserting the message start and that it names a next action (tool name, UI path, or command) | FR-7, C-5 |
-| AC-9 | Size budgets hold: descriptions ≤ 300, instructions ≤ 1,200, tools/list ≤ 8,000 chars; 20-finding result ≤ 12,000 chars; 500 API findings → ≤ 50 rows and ≤ 24,000 chars | NFR-2, FR-8 |
+| AC-9 | Size budgets hold (rev 2.2): descriptions ≤ 300, instructions ≤ 1,200, model-visible tool definitions ≤ 5,000 chars, `tools/list` wire ≤ 10,000 chars; 20-finding result ≤ 12,000 chars; 500 API findings → ≤ 50 rows and ≤ 24,000 chars | NFR-2, FR-8 |
 | AC-10 | Spawned server: 100% of stdout lines are valid JSON-RPC; `src/` has no `console.log` / `process.stdout.write` | NFR-3 |
 | AC-11 | Config rejects `DEVDIGEST_API_URL=http://example.com:3001` and `https://127.0.0.1:3001` and `DEVDIGEST_MCP_RUN_WAIT_SECONDS=601`; `src/` reads no other `process.env` key (grep) | NFR-4, NFR-9 |
 | AC-12 | Local limiter refuses a call that would exceed 10 runs in 10 min (no POST); client abort stops polling with no `/cancel` call | NFR-5, NFR-6 |

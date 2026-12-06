@@ -59,6 +59,8 @@ export const minSeverityField = z
   .describe('Lowest severity to return; SUGGESTION = all');
 
 // ---- outputs ----------------------------------------------------------------------
+// Plain z.number() (not .int()): `.int()` adds ±9007199254740991 bounds to every field of the
+// advertised JSON schema, which cost ~1.2k chars of tools/list for no information (plan §7.2).
 
 const RunState = z.enum(['running', 'done', 'failed', 'cancelled']);
 const Severity = z.enum(['CRITICAL', 'WARNING', 'SUGGESTION']);
@@ -66,7 +68,7 @@ const Severity = z.enum(['CRITICAL', 'WARNING', 'SUGGESTION']);
 export const ReviewOutcomeSchema = z.object({
   status: z.enum(['done', 'running', 'partial', 'failed', 'cancelled', 'no_runs']),
   repo: z.string(),
-  pr: z.number().int(),
+  pr: z.number(),
   pr_title: z.string(),
   verdict: z.string().nullable(),
   score: z.number().nullable(),
@@ -77,7 +79,7 @@ export const ReviewOutcomeSchema = z.object({
       status: RunState,
       verdict: z.string().nullable(),
       score: z.number().nullable(),
-      findings_count: z.number().int().nullable(),
+      findings_count: z.number().nullable(),
       failure_reason: z.string().nullable(),
     }),
   ),
@@ -88,14 +90,14 @@ export const ReviewOutcomeSchema = z.object({
       category: z.string(),
       title: z.string(),
       file: z.string(),
-      start_line: z.number().int(),
-      end_line: z.number().int(),
+      start_line: z.number(),
+      end_line: z.number(),
       rationale: z.string(),
       confidence: z.number(),
     }),
   ),
-  findings_total: z.number().int(),
-  findings_returned: z.number().int(),
+  findings_total: z.number(),
+  findings_returned: z.number(),
   truncated: z.boolean(),
   next: z.string().nullable(),
   notices: z.array(z.string()),
@@ -103,8 +105,8 @@ export const ReviewOutcomeSchema = z.object({
 });
 
 export const RunOutcomeSchema = ReviewOutcomeSchema.extend({
-  started: z.number().int(),
-  attached: z.number().int(),
+  started: z.number(),
+  attached: z.number(),
 });
 
 export const AgentListSchema = z.object({
@@ -118,14 +120,14 @@ export const AgentListSchema = z.object({
       enabled: z.boolean(),
     }),
   ),
-  count: z.number().int(),
+  count: z.number(),
   hint: z.string(),
 });
 
 export const ConventionsSchema = z.object({
   repo: z.string(),
   skill_name: z.literal('repo-conventions'),
-  accepted_count: z.number().int(),
+  accepted_count: z.number(),
   conventions: z.array(z.object({ rule: z.string(), evidence_path: z.string(), confidence: z.number() })),
   truncated: z.boolean(),
   hint: z.string(),
