@@ -60,3 +60,15 @@
 - **Update:** confirmed
 - **Evidence:** S8 (U5/U6), Claude Code 2.1.337, model claude-fable-5-2. Headless `claude -p "/context"` with only `.mcp.json` vs an empty MCP config: devdigest adds "MCP server instructions 270" tokens (loaded) and "MCP tools (deferred) 1.8k" (list_agents 142, run_agent_on_pr 502, get_findings 558, get_conventions 262, get_blast_radius 290) — deferred, so 0 in context until tool search loads one. 1.8k tokens ≈ the 4,159 model-visible chars (≈2.4 chars/token for schema JSON); including output schemas (+≈4.1k chars) would be ≈3.5k. The user's interactive `/context` totals (MCP tools 7.3k → 7.8k after use, instructions 3.2k) are for ALL servers (github + claude.ai connectors), not devdigest alone. Demo run on PR 482: `done`, `duration_ms` 5104, `cost_usd` 0.00011.
 - **Suggestion:** Attribute MCP context per server with `/context` (its per-tool table), not the category totals; keep the AC-9 model-visible budget.
+
+### 2026-12-06 - pr-self-review gate ignores a stacked PR's base, so a passing review reads as stale
+- **Category:** Problem
+- **Where:** `.claude/skills/pr-self-review/scripts/report.py` (`status`: `scope(base_ref=args.base)`), `.claude/skills/pr-self-review/scripts/common.py:108-118` (`resolve_base` defaults to `origin/main`), `.claude/hooks/pr-self-review-gate.py:68` (calls `status` without `--base`)
+- **Evidence:** Self-review of `feat/lab_mcp` (stacked on `feat/dev-agents`) with `--base feat/dev-agents` finished PASS (0 critical, 10 medium; report `feat_lab_mcp/29e1830fc7….json` stores `"base": "f3b377e…"`). `report.py status --base feat/dev-agents` → `pass`; plain `report.py status` (what the gate runs) → `{"state": "stale", "reason": "files changed since the report was written"}` because it hashes the diff against `origin/main`, which also contains PR #3. The gate would therefore refuse `gh pr create` for every stacked PR. Also: `route.py` has no rule for `mcp/**` (falls to `other` with only `security`) and `checks.py` runs no typecheck/tests for the `mcp` package.
+- **Suggestion:** In `status`, when `--base` is not given, use the `base` stored in the report to recompute `diff_hash`; add `mcp/**` routing and npm checks for `mcp/` in the planned follow-up PR to `main`.
+
+### 2026-12-06 - Follow-up: pr-self-review gate ignores a stacked PR's base, so a passing review reads as stale
+- **Category:** Problem
+- **Refers to:** "2026-12-06 - pr-self-review gate ignores a stacked PR's base, so a passing review reads as stale"
+- **Update:** fixed
+- **Evidence:** `report.py status` now finds the report first and hashes the diff against the report's stored `base` (`--base` still overrides; reports without `base` fall back to `origin/main`). Checked in a clean worktree at 29e1830 with the PASS report: plain `status` → `pass` (exit 0), `--base origin/main` → `stale` (old behaviour), after editing a file → `stale`, unknown branch → `missing`. `mcp/**` routing and mcp checks in `checks.py` are still open.

@@ -5,8 +5,9 @@
       Merge the reviewer's draft findings with the deterministic checks, recompute `new_code`
       from the real diff, apply baseline.json, decide the verdict, write
       .claude/pr-self-review/<branch>/<head_sha>.{json,md}. With --exit-code: exit 1 on "block".
-  status [--branch B] [--sha SHA] [--no-fresh-check]
-      Is there a fresh report for this state? Prints JSON {state, ...}; exit 0 pass, 1 block,
+  status [--branch B] [--sha SHA] [--base REF] [--no-fresh-check]
+      Is there a fresh report for this state? The diff is hashed against the report's stored
+      base unless --base is given. Prints JSON {state, ...}; exit 0 pass, 1 block,
       2 missing, 3 stale.
   render REPORT.json
       Print the Markdown for a report.
@@ -23,7 +24,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
-    SKILL_DIR, dump_json, glob_match, load_json, report_path, repo_root, scope,
+    SKILL_DIR, current_branch, dump_json, glob_match, head_sha, load_json, report_path, repo_root,
+    scope,
 )
 
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM")
@@ -206,21 +208,22 @@ def render(r: dict) -> str:
 
 def status(args) -> int:
     root = repo_root()
-    sc = None
-    if args.sha is None or not args.no_fresh_check:
-        sc = scope(base_ref=args.base)
-    branch = args.branch or (sc["branch"] if sc else None)
-    sha = args.sha or sc["head_sha"]
+    branch = args.branch or current_branch(root)
+    sha = args.sha or head_sha(root)
     path = report_path(root, branch, sha)
     if not path.exists():
         print(json.dumps({"state": "missing", "path": str(path),
                           "reason": f"no self-review report for {branch} @ {sha[:10]}"}))
         return 2
     rep = load_json(path)
-    if not args.no_fresh_check and sc and sc["head_sha"] == sha and rep.get("diff_hash") != sc["diff_hash"]:
-        print(json.dumps({"state": "stale", "path": str(path),
-                          "reason": "files changed since the report was written"}))
-        return 3
+    if not args.no_fresh_check and sha == head_sha(root):
+        # Hash against the base the report was written for (a stacked PR is reviewed against its
+        # parent branch, not origin/main); --base overrides it.
+        sc = scope(root, base_ref=args.base or rep.get("base"))
+        if rep.get("diff_hash") != sc["diff_hash"]:
+            print(json.dumps({"state": "stale", "path": str(path),
+                              "reason": "files changed since the report was written"}))
+            return 3
     state = rep.get("verdict", "block")
     print(json.dumps({"state": state, "path": str(path), "blocking": rep.get("blocking_ids", []),
                       "counts": rep.get("counts", {})}))
