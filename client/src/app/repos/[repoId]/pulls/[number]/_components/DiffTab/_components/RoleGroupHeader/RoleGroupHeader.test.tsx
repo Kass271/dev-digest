@@ -17,4 +17,12 @@ describe("RoleGroupHeader", () => {
     expect(screen.getByText("Tests and fixtures — check they cover the core")).toBeInTheDocument();
     expect(screen.getByText("3 files")).toBeInTheDocument();
   });
+  it("uses the singular for one file", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        <RoleGroupHeader role="tests" count={1} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("1 file")).toBeInTheDocument();
+  });
 });

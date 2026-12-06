@@ -69,7 +69,7 @@ describe("DiffTab", () => {
     for (const l of ["Core logic", "Wiring", "Tests", "Config", "Boilerplate"]) {
       expect(screen.getByText(l)).toBeInTheDocument();
     }
-    expect(screen.getAllByText("1 files")).toHaveLength(5);
+    expect(screen.getAllByText("1 file")).toHaveLength(5);
     const order = screen.getAllByText(/^(Core logic|Wiring|Tests|Config|Boilerplate)$/).map((e) => e.textContent);
     expect(order).toEqual(["Core logic", "Wiring", "Tests", "Config", "Boilerplate"]);
   });
