@@ -444,6 +444,11 @@ const SOURCE_TIER: Record<IntentSource['kind'], EvidenceTier> = {
   files: 'inferred',
 };
 
+/** The changed-files block exactly as the prompt sends it (one `path +A -D` line per file). */
+export function formatFileList(files: NormalizedIntentInputs['files']): string {
+  return files.map((f) => `${f.path} +${f.additions} -${f.deletions}`).join('\n');
+}
+
 /** The sources the classifier may cite, with their (capped) tier. Empty sources are omitted. */
 export function buildSources(n: NormalizedIntentInputs): IntentSource[] {
   const out: IntentSource[] = [];
@@ -462,7 +467,7 @@ export function buildSources(n: NormalizedIntentInputs): IntentSource[] {
   for (const d of n.docs) push(`doc:${d.path}`, 'doc', d.path, d.content.length, d.truncated);
   if (n.branch) push('branch', 'branch', 'branch', n.branch.length, false);
   if (n.commits.length) push('commits', 'commits', 'commits', n.commits.join('\n').length, false);
-  if (n.files.length) push('files', 'files', 'files', n.files.length, false);
+  if (n.files.length) push('files', 'files', 'files', formatFileList(n.files).length, false);
   return out;
 }
 

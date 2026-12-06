@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { IntentDerivation } from '@devdigest/shared';
 import {
+  buildSources,
   collectRefs,
   extractRefs,
   finalizeIntent,
+  formatFileList,
   inputHash,
   isMissingDescription,
   isStale,
@@ -175,6 +177,23 @@ describe('normalizeInputs + inputHash', () => {
     expect(inputHash(a, 'openrouter', 'm')).not.toBe(inputHash(a, 'openai', 'm'));
     const c = normalizeInputs(raw({ body: 'different body text that is long enough' }));
     expect(inputHash(a, 'openrouter', 'm')).not.toBe(inputHash(c, 'openrouter', 'm'));
+  });
+});
+
+describe('buildSources files size (self-review F-1)', () => {
+  it('reports the character length of the file list the prompt sends, not the file count', () => {
+    const files = [
+      { path: 'src/a.ts', additions: 12, deletions: 3 },
+      { path: 'src/b.ts', additions: 1, deletions: 0 },
+    ];
+    const n = normalizeInputs(raw({ files }));
+    const src = buildSources(n).find((x) => x.id === 'files');
+    const list = formatFileList(n.files);
+    expect(src?.chars).toBe(list.length);
+    expect(src?.chars).not.toBe(n.files.length);
+    // The prompt carries exactly this string.
+    const prompt = buildIntentMessages(n).map((m) => m.content).join('\n');
+    expect(prompt).toContain(list);
   });
 });
 

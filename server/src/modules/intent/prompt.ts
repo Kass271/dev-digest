@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@devdigest/shared';
 import { sizeSection, wrapUntrusted, type PromptSectionInfo } from '@devdigest/reviewer-core';
-import { buildSources, type NormalizedIntentInputs } from './helpers.js';
+import { buildSources, formatFileList, type NormalizedIntentInputs } from './helpers.js';
 
 /**
  * Intent classifier prompt. The classifier has no tools; every author-controlled
@@ -68,10 +68,7 @@ export function buildIntentPrompt(
     push(
       'files',
       'git_diff',
-      `## Changed files\n${wrapUntrusted(
-        'files',
-        n.files.map((f) => `${f.path} +${f.additions} -${f.deletions}`).join('\n'),
-      )}`,
+      `## Changed files\n${wrapUntrusted('files', formatFileList(n.files))}`,
     );
   }
   return {
