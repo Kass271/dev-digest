@@ -14,7 +14,7 @@ export const HTTP_SYNC_TIMEOUT_MS = 60_000;
 export const MAX_RUN_STARTS = 10;
 export const RUN_START_WINDOW_MS = 600_000;
 /** A `running` row older than this is treated as stuck and never attached to. */
-export const STALE_RUN_MS = 900_000;
+export const STALE_RUN_MS = 2_700_000; // 45 min — a real healthy run took 22.8 min
 export const READ_CACHE_TTL_MS = 600_000;
 export const MAX_FINDINGS = 50;
 export const MAX_RESULT_CHARS = 24_000;

@@ -1,6 +1,6 @@
 # Development Plan: `devdigest-mcp`, a local MCP server for DevDigest (stdio, thin client over the REST API)
 
-> **Status:** APPROVED (rev 2, 2026-12-06) — approved "with recommendations" plus eight changes; see §R. **S0 gate PASSED 2026-12-06** (SDK v2.4.0 pinned; results in `mcp/Insights.md`).  
+> **Status:** APPROVED (rev 2, 2026-12-06) — approved "with recommendations" plus eight changes; see §R. **S0 gate PASSED 2026-12-06** (SDK v2.4.0 pinned; results in `mcp/Insights.md`). **Rev 2.1:** stale-run threshold 45 min (user-approved).  
 > **Date:** 2026-12-06 · **Branch:** `feat/lab_mcp` (worktree `dev-digest-lab-mcp`, stacked on PR #3 `feat/dev-agents`) · **Author:** planner agent (Claude), from user-approved decisions A–D and the course slides "4 design principles" / "5 tools unique to DevDigest".  
 > **Audit note:** written to be self-contained for an independent AI auditor. Every repo claim carries file:line; unverified claims are listed under §2 "Unverified information".
 
@@ -15,7 +15,7 @@ The user approved rev 1 "with recommendations" (all OQ1–OQ8 recommendations ac
 | # | Change | Where applied |
 |---|---|---|
 | C-1 | `run_agent_on_pr` always re-syncs the repo's PR list (`GET /repos/:id/pulls`); no cache on the write path. Verified: that route is the only API path that updates `pull_requests.head_sha` (`server/src/modules/pulls/routes.ts:60,72`; `GET /pulls/:id` only reads it, `:226`). | FR-2, A4, §5.3, R4 |
-| C-2 | Never attach to an active run whose `ran_at` is older than 15 min; start a new run and add a notice. `ran_at` is returned by `GET /pulls/:id/runs/active` (`reviews/repository/run.repo.ts:10-37`). Stale `running` rows survive until the next API boot (`app.ts:~105-112`). | FR-2, A10, §5.3, R14 |
+| C-2 | Never attach to an active run whose `ran_at` is older than **45 min** (rev 2.1; the user first said 15 min, raised after a real 22.8-min run, see `mcp/Insights.md`); start a new run and add a notice. `ran_at` is returned by `GET /pulls/:id/runs/active` (`reviews/repository/run.repo.ts:10-37`). Stale `running` rows survive until the next API boot (`app.ts:~105-112`). | FR-2, A10, §5.3, R14 |
 | C-3 | The start limiter counts **runs started**, not calls (`all` with N agents = N). A per-PR in-process lock wraps check-active + POST. | NFR-5, §3.1, §5.3, R15 |
 | C-4 | `run_agent_on_pr.wait_seconds` default **90 s**, max **600 s**. OQ4 closed. | §3.4, §5.0, A9 |
 | C-5 | Cut: `response_format`, `limit`, `include_candidates`, `DEVDIGEST_WEB_URL`/`ui_url`, progress notifications, optional evals, every env var except `DEVDIGEST_API_URL` and `DEVDIGEST_MCP_RUN_WAIT_SECONDS`. Error catalog merged to 10 codes. | §3.4, §5, §5.7, §10 |
@@ -66,7 +66,7 @@ I checked every file:line in the brief against the worktree. Most are correct. T
 
 ### Functional requirements
 - **FR-1 list_agents**: return all configured agents as `{id, name, description, model, provider, enabled}`. Never return `system_prompt` or `output_schema`.
-- **FR-2 run_agent_on_pr(repo, pr, agent, wait_seconds?, min_severity?)**, the only write tool. Always re-syncs the repo's PR list first (C-1, no cache on this path). Resolves PR and agent, then under a per-PR lock attaches to a **fresh** active run (`ran_at` ≤ 15 min) or starts a new run (C-2, C-3). Waits within a budget (default 90 s, max 600 s) and returns a concise verdict plus findings. If the budget runs out, it returns a **non-error** `status:"running"` with `run_ids` and an exact `next` call.
+- **FR-2 run_agent_on_pr(repo, pr, agent, wait_seconds?, min_severity?)**, the only write tool. Always re-syncs the repo's PR list first (C-1, no cache on this path). Resolves PR and agent, then under a per-PR lock attaches to a **fresh** active run (`ran_at` ≤ 45 min) or starts a new run (C-2, C-3). Waits within a budget (default 90 s, max 600 s) and returns a concise verdict plus findings. If the budget runs out, it returns a **non-error** `status:"running"` with `run_ids` and an exact `next` call.
 - **FR-3** `agent:"all"` starts one run per enabled agent with ONE `POST {all:true}`, and records N starts in the limiter. The response stays flat: a `runs[]` row per agent, and merged `findings[]` where each finding carries an `agent` column.
 - **FR-4 get_findings(repo, pr, run_id?, agent?, wait_seconds≤60, min_severity?)**: concise verdict and findings for one run, or for the latest run per agent. It can wait up to 60 s for a running run.
 - **FR-5 get_conventions(repo)**: accepted conventions of the repo only (= that repo's section of the L02 `repo-conventions` skill). Never calls `POST /repos/:id/conventions/extract`.
@@ -99,7 +99,7 @@ I checked every file:line in the brief against the worktree. Most are correct. T
 - **A7** "Repo conventions from L02" = the accepted `conventions` rows of the repo. The skill body is built from exactly these (grouped by repo), so the source of truth is the same without parsing markdown.
 - **A8** Read tools are marked `readOnlyHint:true`, even though PR resolution may trigger the server's idempotent GitHub metadata sync (§11, R4).
 - **A9** Default wait budget 90 s (finishes before Claude Code's 2-min auto-background), max 600 s, set per call or via `DEVDIGEST_MCP_RUN_WAIT_SECONDS`. Run durations are unmeasured (U8); longer runs return `status:"running"` with a `next` call.
-- **A10** A `running` row with `ran_at` older than 15 min is treated as stuck: the run executor died, or the API restarted without reaping yet (reaping happens only at boot, `app.ts:~105-112`). Such runs are never attached; a new run is started and a notice says so (C-2).
+- **A10** A `running` row with `ran_at` older than 45 min is treated as stuck: the run executor died, or the API restarted without reaping yet (reaping happens only at boot, `app.ts:~105-112`). Such runs are never attached; a new run is started and a notice says so (C-2).
 - **A11** The per-PR lock and the limiter are per MCP process. Two Claude Code sessions are two processes and do not share them (R15).
 
 ### Unverified information (U1–U3 and U7 are settled by the automated S0 gate; U5, U6, U8 by the manual S8 demo; U9 at each merge of `feat/dev-agents`)
@@ -203,7 +203,7 @@ Constants in `src/config.ts` (not configurable):
 | `POLL_INTERVAL_MS` | 3,000 |
 | `HTTP_TIMEOUT_MS` | 15,000 (60,000 for `GET /repos/:id/pulls` and `GET /pulls/:id`, which may sync GitHub) |
 | `MAX_RUN_STARTS` / `RUN_START_WINDOW_MS` | 10 runs / 600,000 |
-| `STALE_RUN_MS` | 900,000 (15 min) |
+| `STALE_RUN_MS` | 2,700,000 (45 min; rev 2.1) |
 | `READ_CACHE_TTL_MS` | 600,000 |
 | `MAX_FINDINGS` | 50 |
 | `MAX_RESULT_CHARS` | 24,000 |
@@ -294,7 +294,7 @@ All input schemas: `type:"object"`, `additionalProperties:false`, only scalar pr
   2. **Always** `GET /repos/:id/pulls` (C-1) → `resolvePr` from that fresh list; refresh the read cache with it.
   3. `GET /agents` → `resolveAgent`: one uuid, or `all` → the enabled list. Error if the named agent is disabled or `all` has none.
   4. `withPrLock(prId, …)` (C-3) around steps 5-7:
-  5. `GET /pulls/:id/runs/active`. A targeted agent's active run is **fresh** if `now - ran_at ≤ 15 min` (C-2).
+  5. `GET /pulls/:id/runs/active`. A targeted agent's active run is **fresh** if `now - ran_at ≤ 45 min` (C-2).
      - Fresh → attach to it, no POST.
      - Stale (or `ran_at` null) → ignore it, add notice `"A run of <agent> started <n> min ago is still marked running and looks stuck; started a new run."`, and start a new one.
      - For `"all"`: if every enabled agent has a fresh active run → attach to all. Otherwise POST `{all:true}` (the server starts every enabled agent; fresh duplicates are accepted as the cost of one POST) and add a notice for each stale run skipped.
@@ -530,7 +530,7 @@ Skills note: `routing.json` has no `mcp/**` rule, so no project skill is routed 
 **run_agent_on_pr cases** (`test/unit/run-agent-on-pr.test.ts`, fake API with a fake clock):
 - single agent finishes within budget → `done`; budget exhausted → `running`, `isError:false`, `next` contains repo/pr/run_id;
 - **re-sync after head change (C-8)**: two calls on one PR; the fake API changes `head_sha` between them; both calls request `GET /repos/:id/pulls` (no cache on the write path), and a read tool between them does not;
-- **stale run not attached (C-8)**: active run with `ran_at` = now − 16 min → one POST, `started:1`, `attached:0`, a stale notice; with `ran_at` = now − 14 min → zero POSTs, `attached:1`;
+- **stale run not attached (C-8)**: active run with `ran_at` = now − 46 min → one POST, `started:1`, `attached:0`, a stale notice; with `ran_at` = now − 44 min → zero POSTs, `attached:1`;
 - **parallel calls give one POST (C-8)**: two concurrent calls, same PR and agent; the fake API marks the run active after the first POST → exactly one POST, results `started:1` and `attached:1`;
 - **`all` with N agents records N starts (C-8)**: 3 enabled agents → one POST `{all:true}`, limiter count +3; with a limit of 10, a 4th `all` call (would be 12) → `rate_limited` and no POST;
 - agent by name sends a uuid `agentId`; disabled, unknown, ambiguous agent errors;
@@ -557,7 +557,7 @@ Testcontainers are not used. The MCP must not import server internals to boot th
 | R11 | Zod major differs from the rest of the repo | package isolation; noted in `mcp/AGENTS.md` |
 | R12 | The self-review gate ignores `mcp/` until its rules are on the base branch | dedicated `mcp.yml` CI; the rules ship in a separate follow-up PR to `main` (OQ5) |
 | R13 | Structured + text duplication doubles tokens (U6) | compact JSON; 50-row and 24k caps; measure in S8; if needed, the text block becomes a one-line summary (spec says SHOULD, not MUST) |
-| R14 | A stale-run threshold of 15 min may start a duplicate paid run when a genuinely slow run is still alive | notice tells the user; 15 min is far above typical runs (to be confirmed by U8); old run still completes and is visible in history |
+| R14 | A stale-run threshold may start a duplicate paid run when a genuinely slow run is still alive (a real run took 22.8 min) | threshold raised to 45 min in rev 2.1; notice tells the user; old run still completes and is visible in history |
 | R15 | Lock and limiter are per process: two Claude Code sessions on one PR can still both POST | attach-to-fresh-active still catches most cases; documented in README; a server-side guard would need an API change (§6 follow-up) |
 | R16 | `prepare` runs `tsc` on every `npm ci`, also in CI | the build is small; CI needs the build anyway for the stdio contract test |
 | Trade-off | Polling vs SSE | polling chosen for durability and simplicity at about 20 req/min; SSE later |
@@ -603,7 +603,7 @@ Testcontainers are not used. The MCP must not import server internals to boot th
 | AC-15 | Manual: in Claude Code `/mcp` lists `devdigest` (5 tools); the S8 demo prompts succeed; `run_agent_on_pr` triggers a permission prompt; U5, U6, U8 and measured tokens recorded in `mcp/Insights.md` | FR-8, S-8 |
 | AC-16 | Live: `npm run test:live` passes against the dev stack, including one POST without 403 | U7, R6 |
 | AC-17 | Re-sync: two `run_agent_on_pr` calls on one PR each request `GET /repos/:id/pulls`; a read tool within the TTL does not | FR-2, C-1, C-8 |
-| AC-18 | Stale: an active run with `ran_at` 16 min old is not attached (one POST, stale notice); 14 min old is attached (zero POSTs) | FR-2, C-2, C-8 |
+| AC-18 | Stale: an active run with `ran_at` 46 min old is not attached (one POST, stale notice); 44 min old is attached (zero POSTs) | FR-2, C-2, C-8 |
 | AC-19 | Parallel: two concurrent `run_agent_on_pr` calls on the same PR and agent produce exactly one POST | NFR-5, C-3, C-8 |
 | AC-20 | `run_agent_on_pr.wait_seconds` defaults to 90 and rejects 601 | C-4 |
 

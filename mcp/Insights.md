@@ -23,3 +23,9 @@
 - **Where:** `mcp/package.json` (`"prepare": "npm run build"`)
 - **Evidence:** `rm -rf node_modules dist && npm ci` on npm 11.19 warned that `esbuild` (postinstall) and `fsevents` install scripts were not run, yet `prepare` built `dist/` and Vitest 2 ran 58 tests fine (esbuild's platform binary arrives as an optional dependency).
 - **Suggestion:** Keep `prepare`; do not add `npm install-scripts approve` steps. If a future Vitest needs esbuild's postinstall, note it in `mcp/AGENTS.md`.
+
+### 2026-12-06 - Follow-up: A real review run took 22.8 min, longer than the 15-min stale-run threshold
+- **Category:** Problem
+- **Refers to:** "2026-12-06 - A real review run took 22.8 min, longer than the 15-min stale-run threshold"
+- **Update:** fixed
+- **Evidence:** The user approved raising the threshold: `STALE_RUN_MS` = 2,700,000 (45 min) in `mcp/src/config.ts`; the plan is updated as rev 2.1 (C-2, A10, §3.4, §5.3, R14, AC-18 now test 46 vs 44 min).
