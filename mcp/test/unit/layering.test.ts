@@ -37,4 +37,31 @@ describe('layering', () => {
       expect(readFileSync(join(SRC, f), 'utf8'), f).not.toMatch(/new DevDigestApi\(/);
     }
   });
+
+  it('tools/ import from api/ only the error translation in common.ts', () => {
+    const named = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]\.\.\/api\/[^'"]+['"]/g;
+    for (const f of dir('tools')) {
+      const text = readFileSync(join(SRC, f), 'utf8');
+      const apiSpecs = importsOf(f).filter((s) => /(^|\/)api\//.test(s));
+      const names = [...text.matchAll(named)].flatMap((m) => (m[1] as string).split(',').map((n) => n.trim()).filter(Boolean));
+      if (f === 'tools/common.ts') {
+        expect(apiSpecs, f).toEqual(['../api/client.js']);
+        expect(names.sort(), f).toEqual(['ApiError', 'toToolError']);
+      } else {
+        expect(apiSpecs, `${f} imports api/`).toEqual([]);
+      }
+    }
+  });
+
+  it('network I/O happens only in api/client.ts (no fetch elsewhere)', () => {
+    const all = (d: string): string[] =>
+      readdirSync(join(SRC, d), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? all(join(d, e.name)) : e.name.endsWith('.ts') ? [join(d, e.name)] : [],
+      );
+    const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    for (const f of all('.')) {
+      if (f === join('api', 'client.ts')) continue;
+      expect(stripComments(readFileSync(join(SRC, f), 'utf8')), f).not.toMatch(/\bfetch\s*\(/);
+    }
+  });
 });

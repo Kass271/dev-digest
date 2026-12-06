@@ -29,3 +29,12 @@ export type StartTarget = { agentId: string } | { all: true };
 export function isNotFoundError(err: unknown): boolean {
   return typeof err === 'object' && err !== null && (err as { isNotFound?: unknown }).isNotFound === true;
 }
+
+/**
+ * Port error contract: the API answered and refused the request (HTTP 4xx), so
+ * nothing was created. Timeouts, network errors and 5xx are NOT rejections: the
+ * server may already have started work.
+ */
+export function isRejectedError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { isRejected?: unknown }).isRejected === true;
+}

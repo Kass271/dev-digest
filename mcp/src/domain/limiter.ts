@@ -23,6 +23,21 @@ export class RunStartLimiter {
     return this.count() + n <= this.max;
   }
 
+  /**
+   * Check and record in one synchronous step (no await in between), so parallel
+   * calls on different PRs cannot all pass the check before any of them records.
+   */
+  tryStart(n: number): boolean {
+    if (!this.canStart(n)) return false;
+    this.record(n);
+    return true;
+  }
+
+  /** Give back the `k` most recent starts (a reservation whose runs were never started). */
+  release(k: number): void {
+    if (k > 0) this.starts.splice(Math.max(0, this.starts.length - k));
+  }
+
   record(n: number): void {
     const t = this.now();
     for (let i = 0; i < n; i++) this.starts.push(t);

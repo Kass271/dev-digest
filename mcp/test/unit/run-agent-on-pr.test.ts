@@ -250,6 +250,45 @@ describe('run_agent_on_pr', () => {
     expect(api.posts()).toHaveLength(postsBefore);
   });
 
+  it('F-2 reserves the runs before the POST, so a parallel call on another PR sees them', async () => {
+    const api = reviewApi();
+    const pending = runAgentOnPr.handler(api.deps)({ repo: REPO, pr: 3, agent: 'all' });
+    while (api.posts().length === 0) await new Promise((r) => setTimeout(r, 0));
+    expect(api.deps.limiter.count()).toBe(2); // POST in flight, runs already counted
+    await pending;
+    expect(api.deps.limiter.count()).toBe(2); // settled, not double-counted
+  });
+
+  it('F-2 a POST the API refuses (4xx) releases the reservation', async () => {
+    const env = makeDeps({ [`POST /pulls/${PR_ID}/review`]: () => json({ error: 'bad' }, 400) });
+    const r = await runAgentOnPr.handler(env.deps)({ repo: REPO, pr: 3, agent: 'all' });
+    expect(r.isError).toBe(true);
+    expect(env.deps.limiter.count()).toBe(0);
+  });
+
+  it('F-3 a POST that fails without an answer keeps the reservation (runs may have started)', async () => {
+    for (const fail of [
+      () => {
+        throw new TypeError('fetch failed');
+      },
+      () => json({ error: 'boom' }, 502),
+    ]) {
+      const env = makeDeps({ [`POST /pulls/${PR_ID}/review`]: fail });
+      const r = await runAgentOnPr.handler(env.deps)({ repo: REPO, pr: 3, agent: 'all' });
+      expect(r.isError).toBe(true);
+      expect(env.deps.limiter.count()).toBe(2);
+    }
+  });
+
+  it('F-2 settles the reservation to the runs the API actually started', async () => {
+    const env = makeDeps({
+      [`POST /pulls/${PR_ID}/review`]: () =>
+        json({ pr_id: PR_ID, runs: [{ run_id: '11111111-1111-4111-8111-111111111111', agent_id: GENERAL_ID, agent_name: 'General Reviewer' }], reviews: [] }),
+    });
+    await runAgentOnPr.handler(env.deps)({ repo: REPO, pr: 3, agent: 'all', wait_seconds: 0 });
+    expect(env.deps.limiter.count()).toBe(1);
+  });
+
   it('all: attaches when every enabled agent already has a fresh run', async () => {
     const env = reviewApi();
     for (const [i, id] of [GENERAL_ID, SECURITY_ID].entries()) {

@@ -101,7 +101,7 @@ export const errors = {
   agentDisabled: (name: string): ToolError =>
     new ToolError(
       'agent_disabled',
-      `Agent "${name}" is disabled. Enable it in DevDigest UI → Agents, or choose an enabled agent from list_agents.`,
+      `Agent "${cut(clean(name), 100)}" is disabled. Enable it in DevDigest UI → Agents, or choose an enabled agent from list_agents.`,
     ),
 
   noEnabledAgents: (): ToolError =>

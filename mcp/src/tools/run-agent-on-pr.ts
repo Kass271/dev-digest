@@ -2,6 +2,7 @@ import * as z from 'zod';
 import type { ActiveRun, Agent, StartRunResult } from '../domain/model.js';
 import { STALE_RUN_MS } from '../config.js';
 import { buildOutcome, safeAgentRef, staleRunNotice, type Severity } from '../domain/mappers.js';
+import { isRejectedError } from '../domain/ports.js';
 import { resolveAgent } from '../domain/resolve.js';
 import { waitForRuns } from '../domain/wait.js';
 import { errors } from '../errors.js';
@@ -93,7 +94,8 @@ export const runAgentOnPr = {
           }
 
           const n = targets.length; // runs this call will start (C-3: count runs, not calls)
-          if (!deps.limiter.canStart(n)) {
+          // Reserve before the first await: the per-PR lock does not serialise other PRs.
+          if (!deps.limiter.tryStart(n)) {
             throw errors.localRateLimited(
               deps.limiter.count(),
               deps.limiter.max,
@@ -102,19 +104,30 @@ export const runAgentOnPr = {
             );
           }
 
+          let res: StartRunResult;
+          let posted = false;
           try {
-            await deps.api.warmPull(pr.id, signal); // refresh files/commits like opening the PR page
+            try {
+              await deps.api.warmPull(pr.id, signal); // refresh files/commits like opening the PR page
+            } catch (err) {
+              if (signal?.aborted) throw err;
+              deps.log.warn('warm_pull_failed', { pr: args.pr, error: err instanceof Error ? err.name : 'unknown' });
+            }
+            posted = true;
+            res = await deps.api.startReview(
+              pr.id,
+              target.kind === 'one' ? { agentId: target.agent.id } : { all: true },
+              signal,
+            );
           } catch (err) {
-            if (signal?.aborted) throw err;
-            deps.log.warn('warm_pull_failed', { pr: args.pr, error: err instanceof Error ? err.name : 'unknown' });
+            // Keep the reservation when runs may have started (timeout, network error, 5xx):
+            // release it only if no POST was sent or the API refused it.
+            if (!posted || isRejectedError(err)) deps.limiter.release(n);
+            throw err;
           }
-
-          const res: StartRunResult = await deps.api.startReview(
-            pr.id,
-            target.kind === 'one' ? { agentId: target.agent.id } : { all: true },
-            signal,
-          );
-          deps.limiter.record(res.runs.length);
+          // Settle the reservation to the runs actually started.
+          if (res.runs.length < n) deps.limiter.release(n - res.runs.length);
+          else if (res.runs.length > n) deps.limiter.record(res.runs.length - n);
           started = res.runs.length;
           tracked = res.runs.map((r) => ({ run_id: r.run_id, agentName: r.agent_name ?? r.agent_id ?? 'unknown agent' }));
         });

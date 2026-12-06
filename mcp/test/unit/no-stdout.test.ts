@@ -23,8 +23,9 @@ describe('source hygiene', () => {
 
   it('never writes to stdout', () => {
     for (const { p, text } of sources) {
-      expect(text, p).not.toMatch(/console\.(log|info|debug|dir|table)\(/);
-      expect(text, p).not.toMatch(/process\.stdout\.write/);
+      // Every console method except error/warn/trace writes to stdout.
+      expect(text, p).not.toMatch(/\bconsole\s*\.\s*(?!error\b|warn\b|trace\b)\w+/);
+      expect(text, p).not.toMatch(/process\.stdout\b|\{\s*stdout\s*\}\s*=\s*process\b/);
     }
   });
 
@@ -37,7 +38,8 @@ describe('source hygiene', () => {
 
   it('never imports server, client or reviewer-core code, nor @devdigest/shared', () => {
     for (const { p, text } of sources) {
-      expect(text, p).not.toMatch(/from ['"](\.\.\/)+(server|client|reviewer-core)\//);
+      // `from '…'`, side-effect `import '…'`, dynamic `import('…')` and `require('…')`.
+      expect(text, p).not.toMatch(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.\.\/)+(server|client|reviewer-core)\//);
       expect(text, p).not.toMatch(/@devdigest\/(shared|reviewer-core)/);
     }
   });

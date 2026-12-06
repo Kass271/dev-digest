@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * Spawns the BUILT server (`dist/index.js`, from `npm run build` / `prepare`)
@@ -47,7 +47,12 @@ function runServer(messages: object[], env: Record<string, string>, waitForIds: 
   });
 }
 
-describe.skipIf(!existsSync(ENTRY))('stdio entry (dist/index.js)', () => {
+describe('stdio entry (dist/index.js)', () => {
+  beforeAll(() => {
+    // Fail, never skip: these are the AC-10 stdout and loopback checks.
+    if (!existsSync(ENTRY)) throw new Error('dist/index.js is missing: run `npm run build` (npm ci runs it via prepare)');
+  });
+
   it('stdout carries only JSON-RPC; logs go to stderr', async () => {
     const { stdout, stderr } = await runServer(
       [

@@ -7,7 +7,8 @@
       .claude/pr-self-review/<branch>/<head_sha>.{json,md}. With --exit-code: exit 1 on "block".
   status [--branch B] [--sha SHA] [--base REF] [--no-fresh-check]
       Is there a fresh report for this state? The diff is hashed against the report's stored
-      base unless --base is given. Prints JSON {state, ...}; exit 0 pass, 1 block,
+      base when it is the merge-base with a remote branch (stacked PRs), else origin/main;
+      --base overrides. Prints JSON {state, ...}; exit 0 pass, 1 block,
       2 missing, 3 stale.
   render REPORT.json
       Print the Markdown for a report.
@@ -24,8 +25,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
-    SKILL_DIR, current_branch, dump_json, glob_match, head_sha, load_json, report_path, repo_root,
-    scope,
+    SKILL_DIR, current_branch, dump_json, git, glob_match, head_sha, load_json, report_path,
+    repo_root, scope,
 )
 
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM")
@@ -206,6 +207,21 @@ def render(r: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _trusted_base(root: Path, branch: str, stored: str | None) -> str | None:
+    """The report's stored base, if it is the merge-base of HEAD with a remote branch other than
+    this branch's own (e.g. origin/feat/parent for a stacked PR). A report finalized against a
+    narrower base (`--base HEAD~1`) is not trusted: the caller then falls back to origin/main."""
+    if not stored:
+        return None
+    own = f"origin/{branch}"
+    for ref in git("for-each-ref", "--format=%(refname:short)", "refs/remotes", cwd=root).split():
+        if "/" not in ref or ref == own or ref.endswith("/HEAD"):
+            continue
+        if git("merge-base", ref, "HEAD", cwd=root, check=False).strip() == stored:
+            return stored
+    return None
+
+
 def status(args) -> int:
     root = repo_root()
     branch = args.branch or current_branch(root)
@@ -217,9 +233,9 @@ def status(args) -> int:
         return 2
     rep = load_json(path)
     if not args.no_fresh_check and sha == head_sha(root):
-        # Hash against the base the report was written for (a stacked PR is reviewed against its
-        # parent branch, not origin/main); --base overrides it.
-        sc = scope(root, base_ref=args.base or rep.get("base"))
+        # A stacked PR is reviewed against its parent branch, not origin/main: hash against the
+        # report's base, but only when it is a real PR base (see _trusted_base); --base overrides.
+        sc = scope(root, base_ref=args.base or _trusted_base(root, branch, rep.get("base")))
         if rep.get("diff_hash") != sc["diff_hash"]:
             print(json.dumps({"state": "stale", "path": str(path),
                               "reason": "files changed since the report was written"}))

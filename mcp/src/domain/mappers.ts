@@ -42,8 +42,8 @@ export function toAgentSummary(a: Agent): AgentSummary {
     id: a.id,
     name: sanitizeText(a.name, { singleLine: true }),
     description: cut(sanitizeText(a.description ?? '', { singleLine: true }), 160),
-    provider: a.provider,
-    model: a.model,
+    provider: cut(sanitizeText(a.provider, { singleLine: true }), 100),
+    model: cut(sanitizeText(a.model, { singleLine: true }), 100),
     enabled: a.enabled,
   };
 }
@@ -136,9 +136,12 @@ export function buildOutcome(input: BuildOutcomeInput): ReviewOutcome {
 
   for (const r of input.runs) {
     const review = input.reviews.find((v) => v.run_id === r.run_id && v.kind !== 'summary');
-    const agent = sanitizeText(r.row?.agent_name ?? review?.agent_name ?? r.agentName ?? r.row?.agent_id ?? 'unknown agent', {
-      singleLine: true,
-    });
+    const agent = cut(
+      sanitizeText(r.row?.agent_name ?? review?.agent_name ?? r.agentName ?? r.row?.agent_id ?? 'unknown agent', {
+        singleLine: true,
+      }),
+      100,
+    );
     if (r.state === 'done' && !review) reviewMissing = true;
 
     const scoreRaw = review?.score ?? r.row?.score ?? null;
@@ -159,9 +162,9 @@ export function buildOutcome(input: BuildOutcomeInput): ReviewOutcome {
       all.push({
         agent,
         severity: f.severity,
-        category: sanitizeText(f.category, { singleLine: true }),
+        category: cut(sanitizeText(f.category, { singleLine: true }), 100),
         title: cut(sanitizeText(f.title, { singleLine: true }), 200),
-        file: sanitizeText(f.file, { singleLine: true }),
+        file: cut(sanitizeText(f.file, { singleLine: true }), 300),
         start_line: f.start_line,
         end_line: f.end_line,
         rationale: cut(sanitizeText(firstParagraph(sanitizeText(f.rationale)), { singleLine: true }), 280),

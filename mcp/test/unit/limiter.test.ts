@@ -39,4 +39,27 @@ describe('RunStartLimiter (counts runs, not calls)', () => {
     expect(l.retryAfterMs(4)).toBe(0);
     expect(l.retryAfterMs(11)).toBe(600_000);
   });
+
+  it('tryStart checks and records in one step; a refused call records nothing', () => {
+    const { l } = limiter(10);
+    expect(l.tryStart(9)).toBe(true);
+    expect(l.count()).toBe(9);
+    expect(l.tryStart(2)).toBe(false);
+    expect(l.count()).toBe(9);
+    expect(l.tryStart(1)).toBe(true);
+    expect(l.count()).toBe(10);
+  });
+
+  it('release gives back the most recent starts', () => {
+    const { l, advance } = limiter(10, 600_000);
+    l.record(2);
+    advance(500_000);
+    l.record(3);
+    l.release(3);
+    expect(l.count()).toBe(2);
+    advance(200_000); // the first two leave the window
+    expect(l.count()).toBe(0);
+    l.release(5); // never below zero
+    expect(l.count()).toBe(0);
+  });
 });

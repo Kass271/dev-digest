@@ -38,6 +38,11 @@ export class ApiError extends Error {
   get isNotFound(): boolean {
     return this.kind === 'http' && this.status === 404;
   }
+
+  /** The API answered 4xx: the request was refused, nothing was created. */
+  get isRejected(): boolean {
+    return this.kind === 'http' && this.status !== undefined && this.status >= 400 && this.status < 500;
+  }
 }
 
 /** Map an `ApiError` to the catalog (plan §5.7). 404 is handled by callers first. */
