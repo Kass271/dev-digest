@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import type { RunSummaryDto } from '../api/schemas.js';
+import type { RunSummary } from '../domain/model.js';
 import { buildOutcome, safeAgentRef, type OutcomeRunInput, type Severity } from '../domain/mappers.js';
 import { matchAgentFilter } from '../domain/resolve.js';
 import { normalizeStatus, waitForRuns } from '../domain/wait.js';
@@ -103,10 +103,10 @@ export const getFindings = {
 };
 
 /** `run_id` → that run; otherwise the newest run of each agent (the API lists newest first). */
-export function selectRuns(rows: readonly RunSummaryDto[], runId?: string, agentId?: string): RunSummaryDto[] {
+export function selectRuns(rows: readonly RunSummary[], runId?: string, agentId?: string): RunSummary[] {
   if (runId) return rows.filter((r) => r.run_id === runId);
   const seen = new Set<string>();
-  const out: RunSummaryDto[] = [];
+  const out: RunSummary[] = [];
   for (const r of rows) {
     if (agentId && r.agent_id !== agentId) continue;
     const key = r.agent_id ?? `name:${r.agent_name ?? r.run_id}`;

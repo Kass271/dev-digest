@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import type { ActiveRunDto, AgentDto, StartRunResponse } from '../api/schemas.js';
+import type { ActiveRun, Agent, StartRunResult } from '../domain/model.js';
 import { STALE_RUN_MS } from '../config.js';
 import { buildOutcome, safeAgentRef, staleRunNotice, type Severity } from '../domain/mappers.js';
 import { resolveAgent } from '../domain/resolve.js';
@@ -62,7 +62,7 @@ export const runAgentOnPr = {
         // C-1: always re-list PRs on the write path — the only route that updates head_sha.
         const pr = await deps.resolver.resolvePr(repo, args.pr, { fresh: true, signal });
         const target = resolveAgent(await deps.api.listAgents(signal), args.agent);
-        const targets: AgentDto[] = target.kind === 'one' ? [target.agent] : target.agents;
+        const targets: Agent[] = target.kind === 'one' ? [target.agent] : target.agents;
 
         const notices: string[] = [];
         let tracked: Tracked[] = [];
@@ -73,7 +73,7 @@ export const runAgentOnPr = {
         await deps.lock.run(pr.id, async () => {
           const active = await deps.api.activeRuns(pr.id, signal);
           const now = deps.now();
-          const fresh = new Map<string, ActiveRunDto>();
+          const fresh = new Map<string, ActiveRun>();
           for (const a of targets) {
             const runs = active.filter((r) => r.agent_id === a.id);
             const ok = runs.find((r) => r.ran_at !== null && now - Date.parse(r.ran_at) <= STALE_RUN_MS);
@@ -87,7 +87,7 @@ export const runAgentOnPr = {
           }
 
           if (fresh.size === targets.length) {
-            tracked = targets.map((a) => ({ run_id: (fresh.get(a.id) as ActiveRunDto).run_id, agentName: a.name }));
+            tracked = targets.map((a) => ({ run_id: (fresh.get(a.id) as ActiveRun).run_id, agentName: a.name }));
             attached = tracked.length;
             return;
           }
@@ -109,7 +109,7 @@ export const runAgentOnPr = {
             deps.log.warn('warm_pull_failed', { pr: args.pr, error: err instanceof Error ? err.name : 'unknown' });
           }
 
-          const res: StartRunResponse = await deps.api.startReview(
+          const res: StartRunResult = await deps.api.startReview(
             pr.id,
             target.kind === 'one' ? { agentId: target.agent.id } : { all: true },
             signal,

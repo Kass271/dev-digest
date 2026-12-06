@@ -1,4 +1,4 @@
-import type { AgentDto, ConventionDto, ReviewDto, RunSummaryDto } from '../api/schemas.js';
+import type { Agent, Convention, Review, RunSummary, Severity } from './model.js';
 import { MAX_FINDINGS, MAX_RESULT_CHARS } from '../config.js';
 import type { RunState } from './wait.js';
 
@@ -47,7 +47,7 @@ export interface AgentSummary {
   enabled: boolean;
 }
 
-export function toAgentSummary(a: AgentDto): AgentSummary {
+export function toAgentSummary(a: Agent): AgentSummary {
   return {
     id: a.id,
     name: sanitizeText(a.name, { singleLine: true }),
@@ -65,7 +65,7 @@ export function safeAgentRef(a: { id: string; name: string }): string {
 
 // ---- review outcome ----------------------------------------------------------
 
-export type Severity = 'CRITICAL' | 'WARNING' | 'SUGGESTION';
+export type { Severity } from './model.js';
 const SEVERITY_RANK: Record<Severity, number> = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 };
 const VERDICT_RANK: Record<string, number> = { request_changes: 0, comment: 1, approve: 2 };
 
@@ -113,7 +113,7 @@ export interface ReviewOutcome {
 export interface OutcomeRunInput {
   run_id: string;
   state: RunState;
-  row: RunSummaryDto | undefined;
+  row: RunSummary | undefined;
   /** Fallback agent name when the run row is not listed yet. */
   agentName?: string | undefined;
 }
@@ -123,7 +123,7 @@ export interface BuildOutcomeInput {
   pr: number;
   prTitle: string;
   runs: readonly OutcomeRunInput[];
-  reviews: readonly ReviewDto[];
+  reviews: readonly Review[];
   minSeverity: Severity;
   /** The exact call to make when the outcome is still `running`. */
   nextWhenRunning: string | null;
@@ -245,7 +245,7 @@ export interface ConventionsOutput {
 
 const MAX_CONVENTIONS = 100;
 
-export function toConventions(repo: string, rows: readonly ConventionDto[]): ConventionsOutput {
+export function toConventions(repo: string, rows: readonly Convention[]): ConventionsOutput {
   const accepted = rows.filter((c) => c.accepted);
   const conventions = accepted.slice(0, MAX_CONVENTIONS).map((c) => ({
     rule: cut(sanitizeText(c.rule, { singleLine: true }), 500),

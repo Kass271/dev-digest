@@ -1,14 +1,16 @@
-import { ApiError, toToolError, type DevDigestApi } from '../api/client.js';
+// Outer ring: translating the HTTP adapter's errors into the MCP error catalog happens here.
+import { ApiError, toToolError } from '../api/client.js';
 import type { Config } from '../config.js';
 import type { RunStartLimiter } from '../domain/limiter.js';
 import type { KeyedLock } from '../domain/pr-lock.js';
+import type { ReviewApiPort } from '../domain/ports.js';
 import type { Resolver } from '../domain/resolve.js';
 import { ToolError, toErrorResult, type ErrorResult } from '../errors.js';
 import type { Logger } from '../log.js';
 
 /** Everything a tool handler needs; built once in `server.ts`, faked in tests. */
 export interface ToolDeps {
-  api: DevDigestApi;
+  api: ReviewApiPort;
   resolver: Resolver;
   limiter: RunStartLimiter;
   lock: KeyedLock;

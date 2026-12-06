@@ -1,5 +1,5 @@
-import type { DevDigestApi } from '../api/client.js';
-import type { RunSummaryDto } from '../api/schemas.js';
+import type { RunSummary } from './model.js';
+import type { ReviewApiPort } from './ports.js';
 import { POLL_INTERVAL_MS } from '../config.js';
 
 /**
@@ -27,7 +27,7 @@ export interface WatchedRun {
   run_id: string;
   state: RunState;
   /** The latest row from the API, if it is in the list yet. */
-  row: RunSummaryDto | undefined;
+  row: RunSummary | undefined;
 }
 
 export interface WaitOptions {
@@ -58,7 +58,7 @@ export const abortableSleep = (ms: number, signal?: AbortSignal): Promise<void> 
   });
 
 export async function waitForRuns(
-  api: DevDigestApi,
+  api: ReviewApiPort,
   prId: string,
   runIds: readonly string[],
   opts: WaitOptions,

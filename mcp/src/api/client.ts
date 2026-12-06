@@ -1,3 +1,4 @@
+import type { ReviewApiPort, StartTarget } from '../domain/ports.js';
 import * as z from 'zod';
 import { HTTP_SYNC_TIMEOUT_MS, HTTP_TIMEOUT_MS } from '../config.js';
 import { errors, type ApiFailureKind, type ToolError } from '../errors.js';
@@ -67,7 +68,7 @@ interface RequestOptions<T> {
   signal?: AbortSignal | undefined;
 }
 
-export class DevDigestApi {
+export class DevDigestApi implements ReviewApiPort {
   readonly baseUrl: string;
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
@@ -112,7 +113,7 @@ export class DevDigestApi {
     });
   }
 
-  startReview(prId: string, target: { agentId: string } | { all: true }, signal?: AbortSignal): Promise<StartRunResponse> {
+  startReview(prId: string, target: StartTarget, signal?: AbortSignal): Promise<StartRunResponse> {
     return this.request(`/pulls/${seg(prId)}/review`, {
       method: 'POST',
       body: target,

@@ -1,5 +1,5 @@
-import { ApiError, type DevDigestApi } from '../api/client.js';
-import type { AgentDto, PrMetaDto, RepoDto } from '../api/schemas.js';
+import type { Agent, PrMeta, Repo } from './model.js';
+import { isNotFoundError, type ReviewApiPort } from './ports.js';
 import { READ_CACHE_TTL_MS } from '../config.js';
 import { errors } from '../errors.js';
 
@@ -21,22 +21,22 @@ export interface ResolverOptions {
 }
 
 export class Resolver {
-  private repos: Cached<RepoDto[]> | undefined;
-  private readonly pulls = new Map<string, Cached<PrMetaDto[]>>();
+  private repos: Cached<Repo[]> | undefined;
+  private readonly pulls = new Map<string, Cached<PrMeta[]>>();
   private readonly ttlMs: number;
   private readonly now: () => number;
 
   constructor(
-    private readonly api: DevDigestApi,
+    private readonly api: ReviewApiPort,
     opts: ResolverOptions = {},
   ) {
     this.ttlMs = opts.ttlMs ?? READ_CACHE_TTL_MS;
     this.now = opts.now ?? Date.now;
   }
 
-  async resolveRepo(repo: string, signal?: AbortSignal): Promise<RepoDto> {
+  async resolveRepo(repo: string, signal?: AbortSignal): Promise<Repo> {
     const wanted = repo.toLowerCase();
-    const find = (list: RepoDto[]) => list.find((r) => r.full_name.toLowerCase() === wanted);
+    const find = (list: Repo[]) => list.find((r) => r.full_name.toLowerCase() === wanted);
 
     const cached = this.fresh(this.repos);
     if (cached) {
@@ -52,20 +52,20 @@ export class Resolver {
   }
 
   async resolvePr(
-    repo: RepoDto,
+    repo: Repo,
     pr: number,
     opts: { fresh?: boolean; signal?: AbortSignal | undefined } = {},
-  ): Promise<PrMetaDto> {
+  ): Promise<PrMeta> {
     if (!opts.fresh) {
       const cached = this.fresh(this.pulls.get(repo.id));
       const hit = cached?.find((p) => p.number === pr);
       if (hit) return hit;
     }
-    let list: PrMetaDto[];
+    let list: PrMeta[];
     try {
       list = await this.api.listPulls(repo.id, opts.signal);
     } catch (err) {
-      if (err instanceof ApiError && err.isNotFound) {
+      if (isNotFoundError(err)) {
         // The repo vanished since we cached it: forget everything about it.
         this.repos = undefined;
         this.pulls.delete(repo.id);
@@ -84,10 +84,10 @@ export class Resolver {
   }
 }
 
-export type AgentTarget = { kind: 'one'; agent: AgentDto } | { kind: 'all'; agents: AgentDto[] };
+export type AgentTarget = { kind: 'one'; agent: Agent } | { kind: 'all'; agents: Agent[] };
 
 /** `agent` = id, case-insensitive name, or "all" (enabled agents only). */
-export function resolveAgent(agents: readonly AgentDto[], agent: string): AgentTarget {
+export function resolveAgent(agents: readonly Agent[], agent: string): AgentTarget {
   const wanted = agent.trim();
   if (wanted.toLowerCase() === 'all') {
     const enabled = agents.filter((a) => a.enabled);
@@ -98,17 +98,17 @@ export function resolveAgent(agents: readonly AgentDto[], agent: string): AgentT
   const matches = byId ? [byId] : agents.filter((a) => a.name.toLowerCase() === wanted.toLowerCase());
   if (matches.length === 0) throw errors.agentNotFound(wanted);
   if (matches.length > 1) throw errors.agentAmbiguous(wanted, matches);
-  const [match] = matches as [AgentDto];
+  const [match] = matches as [Agent];
   if (!match.enabled) throw errors.agentDisabled(match.name);
   return { kind: 'one', agent: match };
 }
 
 /** Name or id filter for read tools: disabled agents are fine to read. */
-export function matchAgentFilter(agents: readonly AgentDto[], agent: string): AgentDto {
+export function matchAgentFilter(agents: readonly Agent[], agent: string): Agent {
   const wanted = agent.trim();
   const byId = agents.find((a) => a.id === wanted);
   const matches = byId ? [byId] : agents.filter((a) => a.name.toLowerCase() === wanted.toLowerCase());
   if (matches.length === 0) throw errors.agentNotFound(wanted);
   if (matches.length > 1) throw errors.agentAmbiguous(wanted, matches);
-  return matches[0] as AgentDto;
+  return matches[0] as Agent;
 }

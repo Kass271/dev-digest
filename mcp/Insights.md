@@ -41,3 +41,15 @@
 - **Where:** `server/src/modules/reviews/run-executor.ts:115-134` (intent derived before `agentStart`), `mcp/src/tools/run-agent-on-pr.ts` (wait budget), plan U8 / A9
 - **Evidence:** S6 live run (`DEVDIGEST_MCP_LIVE_RUN=1`, General Reviewer on seeded PR #482, empty diff): the MCP call took 28 s wall time from start to `done`, while the run row reports `duration_ms: 4697` and `cost_usd: 0.00011`. The API calls on the write path take < 0.4 s each (curl timing), so ~23 s is the per-review diff load + `intent.forReview` LLM call, whose cost is stored on `pr_intent`, not on the run (comment at `run-executor.ts:117`). The earlier 22.8-min run (`duration_ms`) therefore understates its wall time too.
 - **Suggestion:** Size wait budgets and the 45-min stale threshold on wall time (`ran_at` → done), not `duration_ms`; record wall times in S8 (U8). The cost a user pays per MCP review = run `cost_usd` + the PR's intent cost.
+
+### 2026-12-06 - mcp/src/domain imports the outbound HTTP adapter instead of a port (Onion layering)
+- **Category:** Contradiction
+- **Where:** `mcp/src/domain/resolve.ts:1` (`ApiError`, `DevDigestApi` from `../api/client.js`), `mcp/src/domain/wait.ts:1` (`DevDigestApi`), `mcp/src/domain/*` (DTO types from `../api/schemas.js`); rule: `.claude/skills/onion-architecture`, plan §4 layering tools → domain → api
+- **Evidence:** Import grep for the item-3 verification report: `api/` imports only `config`/`errors` and `domain/` never imports `tools/` or the SDK, so the direction is inward except that `domain/` depends on the concrete adapter class and its error type. Strict Onion requires the domain to own an interface (port) that the adapter implements.
+- **Suggestion:** Add a `domain/ports.ts` (`ApiPort` with the methods `Resolver`/`waitForRuns` use, plus a domain not-found signal) and let `api/client.ts` implement it; no behaviour change, existing unit tests stay green. Pending user decision.
+
+### 2026-12-06 - Follow-up: mcp/src/domain imports the outbound HTTP adapter instead of a port (Onion layering)
+- **Category:** Contradiction
+- **Refers to:** "2026-12-06 - mcp/src/domain imports the outbound HTTP adapter instead of a port (Onion layering)"
+- **Update:** fixed
+- **Evidence:** User approved. Added `src/domain/model.ts` (read models) and `src/domain/ports.ts` (`ReviewApiPort`, `StartTarget`, `isNotFoundError` duck-typed contract); `DevDigestApi implements ReviewApiPort` (compile-time check that the Zod schemas satisfy the domain models); domain and tools now type against the port. New `test/unit/layering.test.ts` (3 tests) fails when `domain/` imports `../api/client.js` (mutation-checked). Typecheck clean; 179 hermetic + 6 live tests pass; Inspector smoke OK. `tools/common.ts` still imports `ApiError`/`toToolError` from `api/` on purpose: adapter-to-adapter error translation in the outer ring.
