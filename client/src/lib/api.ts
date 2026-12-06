@@ -9,6 +9,7 @@ import type {
   ConventionCandidate,
   ConventionUpdate,
   PrIntentResponse,
+  SmartDiffResponse,
   Skill,
   SkillDetail,
   SkillSource,
@@ -144,3 +145,8 @@ export const getPrIntent = (prId: string) => api.get<PrIntentResponse>(`/pulls/$
 /** (Re)derive the intent on demand (one cheap LLM call; `force` skips the server cache). */
 export const derivePrIntent = (prId: string, input: { force: boolean }) =>
   api.post<PrIntentResponse>(`/pulls/${prId}/intent`, input);
+
+/* ---- Smart diff — role-grouped files + split hint, used by hooks/smart-diff.ts ---- */
+
+/** Files of a PR grouped by role (core/wiring/tests/config/boilerplate) + split suggestion. */
+export const getPrSmartDiff = (prId: string) => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`);

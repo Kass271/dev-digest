@@ -59,14 +59,42 @@
     "blockers": " · {count} blockers"
   },
   "smartDiff": {
-    "coreLabel": "Core",
-    "wiringLabel": "Wiring",
-    "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
     "filesCount": "{count} files",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "role": {
+      "core": {
+        "label": "Core logic",
+        "description": "The substance of the change — review closely"
+      },
+      "wiring": {
+        "label": "Wiring",
+        "description": "Hooks the core into the app"
+      },
+      "tests": {
+        "label": "Tests",
+        "description": "Tests and fixtures — check they cover the core"
+      },
+      "config": {
+        "label": "Config",
+        "description": "Build, CI, schema and tooling settings"
+      },
+      "boilerplate": {
+        "label": "Boilerplate",
+        "description": "Generated, docs, lockfiles, vendored UI — skim"
+      }
+    },
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "orderLabel": "File order",
+    "filesSummary": "{count} files · +{additions} −{deletions}",
+    "title": "Files changed · {count} files",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "unmatched": "Other files",
+    "splitMore": "+{count} more"
   },
   "list": {
     "breadcrumb": "Pull Requests",

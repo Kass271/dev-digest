@@ -287,3 +287,9 @@
 - **Where:** `server/src/modules/intent/service.ts:345-356` (`files = diffFiles ?? ctx.files`, replaced by GitHub's `d.files` only when no `diffFiles`), `server/src/modules/reviews/run-executor.ts:112` (`forReview(..., diff.files, ...)`)
 - **Evidence:** Live on Kass271/dev-digest PR #1 (2026-12-05, same head SHA): `POST /pulls/:id/intent` logged a `prompt.assembled` intent record with 7,996 tokens; the review started right after logged a second intent record with 7,917 tokens and a paid derive (about $0.0005) instead of a cache hit. The route builds the file list from GitHub's PR files, the review from the local git diff; the lists differ, so `input_hash` differs. Exact differing entries were not traced.
 - **Suggestion:** Hash a file list from one source (or leave files out of `input_hash` and key on head SHA + text inputs), and add a test that route-derive followed by `forReview` on the same head is a cache hit.
+
+### 2026-12-06 - PR files stop at 100 and Smart Diff sees only what GET /pulls/:id persisted
+- **Category:** Problem
+- **Where:** `server/src/adapters/github/octokit.ts:81-85` (`pulls.listFiles`, one call, `per_page: 100`), `server/src/modules/pulls/routes.ts:156-210` (refresh + persist `pr_files`), `server/src/modules/smart-diff/service.ts` (`getPrFiles`)
+- **Evidence:** Live on Kass271/dev-digest 2026-12-06: PR #3 header shows 112 files (`files_count`) but `detail.files`, the Files changed tab ("100 files · +9720 −83") and smart-diff have 100; the review diff (local git) is not capped. `GET /pulls/:id/smart-diff` for PR #1 and #3 returned `groups: []` until `GET /pulls/:id` had run once, since only that route writes `pr_files`.
+- **Suggestion:** Paginate `listFiles` (`octokit.paginate`, GitHub max 3000) and show "showing N of M files" when capped; callers of smart-diff outside the PR page must refresh the PR detail first (or the service should refresh when `pr_files` is empty).
