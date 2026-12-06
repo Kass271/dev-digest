@@ -7,17 +7,18 @@ import * as z from 'zod';
  */
 
 // ---- constants (plan §3.4; not configurable) ---------------------------------
-export const POLL_INTERVAL_MS = 3_000;
+export {
+  MAX_FINDINGS,
+  MAX_RESULT_CHARS,
+  MAX_RUN_STARTS,
+  POLL_INTERVAL_MS,
+  READ_CACHE_TTL_MS,
+  RUN_START_WINDOW_MS,
+  STALE_RUN_MS,
+} from './domain/constants.js';
 export const HTTP_TIMEOUT_MS = 15_000;
 /** `GET /repos/:id/pulls` and `GET /pulls/:id` may sync with GitHub first. */
 export const HTTP_SYNC_TIMEOUT_MS = 60_000;
-export const MAX_RUN_STARTS = 10;
-export const RUN_START_WINDOW_MS = 600_000;
-/** A `running` row older than this is treated as stuck and never attached to. */
-export const STALE_RUN_MS = 2_700_000; // 45 min — a real healthy run took 22.8 min
-export const READ_CACHE_TTL_MS = 600_000;
-export const MAX_FINDINGS = 50;
-export const MAX_RESULT_CHARS = 24_000;
 export const LOG_LEVEL = 'info' as const;
 
 export const DEFAULT_API_URL = 'http://127.0.0.1:3001';

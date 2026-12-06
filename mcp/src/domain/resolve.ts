@@ -1,6 +1,6 @@
 import type { Agent, PrMeta, Repo } from './model.js';
 import { isNotFoundError, type ReviewApiPort } from './ports.js';
-import { READ_CACHE_TTL_MS } from '../config.js';
+import { READ_CACHE_TTL_MS } from './constants.js';
 import { errors } from '../errors.js';
 
 /**

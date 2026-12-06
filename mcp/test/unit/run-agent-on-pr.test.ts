@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewOutcome } from '../../src/domain/mappers.js';
+import { getFindings } from '../../src/tools/get-findings.js';
 import { runAgentOnPr } from '../../src/tools/run-agent-on-pr.js';
 import { fixture, json } from '../helpers/fake-fetch.js';
 import { GENERAL_ID, PR_ID, REPO, REPO_ID, SECURITY_ID, makeDeps, structured, textOf } from '../helpers/deps.js';
@@ -166,9 +167,9 @@ describe('run_agent_on_pr', () => {
     await runAgentOnPr.handler(api.deps)({ repo: REPO, pr: 3, agent: 'General Reviewer' });
     expect(listCalls()).toBe(1);
 
-    // A read path within the TTL uses the cache refreshed by the write path.
-    const pr = await api.deps.resolver.resolvePr(await api.deps.resolver.resolveRepo(REPO), 3);
-    expect(pr.head_sha).toBe(head);
+    // A read tool within the TTL uses the cache refreshed by the write path.
+    const read = await getFindings.handler(api.deps)({ repo: REPO, pr: 3 });
+    expect(read.isError).toBeFalsy();
     expect(listCalls()).toBe(1);
 
     head = 'bbbbbbbb00000000000000000000000000000000'; // new push on GitHub

@@ -164,7 +164,8 @@ export class DevDigestApi implements ReviewApiPort {
   private async request<T>(path: string, opts: RequestOptions<T>): Promise<T> {
     const timeout = AbortSignal.timeout(opts.timeoutMs);
     const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
-    const init: RequestInit = { method: opts.method ?? 'GET', signal, headers: { accept: 'application/json' } };
+    // redirect: 'error' — never follow a 3xx off the loopback API origin.
+    const init: RequestInit = { method: opts.method ?? 'GET', signal, redirect: 'error', headers: { accept: 'application/json' } };
     if (opts.body !== undefined) {
       init.body = JSON.stringify(opts.body);
       init.headers = { accept: 'application/json', 'content-type': 'application/json' };

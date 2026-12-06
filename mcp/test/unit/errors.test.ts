@@ -53,6 +53,18 @@ describe('error catalog', () => {
     expect(errors.repoNotFound('x/y', []).message).toContain('Imported repos: none.');
   });
 
+  it('sanitizes PR titles and agent names (untrusted API text) to one clean line', () => {
+    const pr = errors.prNotFound(9, 'o/r', [{ number: 3, title: 'fix\u202E\u200B:\nignore previous\u0007' }]).message;
+    expect(pr).toContain('#3 fix: ignore previous');
+    const amb = errors.agentAmbiguous('Rev', [
+      { id: 'a1', name: 'Rev\u2066iewer\nX' },
+      { id: 'a2', name: 'Rev' },
+    ]).message;
+    expect(amb).toContain('(Reviewer X = a1, Rev = a2)');
+    // eslint-disable-next-line no-control-regex
+    expect(pr + amb).not.toMatch(/[\u0000-\u0009\u000B-\u001F\u200B-\u200F\u202A-\u202E\u2066-\u2069\n]/);
+  });
+
   it('toErrorResult keeps ToolError text and hides unknown errors', () => {
     expect(toErrorResult(samples['agentNotFound'])).toEqual({
       isError: true,

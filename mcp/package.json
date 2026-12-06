@@ -14,8 +14,8 @@
     "build": "tsc -p tsconfig.build.json",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --exclude 'test/live/**'",
-    "test:live": "vitest run test/live",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "start": "node dist/index.js",
     "smoke": "./scripts/smoke.sh",
     "inspect": "npx --yes @modelcontextprotocol/inspector@2.18.0 node dist/index.js"

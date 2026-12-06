@@ -4,7 +4,7 @@
 > **Date:** 2026-12-06 · **Branch:** `feat/lab_mcp` (worktree `dev-digest-lab-mcp`, stacked on PR #3 `feat/dev-agents`) · **Author:** planner agent (Claude), from user-approved decisions A–D and the course slides "4 design principles" / "5 tools unique to DevDigest".  
 > **Audit note:** written to be self-contained for an independent AI auditor. Every repo claim carries file:line; unverified claims are listed under §2 "Unverified information".
 
-Worktree root: `/Users/frederiks/courses/agentic_eng/dev-digest-lab-mcp` (branch `feat/lab_mcp`, HEAD 69e07d2, stacked on PR #3 `feat/dev-agents`). All paths below are relative to this root.
+Worktree root: a git worktree named `dev-digest-lab-mcp` next to the main checkout (branch `feat/lab_mcp`, HEAD 69e07d2, stacked on PR #3 `feat/dev-agents`). All paths below are relative to this root.
 
 ---
 

@@ -1,4 +1,4 @@
-import { MAX_RUN_STARTS, RUN_START_WINDOW_MS } from '../config.js';
+import { MAX_RUN_STARTS, RUN_START_WINDOW_MS } from './constants.js';
 
 /**
  * Sliding-window limiter that counts review RUNS started, not tool calls

@@ -83,6 +83,18 @@ describe('DevDigestApi — parsing', () => {
 });
 
 describe('DevDigestApi — failures', () => {
+  it('never follows redirects off the API origin', async () => {
+    const inits: RequestInit[] = [];
+    const f: FetchLike = async (_input, init) => {
+      inits.push(init);
+      return json([]);
+    };
+    await apiWith(f).listAgents();
+    await apiWith(f).startReview(PR, { all: true }).catch(() => undefined);
+    expect(inits.length).toBeGreaterThanOrEqual(2);
+    for (const init of inits) expect(init.redirect).toBe('error');
+  });
+
   it('connection refused → unreachable', async () => {
     const refused: FetchLike = async () => {
       throw new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });

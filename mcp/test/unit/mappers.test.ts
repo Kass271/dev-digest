@@ -71,6 +71,10 @@ describe('sanitizeText', () => {
     expect(sanitizeText('a\u0000b‮c⁦d\ne\tf\u007F')).toBe('abcd\ne\tf');
     expect(sanitizeText('  a \n\n b\t c ', { singleLine: true })).toBe('a b c');
   });
+
+  it('strips zero-width characters (U+200B-200D, U+2060, U+FEFF)', () => {
+    expect(sanitizeText('a\u200Bb\u200Cc\u200Dd\u2060e\uFEFFf')).toBe('abcdef');
+  });
 });
 
 describe('toAgentSummary / safeAgentRef', () => {
@@ -228,10 +232,21 @@ describe('toConventions', () => {
   });
 
   it('caps at 100 rules of at most 500 chars', () => {
-    const rows = Array.from({ length: 120 }, () => ({ rule: 'r'.repeat(900), evidence_path: 'a', confidence: 1, accepted: true }));
+    const rows = Array.from({ length: 120 }, () => ({ rule: 'r'.repeat(100), evidence_path: 'a', confidence: 1, accepted: true }));
     const out = toConventions('o/r', rows);
     expect(out.conventions).toHaveLength(100);
     expect(out.truncated).toBe(true);
-    expect(out.conventions[0]?.rule.length).toBe(500);
+    const long = toConventions('o/r', [{ rule: 'r'.repeat(900), evidence_path: 'p'.repeat(900), confidence: 1, accepted: true }]);
+    expect(long.conventions[0]?.rule.length).toBe(500);
+    expect(long.conventions[0]?.evidence_path.length).toBe(300);
+  });
+
+  it('keeps the whole result within 24,000 chars (drops rules, sets truncated)', () => {
+    const rows = Array.from({ length: 100 }, () => ({ rule: 'r'.repeat(900), evidence_path: 'p'.repeat(900), confidence: 1, accepted: true }));
+    const out = toConventions('o/r', rows);
+    expect(JSON.stringify(out).length).toBeLessThanOrEqual(24_000);
+    expect(out.conventions.length).toBeGreaterThan(0);
+    expect(out.conventions.length).toBeLessThan(100);
+    expect(out).toMatchObject({ accepted_count: 100, truncated: true });
   });
 });

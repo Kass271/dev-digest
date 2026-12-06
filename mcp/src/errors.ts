@@ -1,3 +1,5 @@
+import { cut, sanitizeText } from './domain/text.js';
+
 /**
  * The devdigest-mcp error catalog (plan §5.7): exactly 10 codes, each with a
  * message that names the next step ("errors lead forward"). No message ever
@@ -43,7 +45,8 @@ export type ApiFailureKind = 'server' | 'rejected' | 'forbidden' | 'bad_shape' |
 const list = (items: readonly string[], max = 10): string =>
   items.length === 0 ? 'none' : items.slice(0, max).join(', ') + (items.length > max ? `, … (${items.length - max} more)` : '');
 
-const cut = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
+/** PR titles and agent names come from the API: untrusted text, kept to one clean line. */
+const clean = (s: string): string => sanitizeText(s, { singleLine: true });
 
 /** Message builders — the only place error texts are written. */
 export const errors = {
@@ -81,7 +84,7 @@ export const errors = {
   prNotFound: (pr: number, repo: string, known: readonly { number: number; title: string }[]): ToolError =>
     new ToolError(
       'pr_not_found',
-      `PR #${pr} was not found in ${repo}. DevDigest knows: ${list(known.map((p) => `#${p.number} ${cut(p.title, 40)}`))}. ` +
+      `PR #${pr} was not found in ${repo}. DevDigest knows: ${list(known.map((p) => `#${p.number} ${cut(clean(p.title), 40)}`))}. ` +
         `Check the number; a brand-new PR appears after the repo's PR list syncs with GitHub.`,
     ),
 
@@ -91,7 +94,7 @@ export const errors = {
   agentAmbiguous: (agent: string, matches: readonly { id: string; name: string }[]): ToolError =>
     new ToolError(
       'agent_not_found',
-      `Agent name "${agent}" matches ${matches.length} agents (${matches.map((m) => `${m.name} = ${m.id}`).join(', ')}). ` +
+      `Agent name "${agent}" matches ${matches.length} agents (${matches.map((m) => `${clean(m.name)} = ${m.id}`).join(', ')}). ` +
         `Pass the id from list_agents.`,
     ),
 

@@ -1,6 +1,6 @@
 import type { RunSummary } from './model.js';
 import type { ReviewApiPort } from './ports.js';
-import { POLL_INTERVAL_MS } from '../config.js';
+import { POLL_INTERVAL_MS } from './constants.js';
 
 /**
  * Polls `GET /pulls/:id/runs` until every watched run is terminal, the budget

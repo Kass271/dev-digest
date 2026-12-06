@@ -44,7 +44,7 @@ describe('source hygiene', () => {
 
   it('never calls the paid conventions extraction or the run cancel route', () => {
     for (const { p, text } of sources) {
-      expect(text, p).not.toMatch(/conventions\/extract`|\/cancel`/);
+      expect(text, p).not.toMatch(/conventions\/extract\b|\/cancel\b/);
     }
   });
 });
