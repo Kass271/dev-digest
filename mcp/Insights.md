@@ -53,3 +53,10 @@
 - **Refers to:** "2026-12-06 - mcp/src/domain imports the outbound HTTP adapter instead of a port (Onion layering)"
 - **Update:** fixed
 - **Evidence:** User approved. Added `src/domain/model.ts` (read models) and `src/domain/ports.ts` (`ReviewApiPort`, `StartTarget`, `isNotFoundError` duck-typed contract); `DevDigestApi implements ReviewApiPort` (compile-time check that the Zod schemas satisfy the domain models); domain and tools now type against the port. New `test/unit/layering.test.ts` (3 tests) fails when `domain/` imports `../api/client.js` (mutation-checked). Typecheck clean; 179 hermetic + 6 live tests pass; Inspector smoke OK. `tools/common.ts` still imports `ApiError`/`toToolError` from `api/` on purpose: adapter-to-adapter error translation in the outer ring.
+
+### 2026-12-06 - Follow-up: Most of tools/list is output schemas the model never reads; budget the model-visible part
+- **Category:** Contradiction
+- **Refers to:** "2026-12-06 - Most of tools/list is output schemas the model never reads; budget the model-visible part"
+- **Update:** confirmed
+- **Evidence:** S8 (U5/U6), Claude Code 2.1.337, model claude-fable-5-2. Headless `claude -p "/context"` with only `.mcp.json` vs an empty MCP config: devdigest adds "MCP server instructions 270" tokens (loaded) and "MCP tools (deferred) 1.8k" (list_agents 142, run_agent_on_pr 502, get_findings 558, get_conventions 262, get_blast_radius 290) — deferred, so 0 in context until tool search loads one. 1.8k tokens ≈ the 4,159 model-visible chars (≈2.4 chars/token for schema JSON); including output schemas (+≈4.1k chars) would be ≈3.5k. The user's interactive `/context` totals (MCP tools 7.3k → 7.8k after use, instructions 3.2k) are for ALL servers (github + claude.ai connectors), not devdigest alone. Demo run on PR 482: `done`, `duration_ms` 5104, `cost_usd` 0.00011.
+- **Suggestion:** Attribute MCP context per server with `/context` (its per-tool table), not the category totals; keep the AC-9 model-visible budget.
