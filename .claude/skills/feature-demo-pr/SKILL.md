@@ -38,6 +38,8 @@ Step types understood by `scripts/record.mjs`:
 | `waitText` | `text` or `regex`; optional `timeout` (ms) | wait until visible |
 | `waitUrl` | `contains` | wait for URL |
 | `press` | `key` | keyboard key (e.g. `Escape`) |
+| `scrollTo` | same locator fields as `click` | scroll the element into view without clicking it |
+| `back` | — | browser Back (e.g. return to a list; there is no back link on the PR page) |
 | `caption` | `text` | show a caption bar in the video |
 | `pause` | `ms` | hold so viewers can read |
 

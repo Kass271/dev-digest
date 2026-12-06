@@ -97,6 +97,8 @@ for (const [i, s] of flow.steps.entries()) {
     else if (s.do === "waitText") await locate(s).first().waitFor({ state: "visible", timeout: s.timeout });
     else if (s.do === "waitUrl") await page.waitForURL((u) => u.href.includes(s.contains), { timeout: s.timeout });
     else if (s.do === "press") await page.keyboard.press(s.key);
+    else if (s.do === "scrollTo") await locate(s).scrollIntoViewIfNeeded();
+    else if (s.do === "back") await page.goBack();
     else if (s.do === "caption") await caption(s.text);
     else if (s.do === "pause") await page.waitForTimeout(s.ms);
     else if (s.do === "fill") {

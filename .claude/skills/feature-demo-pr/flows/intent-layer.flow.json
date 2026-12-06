@@ -1,9 +1,11 @@
 {
- "name": "PR Intent Layer: Intent panel, cheap separate model, review with intent, outside-intent tag, trace intent section, linked specs on a real PR",
+ "name": "PR Intent Layer: Intent panel, cheap separate model, review with intent, outside-intent tag, trace intent section, linked specs on a real PR; Smart Diff role groups, inline findings and the split banner",
  "spec": [
   "server/Specs/intent-layer.md",
   "client/Specs/intent-layer.md",
-  "server/Specs/prompt-logging.md"
+  "server/Specs/prompt-logging.md",
+  "server/Specs/smart-diff.md",
+  "client/Specs/smart-diff.md"
  ],
  "steps": [
   {
@@ -69,12 +71,13 @@
   },
   {
    "do": "waitText",
-   "text": "Out of scope",
-   "exact": true
+   "text": "In scope",
+   "exact": true,
+   "note": "out-of-scope may be empty: model output varies"
   },
   {
    "do": "caption",
-   "text": "In scope / out of scope / acceptance, each grounded in a cited source"
+   "text": "In scope, acceptance and (when sources say so) out of scope, each grounded in a cited source"
   },
   {
    "do": "pause",
@@ -163,12 +166,81 @@
    "note": "close the trace drawer"
   },
   {
+   "do": "click",
+   "note": "Files changed tab",
+   "text": "^Files changed\\s*\\d*$",
+   "regex": true
+  },
+  {
+   "do": "waitText",
+   "text": "Core logic",
+   "timeout": 30000,
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "7 · Smart Diff: files grouped by role (core · wiring · tests · config · boilerplate), core logic first"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "role": "button",
+   "name": "Accept",
+   "exact": true,
+   "note": "first inline finding"
+  },
+  {
+   "do": "caption",
+   "text": "Findings from the latest review sit under their code lines, with a severity-coloured bar and Accept / Dismiss"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Accept",
+   "exact": true
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Original order",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "Original order shows the PR's own file order; Smart order brings the groups back"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Smart order",
+   "exact": true
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
    "do": "goto",
    "path": "/onboarding"
   },
   {
    "do": "caption",
-   "text": "7 · A real PR whose description links its specs: add Kass271/dev-digest"
+   "text": "8 · A real PR whose description links its specs: add Kass271/dev-digest"
   },
   {
    "do": "fill",
@@ -238,15 +310,52 @@
   },
   {
    "do": "caption",
-   "text": "8 · Specs linked in the PR description are fetched at the PR head and ranked first — out-of-scope comes from them"
+   "text": "9 · Specs linked in the PR description are fetched at the PR head and ranked first — out-of-scope comes from them"
   },
   {
    "do": "pause",
    "ms": 8000
   },
   {
+   "do": "back",
+   "note": "back to the PR list"
+  },
+  {
+   "do": "waitText",
+   "text": "feat: dev-workflow agents, PR Intent Layer and secure prompt logging (part 03)",
+   "timeout": 60000
+  },
+  {
+   "do": "click",
+   "text": "feat: dev-workflow agents, PR Intent Layer and secure prompt logging (part 03)",
+   "note": "open real PR #3 (this PR)"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/3"
+  },
+  {
+   "do": "click",
+   "text": "^Files changed\\s*\\d*$",
+   "regex": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^This PR is large \\(\\d+ changed lines\\)$",
+   "timeout": 60000
+  },
+  {
+   "do": "caption",
+   "text": "10 · On a big real PR (this one): a read-only split suggestion by area, then the role groups"
+  },
+  {
+   "do": "pause",
+   "ms": 7000
+  },
+  {
    "do": "evidence",
-   "title": "9 · Prompt logging and read-only agents",
+   "title": "11 · Prompt logging and read-only agents",
    "subtitle": "Real file contents, read at record time.",
    "items": [
     {
