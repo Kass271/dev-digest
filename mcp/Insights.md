@@ -11,3 +11,15 @@
 - **Where:** `mcp/node_modules/@modelcontextprotocol/server/dist/mcp-oHn3ureC.mjs:1642` (`validateToolInput`), plan §5.7 `invalid_input`
 - **Evidence:** U2 in the S0 gate: invalid `repo`/`pr` returned `isError:true` (not a JSON-RPC error) with text `Input validation error: Invalid arguments for tool echo: repo: Invalid string: must match pattern …, pr: Too small …`. The text is built by the SDK from the Zod issues; there is no formatting hook.
 - **Suggestion:** Do not re-validate in handlers. Put the forward-leading hint into each field's Zod error message (e.g. `repo: 'use "owner/name" of a repo imported in DevDigest'`, `agent: 'use a name or id from list_agents, or "all"'`) so the SDK text names the next step; the `invalid_input` code is this SDK result.
+
+### 2026-12-06 - A real review run took 22.8 min, longer than the 15-min stale-run threshold
+- **Category:** Problem
+- **Where:** `mcp/src/config.ts` (`STALE_RUN_MS` = 900,000), plan §R C-2 / A10 / R14; data from `GET /pulls/f1377fa4-…/runs` (PR #3, General Reviewer, run `309d1884`)
+- **Evidence:** While capturing S1 fixtures, the live API reported `duration_ms: 1368324` (22.8 min, 364k tokens in, 270k out) for a run that finished `done`. With the plan's 15-min rule, a second `run_agent_on_pr` call at minute 16 would treat this healthy run as stuck and start a duplicate paid run. The seeded PR #482 run took 3.6 s, so durations vary by three orders of magnitude (U8).
+- **Suggestion:** Decide before S4 whether to raise `STALE_RUN_MS` (e.g. 45 min) or keep 15 min and accept duplicates for very large PRs; record the decision in the plan.
+
+### 2026-12-06 - npm 11 skips dependency install scripts but still runs the package's own prepare
+- **Category:** Improvement
+- **Where:** `mcp/package.json` (`"prepare": "npm run build"`)
+- **Evidence:** `rm -rf node_modules dist && npm ci` on npm 11.19 warned that `esbuild` (postinstall) and `fsevents` install scripts were not run, yet `prepare` built `dist/` and Vitest 2 ran 58 tests fine (esbuild's platform binary arrives as an optional dependency).
+- **Suggestion:** Keep `prepare`; do not add `npm install-scripts approve` steps. If a future Vitest needs esbuild's postinstall, note it in `mcp/AGENTS.md`.

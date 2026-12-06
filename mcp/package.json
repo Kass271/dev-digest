@@ -2,15 +2,31 @@
   "name": "@devdigest/mcp",
   "version": "0.1.0",
   "private": true,
+  "description": "Local stdio MCP server for DevDigest (thin client over the REST API)",
   "type": "module",
   "engines": {
     "node": ">=22"
+  },
+  "bin": {
+    "devdigest-mcp": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --exclude 'test/live/**'",
+    "test:live": "vitest run test/live",
+    "start": "node dist/index.js",
+    "smoke": "./scripts/smoke.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.4.0"
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
   }
 }

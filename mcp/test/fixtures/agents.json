@@ -1,0 +1,5 @@
+[
+  {"id":"9439360e-72e7-4982-8b6a-5a9ee6fdc0a3","name":"General Reviewer","description":"Reviews a PR diff for bugs, correctness, and clarity.","provider":"openrouter","model":"deepseek/deepseek-v4-flash","system_prompt":"SYSTEM-PROMPT-MARKER # Role\nYou are a pragmatic senior engineer.","output_schema":{"type":"object","marker":"OUTPUT-SCHEMA-MARKER"},"enabled":true,"version":1,"strategy":"single-pass","ci_fail_on":"critical","repo_intel":true,"skill_count":1},
+  {"id":"17c8cf66-dfe5-4d6c-89af-c9c4c13c4d32","name":"Security Reviewer","description":"Looks for security issues.","provider":"openrouter","model":"deepseek/deepseek-v4-flash","system_prompt":"SYSTEM-PROMPT-MARKER security","output_schema":null,"enabled":true,"version":3,"strategy":"single-pass","ci_fail_on":"critical","repo_intel":true,"skill_count":0},
+  {"id":"5b1c0a1e-0000-4000-8000-000000000003","name":"Docs Reviewer","description":"Checks docs.","provider":"anthropic","model":"claude-haiku-5-5","system_prompt":"SYSTEM-PROMPT-MARKER docs","output_schema":null,"enabled":false,"version":1,"strategy":"single-pass","ci_fail_on":"critical","repo_intel":false}
+]
