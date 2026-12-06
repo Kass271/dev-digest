@@ -33,8 +33,8 @@ export const UNTRUSTED_NOTE =
 export const FAILED_REASON = 'Run failed — see the run history on the PR page in the DevDigest UI.';
 export const CANCELLED_REASON = 'Run was cancelled.';
 export const REVIEW_SAVING_NOTICE = 'Run finished; its review is still being saved — call again in a few seconds.';
-export const staleRunNotice = (agent: string, minutes: number): string =>
-  `A run of ${agent} started ${minutes} min ago is still marked running and looks stuck; started a new run.`;
+export const staleRunNotice = (agent: string, minutes: number | null): string =>
+  `A run of ${agent} started ${minutes === null ? 'at an unknown time' : `${minutes} min ago`} is still marked running and looks stuck; started a new run.`;
 
 // ---- agents ------------------------------------------------------------------
 
