@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ENTRY="dist/index.js"
 [ -f "$ENTRY" ] || { echo "smoke: $ENTRY missing — run npm run build" >&2; exit 1; }
-INSPECTOR="npx --yes @modelcontextprotocol/inspector --cli"
+INSPECTOR="npx --yes @modelcontextprotocol/inspector@2.18.0 --cli"
 
 echo "== tools/list" >&2
 $INSPECTOR node "$ENTRY" --method tools/list | node -e '

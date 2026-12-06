@@ -110,7 +110,12 @@ npm test            # unit + contract, hermetic (no API, Docker or keys) — wha
 npm run test:live   # against a running dev stack; skips itself when the API is down
 DEVDIGEST_MCP_LIVE_RUN=1 npm run test:live   # + one PAID review on the seeded PR #482
 npm run smoke       # MCP Inspector CLI: tools/list + list_agents
+npm run inspect     # MCP Inspector web UI on the built server (Connect → Tools → list_agents → Run)
 ```
+
+The server never starts with the DevDigest app (`./scripts/dev.sh` does not run it). It runs only when started on
+demand: `npm start`, `npm run smoke` / `npm run inspect`, or an MCP client that reads `.mcp.json`. The Inspector
+version is pinned (2.18.0) in both scripts.
 
 ## Context cost
 
