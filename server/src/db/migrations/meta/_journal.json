@@ -85,6 +85,13 @@
       "when": 1796239036893,
       "tag": "0011_bumpy_union_jack",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796414271807,
+      "tag": "0012_bouncy_shocker",
+      "breakpoints": true
     }
   ]
 }

@@ -44,6 +44,14 @@ export const s = {
     fontWeight: 600,
     color: "var(--text-muted)",
   } satisfies CSSProperties,
+  outsideIntentTag: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+    border: "1px solid var(--border)",
+    borderRadius: 4,
+    padding: "0 6px",
+  } satisfies CSSProperties,
   metaRow: {
     display: "flex",
     alignItems: "center",

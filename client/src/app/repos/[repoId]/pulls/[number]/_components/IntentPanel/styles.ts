@@ -1,0 +1,41 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  box: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    fontSize: 14,
+    color: "var(--text-secondary)",
+    lineHeight: 1.5,
+  } satisfies CSSProperties,
+  head: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } satisfies CSSProperties,
+  spacer: { flex: 1 } satisfies CSSProperties,
+  summary: { margin: 0, color: "var(--text-primary)", fontWeight: 500 } satisfies CSSProperties,
+  hint: { margin: 0, fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  notice: {
+    margin: 0,
+    fontSize: 12.5,
+    color: "var(--warn)",
+    background: "var(--warn-bg)",
+    borderRadius: 6,
+    padding: "6px 10px",
+  } satisfies CSSProperties,
+  error: { margin: 0, fontSize: 12.5, color: "var(--crit)" } satisfies CSSProperties,
+  columns: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16 } satisfies CSSProperties,
+  listTitle: {
+    fontSize: 11.5,
+    fontWeight: 600,
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+    margin: "0 0 4px",
+  } satisfies CSSProperties,
+  list: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 2 } satisfies CSSProperties,
+  refText: { fontSize: 12.5, wordBreak: "break-all" } satisfies CSSProperties,
+  meta: { fontSize: 12, color: "var(--text-muted)" } satisfies CSSProperties,
+} as const;

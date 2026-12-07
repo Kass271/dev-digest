@@ -57,6 +57,7 @@ export const s = {
     userSelect: "none",
     flexShrink: 0,
   } satisfies CSSProperties,
+  annotationRail: { padding: "6px 12px 6px 58px" } satisfies CSSProperties,
   lineText: {
     flex: 1,
     whiteSpace: "pre-wrap",
@@ -89,4 +90,9 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     color: kind === "add" ? "var(--code-add-text)" : kind === "del" ? "var(--code-del-text)" : "var(--text-muted)",
     flexShrink: 0,
   };
+}
+
+/** 3px coloured bar on the left edge of an annotated line (parent row is position: relative). */
+export function severityBar(color: string): CSSProperties {
+  return { position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: color };
 }

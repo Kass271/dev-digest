@@ -81,3 +81,22 @@ describe("TraceBody — skills used", () => {
     expect(screen.getByTestId("trace-skills-total")).toHaveTextContent(/^\+40 tokens$/);
   });
 });
+
+describe("TraceBody — PR intent", () => {
+  it("has no intent section or prompt block for an old trace", () => {
+    renderBody(TRACE);
+    expect(screen.queryByText("PR intent")).not.toBeInTheDocument();
+  });
+
+  it("renders the intent section when the trace has an intent snapshot", () => {
+    renderBody({ ...TRACE, intent: { status: "failed", reason: "timeout" } });
+    expect(screen.getByText("PR intent")).toBeInTheDocument();
+    expect(screen.getByText("timeout")).toBeInTheDocument();
+  });
+
+  it("shows the intent prompt block only when prompt_assembly.intent is set", () => {
+    renderBody({ ...TRACE, prompt_assembly: { ...TRACE.prompt_assembly, intent: "<untrusted>x</untrusted>" } });
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
+  });
+});

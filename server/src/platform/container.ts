@@ -26,6 +26,10 @@ import { ConfigError } from './errors.js';
 import { AgentsRepository } from '../modules/agents/repository.js';
 import { SkillsService } from '../modules/skills/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
+import { IntentRepository } from '../modules/intent/repository.js';
+import { IntentService } from '../modules/intent/service.js';
+import { SmartDiffService } from '../modules/smart-diff/service.js';
+import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -52,6 +56,8 @@ export interface ContainerOverrides {
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
+  /** Smart-diff service — route tests inject a fake. */
+  smartDiff?: Pick<SmartDiffService, 'forPull'>;
 }
 
 export class Container {
@@ -74,6 +80,8 @@ export class Container {
   private _agentsRepo?: AgentsRepository;
   private _skills?: SkillsService;
   private _reviewRepo?: ReviewRepository;
+  private _intent?: IntentService;
+  private _smartDiff?: Pick<SmartDiffService, 'forPull'>;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -107,6 +115,26 @@ export class Container {
 
   get reviewRepo(): ReviewRepository {
     return (this._reviewRepo ??= new ReviewRepository(this.db));
+  }
+
+  /**
+   * PR intent layer. Built here with NARROW deps (repo, github, llm, model
+   * resolver) so the service never sees the container. The model is the
+   * Settings override for `review_intent`, else the registry default.
+   */
+  get intent(): IntentService {
+    return (this._intent ??= new IntentService({
+      store: new IntentRepository(this.db),
+      github: () => this.github(),
+      llm: (provider) => this.llm(provider),
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'review_intent'),
+      countTokens: (text) => this.tokenizer.count(text),
+    }));
+  }
+
+  /** Smart diff (role-grouped files). Reads through the review repository via a narrow port. */
+  get smartDiff(): Pick<SmartDiffService, 'forPull'> {
+    return this.overrides.smartDiff ?? (this._smartDiff ??= new SmartDiffService(this.reviewRepo));
   }
 
   get codeIndex(): CodeIndex {

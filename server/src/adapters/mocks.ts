@@ -17,6 +17,7 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  RepoFile,
   GitClient,
   CloneOptions,
   UnifiedDiff,
@@ -56,11 +57,11 @@ export interface MockLLMOptions {
 }
 
 export class MockLLMProvider implements LLMProvider {
-  readonly id: 'openai' | 'anthropic';
+  readonly id: 'openai' | 'anthropic' | 'openrouter';
   public calls: { method: string; req: unknown }[] = [];
 
   constructor(
-    id: 'openai' | 'anthropic' = 'openai',
+    id: 'openai' | 'anthropic' | 'openrouter' = 'openai',
     private opts: MockLLMOptions = {},
   ) {
     this.id = id;
@@ -125,6 +126,10 @@ export interface MockGitHubOptions {
   login?: string;
   /** Existing inline review comments returned by listReviewComments. */
   comments?: PrReviewComment[];
+  /** Repo files by path, returned by getFileContent (missing path → null). */
+  files?: Record<string, string>;
+  /** Issues by number; an Error value makes getIssue throw. Unlisted → generic mock issue. */
+  issues?: Record<number, IssueMeta | Error>;
 }
 
 export class MockGitHubClient implements GitHubClient {
@@ -132,6 +137,9 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+  /** Every getFileContent call, so tests can assert what was (not) fetched. */
+  public fileRequests: { path: string; ref: string }[] = [];
+  public issueRequests: number[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -230,7 +238,18 @@ export class MockGitHubClient implements GitHubClient {
     return pr ? { url: 'https://github.com/mock/mock/pull/1' } : null;
   }
 
+  async getFileContent(_repo: RepoRef, path: string, ref: string): Promise<RepoFile | null> {
+    this.fileRequests.push({ path, ref });
+    const content = this.opts.files?.[path];
+    if (content === undefined) return null;
+    return { path, content, size: Buffer.byteLength(content), sha: `sha-${path}` };
+  }
+
   async getIssue(_repo: RepoRef, n: number): Promise<IssueMeta> {
+    this.issueRequests.push(n);
+    const custom = this.opts.issues?.[n];
+    if (custom instanceof Error) throw custom;
+    if (custom) return custom;
     return { number: n, title: `Issue #${n}`, body: 'mock issue', state: 'open' };
   }
 

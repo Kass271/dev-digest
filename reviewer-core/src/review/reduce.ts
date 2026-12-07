@@ -55,6 +55,27 @@ export function reduceReviews(partials: Review[]): Review {
 }
 
 /** Extract the slice of the unified diff for a single file (for map chunks). */
+/**
+ * Char count of `sliceDiff(diff, path)` for every file in `diff.files`, splitting
+ * the raw diff once (sliceDiff splits it on every call). Used for prompt-log stats.
+ */
+export function charsPerFile(diff: UnifiedDiff): Map<string, number> {
+  const blocks: { header: string; lines: string[] }[] = [];
+  for (const line of diff.raw.split('\n')) {
+    if (line.startsWith('diff --git')) blocks.push({ header: line, lines: [line] });
+    else blocks[blocks.length - 1]?.lines.push(line);
+  }
+  const out = new Map<string, number>();
+  for (const f of diff.files) {
+    const hit = blocks.filter((x) => x.header.includes(`b/${f.path}`) || x.header.includes(` ${f.path}`));
+    out.set(
+      f.path,
+      hit.length ? hit.map((x) => x.lines.join('\n')).join('\n').length : sliceDiff(diff, f.path).length,
+    );
+  }
+  return out;
+}
+
 export function sliceDiff(diff: UnifiedDiff, path: string): string {
   const lines = diff.raw.split('\n');
   const out: string[] = [];

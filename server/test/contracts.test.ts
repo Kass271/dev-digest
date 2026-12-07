@@ -7,6 +7,8 @@ import {
   Risks,
   PrHistory,
   SmartDiff,
+  SmartDiffRole,
+  SmartDiffResponse,
   Conformance,
   Onboarding,
   EvalRun,
@@ -18,6 +20,12 @@ import {
   PrMeta,
   RunSummary,
   RunStats,
+  IntentDerivation,
+  PrIntentRecord,
+  PrIntentResponse,
+  IntentTraceSnapshot,
+  PromptAssembly,
+  FEATURE_MODELS,
 } from '@devdigest/shared';
 
 describe('run cost contract fields (server/Specs/run-cost.md)', () => {
@@ -147,6 +155,30 @@ describe('AI contracts parse fixtures', () => {
     expect(d.groups[0]!.role).toBe('core');
   });
 
+  it('SmartDiffRole has five roles in reading order', () => {
+    expect(SmartDiffRole.options).toEqual(['core', 'wiring', 'tests', 'config', 'boilerplate']);
+    expect(SmartDiffRole.safeParse('docs').success).toBe(false);
+  });
+
+  it('SmartDiff parses one group per role', () => {
+    const d = SmartDiff.parse({
+      groups: SmartDiffRole.options.map((role) => ({
+        role,
+        files: [{ path: `${role}.ts`, additions: 1, deletions: 0, finding_lines: [] }],
+      })),
+      split_suggestion: { too_big: false, total_lines: 5, proposed_splits: [] },
+    });
+    expect(d.groups.map((g) => g.role)).toEqual([...SmartDiffRole.options]);
+  });
+
+  it('SmartDiffResponse accepts pseudocode_summary null', () => {
+    const r = SmartDiffResponse.parse({
+      groups: [{ role: 'tests', files: [{ path: 'a.test.ts', pseudocode_summary: null, additions: 1, deletions: 1, finding_lines: [3] }] }],
+      split_suggestion: { too_big: false, total_lines: 2, proposed_splits: [] },
+    });
+    expect(r.groups[0]!.files[0]!.pseudocode_summary).toBeNull();
+  });
+
   it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
     expect(() =>
       Conformance.parse({
@@ -236,5 +268,41 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('intent layer contracts (server/Specs/intent-layer.md)', () => {
+  const record = {
+    pr_id: 'p', intent: 's', in_scope: [], out_of_scope: [], type: 'feature', acceptance: [],
+    evidence: [{ claim: 'c', tier: 'direct', source_ref: 'pr-title' }],
+    sources: [{ id: 'pr-title', kind: 'pr_title', ref: 't', tier: 'direct', chars: 1, truncated: false }],
+    unresolved_refs: [{ kind: 'external_url', ref: 'https://x.test/a' }],
+    confidence: 0.5, confidence_level: 'medium', head_sha: null, provider: null, model: null,
+    tokens_in: null, tokens_out: null, cost_usd: null, derived_at: '2026-12-04T00:00:00Z',
+  };
+  it('IntentDerivation has every field required', () => {
+    const ok = { summary: 's', type: 'bugfix', in_scope: [], out_of_scope: [], acceptance: [], evidence: [] };
+    expect(IntentDerivation.safeParse(ok).success).toBe(true);
+    expect(IntentDerivation.safeParse({ ...ok, type: 'nope' }).success).toBe(false);
+    const { evidence: _e, ...rest } = ok;
+    expect(IntentDerivation.safeParse(rest).success).toBe(false);
+  });
+  it('PrIntentRecord / PrIntentResponse parse and bound confidence', () => {
+    expect(PrIntentRecord.safeParse(record).success).toBe(true);
+    expect(PrIntentRecord.safeParse({ ...record, confidence: 1.5 }).success).toBe(false);
+    expect(PrIntentResponse.safeParse({ intent: null, stale: false, cached: false }).success).toBe(true);
+  });
+  it('trace and finding fields are nullish so old data still parses', () => {
+    expect(PromptAssembly.safeParse({ system: 's', user: 'u' }).success).toBe(true);
+    expect(IntentTraceSnapshot.safeParse({ status: 'failed', reason: 'no_key' }).success).toBe(true);
+    const { evidence: _e, ...slim } = record;
+    expect(IntentTraceSnapshot.safeParse({ status: 'derived', record: slim }).success).toBe(true);
+    const f = { id: 'f', severity: 'WARNING', category: 'bug', title: 't', file: 'a.ts', start_line: 1, end_line: 1, rationale: 'r', confidence: 0.5 };
+    expect(Finding.safeParse(f).success).toBe(true);
+    expect(Finding.parse({ ...f, outside_intent: true }).outside_intent).toBe(true);
+  });
+  it('registry default for review_intent is the cheap OpenRouter model', () => {
+    const d = FEATURE_MODELS.find((m) => m.id === 'review_intent');
+    expect([d?.defaultProvider, d?.defaultModel]).toEqual(['openrouter', 'deepseek/deepseek-v4-flash']);
   });
 });

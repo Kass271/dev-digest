@@ -1,0 +1,636 @@
+<title>DevDigest: карта агентів</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for the person building the project
+   IDEA a precision instrument panel: wiring map of the project, components light up when a flow runs through them
+   PICTURE each tab opens on a live node-and-wire diagram; clicking lights neighbours, cases replay step by step
+   COLOUR aluminium ground, black ink, orange pointer for hooks/active wires; blue agents, green skills, violet artefacts
+   TYPE Golos Text (Cyrillic-native) + JetBrains Mono for paths
+   LAYOUT laptop: diagram left, explanation panel right; phone: diagram stacked, explanation as bottom sheet */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#585c63,#9ba1a9);--line:light-dark(#c7c9cd,#34373c);--acc:light-dark(#e64600,#ff6a26);--soft:light-dark(#fff1ea,#2c1d16);--agent:light-dark(#2448d8,#8da2ff);--skill:light-dark(#077a4c,#4fd49c);--art:light-dark(#6f3fd0,#b9a0ff);--ok:light-dark(#077a4c,#4fd49c);--bad:light-dark(#c4001a,#ff6b7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+code,.mono,textarea,input,select{font-family:"JetBrains Mono",ui-monospace,monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1500px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:21}
+.hd{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:12px}
+.brand{font-weight:600;font-size:17px;white-space:nowrap}
+.brand span{color:var(--acc)}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;border-radius:8px;padding:8px 14px;font-weight:500;color:var(--mute);min-height:40px}
+nav button:hover{color:var(--ink);border-color:var(--line)}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+section{padding-block:28px 64px}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:600;max-width:22ch}
+.lead{font-size:17px;color:var(--mute);max-width:68ch;margin:0 0 22px}
+.lead b{color:var(--ink);font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;position:relative}
+.dia{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(22px,3.2vw,52px)}
+.col{display:flex;flex-direction:column;gap:9px;position:relative;z-index:1}
+.col h3{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 4px;line-height:1.3}
+.node{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;transition:opacity .2s,border-color .2s,box-shadow .2s}
+.node .kind{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.node .kind::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--kc,var(--mute))}
+.node b{font-weight:600;font-size:14.5px;line-height:1.25}
+.node code{font-size:11.5px;color:var(--mute);overflow-wrap:anywhere;line-height:1.35}
+.node:hover{border-color:var(--ink)}
+.node:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.k-hook{--kc:var(--acc)}.k-agent,.k-app{--kc:var(--agent)}.k-skill,.k-input{--kc:var(--skill)}.k-art,.k-out{--kc:var(--art)}.k-core{--kc:var(--acc)}.k-ctx,.k-ext,.k-user{--kc:var(--mute)}.k-ci{--kc:var(--art)}
+.dia.hl .node{opacity:.28}
+.dia.hl .node.on{opacity:1;border-color:var(--kc);box-shadow:0 0 0 1px var(--kc)}
+.dia.hl .node.sel{background:var(--soft);border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.dia.pulse .node.on{animation:pl 1.2s ease-out}
+@keyframes pl{0%{box-shadow:0 0 0 6px color-mix(in srgb,var(--kc) 35%,transparent)}100%{box-shadow:0 0 0 1px var(--kc)}}
+@media(prefers-reduced-motion:reduce){.dia.pulse .node.on{animation:none}.node{transition:none}}
+svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible}
+.edge{fill:none;stroke:var(--line);stroke-width:1.3}
+.dia.hl .edge{opacity:.25}
+.dia.hl .edge.on{opacity:1;stroke:var(--acc);stroke-width:2.2}
+.ahd{fill:var(--line)}.ahon{fill:var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:18px;font-size:13px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--kc)}
+.caption{display:none;align-items:center;gap:12px;flex-wrap:wrap;background:var(--soft);border:1px solid var(--acc);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.caption.show{display:flex}
+.caption p{margin:0;flex:1 1 280px;font-size:15px}
+.caption b{color:var(--acc)}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:500;min-height:40px}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+aside.info{position:sticky;top:84px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;max-height:calc(100vh - 110px);overflow:auto}
+aside.info h2{font-size:23px;line-height:1.15;letter-spacing:-.01em;margin:6px 0 6px;font-weight:600}
+aside.info .path{font-size:12.5px;color:var(--mute);overflow-wrap:anywhere;display:block;margin-bottom:12px}
+aside.info h4{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:600}
+aside.info p{margin:0 0 6px;font-size:15px}
+aside.info ul{margin:0;padding-left:18px;font-size:14.5px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--mute)}
+.tag::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--kc)}
+.links{display:flex;flex-direction:column;gap:4px}
+.lk{display:flex;gap:8px;align-items:baseline;text-align:left;background:none;border:0;border-radius:6px;padding:5px 6px;font-size:14px}
+.lk:hover{background:var(--soft)}
+.lk i{font-style:normal;color:var(--acc);font-weight:600;width:14px;flex:none}
+.lk small{color:var(--mute);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;line-height:1.3}
+.chip::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--kc,var(--mute))}
+.chip:hover{border-color:var(--ink)}
+.empty{color:var(--mute);font-size:15px}
+.close{display:none}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:0 0 22px}
+.fact{border-top:2px solid var(--ink);padding-top:10px}
+.fact b{display:block;font-size:16px}
+.fact span{color:var(--mute);font-size:14.5px}
+.cases{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;align-items:start}
+.clist{display:flex;flex-direction:column;gap:6px;position:sticky;top:84px}
+.clist button{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-weight:500;font-size:15px}
+.clist button small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.clist button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:var(--soft)}
+.cdet h2{font-size:clamp(24px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:600}
+.cdet .acts{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.steps{list-style:none;margin:18px 0 0;padding:0;position:relative}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;padding-bottom:18px;position:relative}
+.steps li::before{content:"";position:absolute;left:16px;top:30px;bottom:0;width:2px;background:var(--line)}
+.steps li:last-child::before{display:none}
+.num{width:34px;height:34px;border-radius:50%;border:2px solid var(--kc);display:grid;place-items:center;font-weight:600;font-size:14px;background:var(--card)}
+.steps p{margin:4px 0 8px}
+.steps .who{font-size:12.5px;font-weight:600;color:var(--kc)}
+.sim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.panel h3{margin:0;font-size:18px;font-weight:600;line-height:1.2}
+.panel .src{font-size:12.5px;color:var(--mute)}
+textarea,input[type=text],select{width:100%;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{resize:vertical;min-height:110px;line-height:1.45}
+label{font-size:13.5px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+label.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.out{border-radius:10px;padding:11px 13px;font-size:13.5px;border:1px solid var(--line);background:var(--bg)}
+.out.ok{border-color:var(--ok)}.out.bad{border-color:var(--bad)}
+.out b.c{font-family:"JetBrains Mono",monospace;font-size:13px}
+.out.ok b.c{color:var(--ok)}.out.bad b.c{color:var(--bad)}
+.out pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;font:12.5px/1.45 "JetBrains Mono",monospace}
+.out .ua{display:block;margin-top:6px;font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:12.5px}
+td code{font-size:12px;overflow-wrap:anywhere}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;font-size:13px}
+.frow select{padding:5px 6px;font-size:12.5px}
+.state{font-size:13.5px;padding:7px 10px;border-radius:8px;background:var(--bg);border:1px dashed var(--line)}
+.state b{font-family:"JetBrains Mono",monospace}
+.guard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--bad);font-weight:600}
+.subh{font-size:21px;font-weight:600;margin:34px 0 4px;letter-spacing:-.01em}
+.note{font-size:14px;color:var(--mute);margin:0 0 14px;max-width:80ch}
+@media(max-width:1150px){.sim{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sim .panel:last-child{grid-column:1/-1}}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}aside.info{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:52vh;border-radius:16px 16px 0 0;z-index:30;padding:18px max(5vw,16px) calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(110%);transition:transform .25s;box-shadow:0 -8px 30px rgba(0,0,0,.18)}aside.info.open{transform:none}.close{display:block;position:absolute;right:14px;top:12px}.cases{grid-template-columns:minmax(0,1fr)}.clist{position:static;flex-direction:row;flex-wrap:wrap}.clist button{flex:1 1 200px}}
+@media(max-width:760px){.dia{grid-template-columns:minmax(0,1fr);gap:26px}.col{flex-direction:row;flex-wrap:wrap}.col h3{flex:1 0 100%}.node{flex:1 1 150px}.sim,.guard{grid-template-columns:minmax(0,1fr)}.stage{padding:14px}}
+</style>
+
+<header><div class="wrap hd">
+  <div class="brand">DevDigest <span>·</span> карта</div>
+  <nav role="tablist">
+    <button data-tab="aim" role="tab">Мета проєкту</button>
+    <button data-tab="config" role="tab">Агенти, скіли, хуки</button>
+    <button data-tab="cases" role="tab">Сценарії</button>
+    <button data-tab="sim" role="tab">Симуляція</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+<section id="t-aim">
+  <h1>Локальний AI-рев'юер pull request'ів</h1>
+  <p class="lead">Імпортуєте PR → агенти рев'юють diff → отримуєте <b>обґрунтовані знахідки</b>: кожна посилається на реальний рядок diff, інакше її відкидає grounding gate. Натисніть на будь-який блок схеми.</p>
+  <div class="facts">
+    <div class="fact"><b>Все локально</b><span>Postgres у Docker, API і студія на вашій машині. Назовні ходять лише GitHub і LLM.</span></div>
+    <div class="fact"><b>Без вигаданих рядків</b><span>Знахідку без цитати з diff відкидає механічний фільтр, а оцінку перераховує код.</span></div>
+    <div class="fact"><b>Контекст репозиторію</b><span>repo-intel індексує символи й імпорти, намір PR іде в кожне рев'ю.</span></div>
+  </div>
+  <div class="layout">
+    <div class="stage"><div class="dia" id="dia-aim"></div>
+      <div class="legend"><span class="k-ext">Зовнішнє</span><span class="k-app">Студія</span><span class="k-input">Контекст рев'ю</span><span class="k-core">Рушій reviewer-core</span><span class="k-out">Результат</span></div>
+    </div>
+    <aside class="info" id="info-aim"></aside>
+  </div>
+</section>
+
+<section id="t-config" hidden>
+  <h1>Як Claude Code розробляє цей проєкт</h1>
+  <p class="lead">Файли контексту, 4 хуки з <code>.claude/settings.json</code>, 7 агентів і 16 скілів. Оберіть елемент, щоб побачити його зв'язки й сценарії, в яких він бере участь.</p>
+  <div class="caption" id="cap"></div>
+  <div class="layout">
+    <div class="stage"><div class="dia" id="dia-cfg"></div>
+      <div class="legend"><span class="k-ctx">Контекст (.md)</span><span class="k-hook">Хук</span><span class="k-agent">Агент</span><span class="k-skill">Скіл</span><span class="k-art">Артефакт / CI</span></div>
+    </div>
+    <aside class="info" id="info-cfg"></aside>
+  </div>
+</section>
+
+<section id="t-cases" hidden>
+  <h1>Яка задача запускає який ланцюжок</h1>
+  <p class="lead">Оберіть сценарій: побачите кроки по черзі, і які хуки, агенти та скіли спрацюють. Чіпи ведуть на схему конфігурації, а «Зачіпає продукт» веде на першу схему.</p>
+  <div class="cases"><div class="clist" id="clist"></div><div class="cdet stage" id="cdet"></div></div>
+</section>
+
+<section id="t-sim" hidden>
+  <h1>Перевірте, що правила справді так працюють</h1>
+  <p class="lead">Нижче — логіка справжніх файлів, перенесена в JavaScript рядок у рядок: регулярні вирази хуків, маршрути з <code>routing.json</code>, правило вердикту <code>report.py</code>. Python тут не запускається, але правила ті самі, тому й результати збігаються.</p>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="runall">Запустити всі 27 перевірок</button><span id="allsum" class="note" style="margin:0"></span></div>
+  <div class="scroll" id="allout" style="margin-top:12px"></div>
+
+  <div class="subh">Конвеєр PR: маршрут → вердикт → гейт</div>
+  <p class="note">Змініть файли або знахідки, натисніть «Фіналізувати», потім запустіть гейт. Якщо змінити список файлів уже після фіналізації, звіт стане застарілим і гейт заблокує PR.</p>
+  <div class="sim">
+    <div class="panel">
+      <h3>1. Маршрутизація файлів</h3><span class="src mono">route.py + routing.json</span>
+      <label>Змінені файли гілки, по одному на рядок<textarea id="files">client/src/app/runs/page.tsx
+server/src/modules/reviews/run-executor.ts
+server/src/db/schema.ts
+reviewer-core/src/prompt.ts
+TESTING.md</textarea></label>
+      <div class="scroll" id="routeout"></div>
+    </div>
+    <div class="panel">
+      <h3>2. Знахідки → вердикт</h3><span class="src mono">report.py finalize</span>
+      <div id="frows" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="addf">Додати знахідку</button><button class="btn pri" id="fin">Фіналізувати</button></div>
+      <div id="verdict"></div>
+    </div>
+    <div class="panel">
+      <h3>3. Хук-гейт перед PR</h3><span class="src mono">.claude/hooks/pr-self-review-gate.py</span>
+      <div class="state" id="rstate"></div>
+      <label>Bash-команда, яку хоче виконати Claude<input type="text" id="cmd" value="gh pr create --fill"></label>
+      <label class="ck"><input type="checkbox" id="ovr"> Людина задала <code>PR_SELF_REVIEW_ACCEPT_RISK</code></label>
+      <button class="btn pri" id="rungate">Запустити хук</button>
+      <div id="gateout"></div>
+    </div>
+  </div>
+
+  <div class="subh">Захист Insights.md</div>
+  <p class="note">Хук <code>insights-guard.py</code> спрацьовує перед кожним Write, Edit і Bash. Оберіть приклад або змініть поля самі.</p>
+  <div class="guard">
+    <div class="panel">
+      <label>Приклад<select id="gp"></select></label>
+      <label>Інструмент<select id="gtool"><option>Write</option><option>Edit</option><option>Bash</option></select></label>
+      <label id="gpathl">file_path<input type="text" id="gpath"></label>
+      <label id="gcurl">Поточний вміст файлу на диску<textarea id="gcur" style="min-height:80px"></textarea></label>
+    </div>
+    <div class="panel">
+      <label id="gcontl">content (новий вміст для Write)<textarea id="gcont"></textarea></label>
+      <label id="goldl">old_string<textarea id="gold" style="min-height:60px"></textarea></label>
+      <label id="gnewl">new_string<textarea id="gnew" style="min-height:60px"></textarea></label>
+      <label id="gcmdl">command<input type="text" id="gcmd"></label>
+      <button class="btn pri" id="rung">Запустити хук</button>
+      <div id="gout"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KIND={ctx:'Контекст',hook:'Хук',agent:'Агент',skill:'Скіл',art:'Артефакт',ci:'CI',ext:'Зовнішнє',app:'Студія',input:'Контекст рев\'ю',core:'reviewer-core',out:'Результат',user:'Ви'};
+
+const AIM={cols:[
+ {t:'Звідки',ids:['dev','gh']},
+ {t:'Студія на вашій машині',ids:['client','server','pg','shared']},
+ {t:'Контекст рев\'ю',ids:['repointel','intent','reviewers']},
+ {t:'Рушій reviewer-core',ids:['prompt','guard','llm','structured','ground']},
+ {t:'Результат',ids:['review']}],
+N:{
+ dev:{k:'ext',t:'Розробник',what:'Додає репозиторій, імпортує PR, обирає агентів і запускає рев\'ю у студії.'},
+ gh:{k:'ext',t:'GitHub',f:'PR: diff, коміти, опис, issue',what:'Звідси сервер забирає відкриті PR разом з diff, комітами, описом і пов\'язаною issue. Потрібен GitHub-токен у налаштуваннях.'},
+ client:{k:'app',t:'Студія',f:'client/ · Next.js 15 · :3000',what:'Веб-інтерфейс: репозиторії, список PR, diff як на GitHub, агенти (модель + system prompt), запуск рев\'ю і перегляд знахідок.'},
+ server:{k:'app',t:'API',f:'server/ · Fastify 5 · :3001',what:'REST-маршрути, DI-контейнер, multi-tenancy через workspaceId. Клонує репо, імпортує PR, запускає рев\'ю через run-executor і зберігає результат.'},
+ pg:{k:'app',t:'Postgres 16 + pgvector',f:'Docker · Drizzle',what:'Єдине, що працює в Docker. Схема через Drizzle; застосовані міграції не редагуються, додається нова.'},
+ shared:{k:'app',t:'@devdigest/shared',f:'Zod-контракти',what:'Одна схема даних для всіх пакетів. Існує у двох копіях (server і client) — змінювати обидві.'},
+ repointel:{k:'input',t:'repo-intel',f:'server/src/modules/repo-intel',what:'Індексує символи і граф імпортів склонованого репо, будує repo map. Звідси бейдж Indexed. Repo map іде в промпт як контекст проєкту.'},
+ intent:{k:'input',t:'Намір PR',f:'server/src/modules/intent',what:'Виводить намір PR з опису та посилань і подає його в кожне рев\'ю. Знахідки поза наміром позначаються outside_intent, але це не впливає на оцінку.'},
+ reviewers:{k:'input',t:'Агенти-рев\'юери',f:'docs/agent-prompts/',what:'Вбудовані General і Security, плюс ваші власні: модель + system prompt. Це агенти самого продукту, не плутати з агентами Claude Code з другої вкладки.'},
+ prompt:{k:'core',t:'assemblePrompt()',f:'reviewer-core/src/prompt.ts',what:'Збирає промпт з diff, system prompt агента, repo map і наміру PR. Порожні слоти просто пропускаються.'},
+ guard:{k:'core',t:'Захист від ін\'єкцій',f:'wrapUntrusted() + INJECTION_GUARD',what:'Огортає недовірений вміст (diff, опис PR) у «паркан», щоб текст з PR не міг керувати моделлю.'},
+ llm:{k:'core',t:'LLM-провайдер',f:'OpenAI · Anthropic · OpenRouter',what:'Інжектований провайдер. Ключ зберігається в налаштуваннях студії.'},
+ structured:{k:'core',t:'Структурована відповідь',f:'llm/structured.ts',what:'Zod-схема → JSON Schema для моделі, розбір з ремонтом невалідного JSON.'},
+ ground:{k:'core',t:'Grounding gate',f:'groundFindings() · grounding.ts',what:'Обов\'язковий механічний фільтр: знахідка, що не цитує реальний рядок diff, відкидається. Так рушій не може вигадати місце в коді.'},
+ review:{k:'out',t:'Рев\'ю',f:'verdict · score · findings',what:'Вердикт, оцінка і знахідки з severity. Оцінку перераховує код з тих знахідок, що пройшли фільтр, а не бере з відповіді моделі.'}},
+E:[['dev','client','працює в студії'],['client','server','REST /repos /pulls /agents /runs'],['gh','server','імпорт PR'],['server','pg','зберігає'],['shared','client','спільні схеми'],['shared','server','спільні схеми'],['server','repointel','clone + індекс'],['server','intent','виводить намір'],['repointel','prompt','repo map'],['intent','prompt','PR intent'],['reviewers','prompt','system prompt'],['prompt','guard',''],['guard','llm',''],['llm','structured',''],['structured','ground',''],['ground','review','лише обґрунтовані'],['review','client','показує знахідки']]};
+
+const CFG={cols:[
+ {t:'Контекст і правила',ids:['claude','modmd','insights','docs','workflow']},
+ {t:'Хуки · .claude/settings.json',ids:['h_ups','h_guard','h_gate','h_stop']},
+ {t:'Агенти · .claude/agents',ids:['brainstorm','researcher','planner','implementer','testwriter','verifier','archrev','secrev','docwriter','refplan','refimpl']},
+ {t:'Скіли · .claude/skills',ids:['s_insights','s_selfreview','s_fix','s_demo','s_mermaid','s_domain']},
+ {t:'Артефакти і CI',ids:['routing','report','ci']}],
+N:{
+ claude:{k:'ctx',t:'CLAUDE.md кореня',f:'CLAUDE.md · AGENTS.md',when:'Завантажується в кожну сесію автоматично.',what:'Стек, команди, мапа модулів і правила для всіх модулів: дві копії @devdigest/shared, не чіпати застосовані міграції, ніколи docker compose down -v. Розділ «Read when» каже, що читати під конкретну задачу.'},
+ modmd:{k:'ctx',t:'CLAUDE.md модулів',f:'server/ · client/ · reviewer-core/ · e2e/',when:'Підвантажується, коли Claude працює з файлами модуля.',what:'Правила, неочевидні з коду. У server: фільтр workspaceId у кожному репозиторії, DI через container.ts, валідація Zod на маршруті, *.it.test.ts потребують Docker. Посилання на README, Docs/, Specs/, Insights.md.'},
+ insights:{k:'ctx',t:'Insights.md (×4)',f:'<module>/Insights.md',when:'Читається на початку задачі, дописується після неї.',what:'Журнал уроків модуля: ідеї покращень, потенційні проблеми, суперечності між кодом і документацією. Тільки дописування в кінець, це стереже хук.'},
+ docs:{k:'ctx',t:'README · Docs/ · Specs/',f:'<module>/README.md, Docs/, Specs/',what:'Глибока документація: API-мапа, пайплайн рев\'ю, специфікації фіч. Сюди пише doc-writer, звідси читають researcher і feature-demo-pr.'},
+ workflow:{k:'ctx',t:'Інженерний процес',f:'ENGINEERING_WORKFLOW.md · _LOG.md',what:'Покроковий процес: кожен блок проходить уточнення, план, ваше схвалення, виконання і запис у лог. Лог потім читає feature-demo-pr.'},
+ h_ups:{k:'hook',t:'UserPromptSubmit',f:'settings.json → echo',when:'Після кожного вашого повідомлення.',what:'Додає в контекст нагадування: визначити модуль(і), прочитати їхній Insights.md і одним рядком сказати, які записи застосовуються.'},
+ h_guard:{k:'hook',t:'insights-guard.py',f:'PreToolUse · Write|Edit|Bash',when:'Перед кожним Write, Edit і Bash.',what:'Exit 2 (виклик блокується, причина повертається Claude), якщо дія перезапише, обріже чи видалить текст в Insights.md. Дописування в кінець і читання дозволені. Для Bash — шаблони: >, sed -i, rm, tee без -a, git checkout тощо.'},
+ h_gate:{k:'hook',t:'pr-self-review-gate.py',f:'PreToolUse · Bash|mcp__*pull_request*',when:'Перед gh pr create / gh pr merge і MCP-створенням PR.',what:'Пропускає лише якщо є звіт self-review для поточного HEAD, його diff_hash збігається з поточним diff, а вердикт pass. Обійти може тільки людина змінною PR_SELF_REVIEW_ACCEPT_RISK, і кожен обхід пишеться в overrides.log.'},
+ h_stop:{k:'hook',t:'Stop (prompt-хук)',f:'settings.json → type: prompt',when:'Коли Claude збирається завершити відповідь.',what:'Окрема модель читає останнє повідомлення. Якщо в ньому є суттєвий, підтверджений, ще не записаний інсайт, вона не дає зупинитися і вимагає запустити engineering-insights. При сумніві пропускає.'},
+ brainstorm:{k:'agent',t:'brainstorm',f:'opus · Read Grep Glob Web',when:'Перед planner, коли в задачі кілька розумних рішень.',what:'Генерує 3–5 справді різних варіантів (Best-of-N), оцінює їх за відповідністю архітектурі, обсягом, ризиком, вартістю, зворотністю й тестованістю, рекомендує один. Плану не пише, файлів не змінює.'},
+ researcher:{k:'agent',t:'researcher',f:'sonnet · Read Grep Glob Bash Web',when:'Питання «як це працює / де це / чому так».',what:'Дослідження репо і зовнішніх джерел, лише читання. Звіт з посиланнями і розділом «Не знайдено»; питає, якщо питання розмите.'},
+ planner:{k:'agent',t:'planner',f:'opus · Read Grep Glob',when:'Перед реалізацією фічі чи фіксу.',what:'Задача → Development Plan: кроки, файли, скіли для кожного кроку (з routing.json), команда перевірки. Також Verification ledger (≤ 8 КБ) і Context pack (≤ 3 КБ) для перевіряльників.'},
+ implementer:{k:'agent',t:'implementer',f:'sonnet · +Edit Write Bash Skill',when:'Після вашого схвалення плану.',what:'Виконує план дослівно, застосовує названі скіли, запускає тести й typecheck → Implementation report. Не комітить і не відкриває PR.'},
+ testwriter:{k:'agent',t:'test-writer',f:'sonnet · редагує лише тести',when:'За потреби після implementer або на прогалини від plan-verifier.',what:'Пише й запускає тести client / server / reviewer-core. Тест, що виявив баг, повертається до implementer.'},
+ verifier:{k:'agent',t:'plan-verifier',f:'sonnet · Read Grep Glob Bash',when:'Паралельно з architecture-reviewer, один раз на всю зміну.',what:'Проходить кожен критерій, крок і обмеження плану, перезапускає Verify-команди. Таблиця PASS / PARTIAL / MISSING з file:line.'},
+ archrev:{k:'agent',t:'architecture-reviewer',f:'opus · Read Grep Glob',when:'Після реалізації; re-review фіксів — на Sonnet.',what:'Onion-шари, напрям залежностей, чистота reviewer-core, розміщення коду в client. Лише знахідки з доказом file:line, у JSON-схемі.'},
+ secrev:{k:'agent',t:'security-reviewer',f:'sonnet · Read Grep Glob',when:'Паралельно з architecture-reviewer, на той самий diff.',what:'Tenancy (workspaceId), недовірений вміст PR → промпт (wrapUntrusted), ін\'єкції, секрети в логах, SSRF, XSS. Кожна знахідка — шлях source → sink з file:line, у JSON-схемі.'},
+ docwriter:{k:'agent',t:'doc-writer',f:'sonnet · лише .md',when:'Коли зміна перевірена і потрібна нова документація.',what:'Перетворює план чи звіт на Markdown з Mermaid-діаграмами в Specs/, Docs/ або README модуля.'},
+ refplan:{k:'agent',t:'refactor-planner',f:'opus · Read Grep Glob',when:'Код треба зробити безпечним до зміни, не змінюючи поведінки.',what:'Refactor Plan: спершу характеризаційні тести, що фіксують поточну поведінку, потім дрібні кроки без зміни поведінки, кожен з Verify.'},
+ refimpl:{k:'agent',t:'refactor-implementer',f:'sonnet · +Edit Write Bash Skill',when:'Після схвалення Refactor Plan.',what:'Тести на наявну поведінку → зелені на незміненому коді → рефакторинг лише під зеленими тестами. Поведінку не змінює, не комітить.'},
+ s_insights:{k:'skill',t:'engineering-insights',f:'вмикається автоматично за описом',when:'Знайдено ідею, проблему чи суперечність; або нагадав хук.',what:'До роботи: прочитати Insights.md. Після: записати, лише якщо є доказ і запис зекономить наступному агенту 5+ хвилин. Спершу перевіряє, чи такого ще немає.'},
+ s_selfreview:{k:'skill',t:'pr-self-review',f:'/pr-self-review · лише вручну',when:'Перед PR, або коли гейт заблокував gh pr create.',what:'route.py → checks.py (typecheck, тести, міграції, shared, секрети) → паралельні рев\'юери по доменах → перевірка CRITICAL/HIGH → report.py finalize. Block, якщо є CRITICAL у новому коді. Код не редагує.'},
+ s_fix:{k:'skill',t:'pr-review-fix',f:'/pr-review-fix · лише на прохання',when:'Self-review заблокував PR.',what:'Пропонує найменші фікси: механічні — пакетом, дизайнові — по одному, з вашого дозволу. Не чіпає baseline.json, routing.json і звіти. Завжди закінчується повним /pr-self-review.'},
+ s_demo:{k:'skill',t:'feature-demo-pr',f:'/feature-demo-pr <slug> · вручну',when:'Хочете відео фічі і PR.',what:'Читає лог процесу і Specs/, виводить сценарій користувача, Playwright записує його на ізольованому стеку, потім пуш гілки і PR з описом.'},
+ s_mermaid:{k:'skill',t:'mermaid-diagram',f:'Shared',when:'Потрібна діаграма в Markdown.',what:'Flowchart, sequence, ER, state. Ним користується doc-writer.'},
+ s_domain:{k:'skill',t:'Доменні скіли (11)',f:'onion · fastify · drizzle · postgres · next · react · frontend-arch · RTL · zod · typescript · security',when:'Автоматично за описом; planner називає їх для кожного кроку; self-review обирає через routing.json.',what:'Знання про те, як писати код саме в цьому проєкті: шари onion, маршрути Fastify, запити Drizzle, межі Server/Client у Next, тести RTL, OWASP.'},
+ routing:{k:'art',t:'routing.json',f:'.claude/skills/pr-self-review/',what:'Glob шляхів → домен (ui, backend, db, core, contracts, e2e, ci) → скіли й Insights.md цього домену. security додається до кожного домену. Спробуйте у Симуляції.'},
+ report:{k:'art',t:'Звіт self-review',f:'.claude/pr-self-review/<branch>/<sha>.json',what:'Вердикт pass/block, diff_hash, знахідки. Пише лише report.py, не модель, тому модель не може «домовитися» до pass. baseline.json — відомий борг, що не блокує.'},
+ ci:{k:'ci',t:'GitHub Actions',f:'.github/workflows/pr-self-review.yml',what:'Детерміновані перевірки на кожен PR, без API-ключа в репо. Правила беруться з базової гілки, тож PR не може послабити правила, що його судять.'}},
+E:[['claude','modmd','мапа модулів'],['claude','insights','читати перед роботою'],['modmd','docs','Read when'],['modmd','s_domain','посилається на onion-architecture'],['h_ups','insights','нагадує прочитати'],['h_ups','s_insights','вмикає'],['h_stop','s_insights','вимагає записати'],['s_insights','insights','дописує в кінець'],['h_guard','insights','захищає від перезапису'],['researcher','docs','читає'],['planner','routing','обирає скіли'],['brainstorm','planner','обраний варіант'],['planner','implementer','схвалений план'],['implementer','secrev','diff'],['archrev','secrev','security hand-off'],['refplan','refimpl','Refactor Plan'],['refimpl','archrev','diff'],['refimpl','s_domain','застосовує'],['planner','verifier','Verification ledger'],['implementer','s_domain','застосовує'],['implementer','testwriter','звіт'],['implementer','verifier','звіт'],['implementer','archrev','diff'],['archrev','s_domain','правила onion'],['testwriter','s_domain','RTL, Vitest'],['docwriter','s_mermaid','діаграми'],['docwriter','docs','пише'],['s_selfreview','routing','маршрут'],['s_selfreview','s_domain','рев\'юер на домен'],['s_selfreview','report','report.py finalize'],['s_selfreview','s_insights','проблеми поза diff'],['s_fix','report','читає знахідки'],['s_fix','s_selfreview','повторний запуск'],['h_gate','report','свіжість і вердикт'],['s_demo','workflow','читає лог'],['s_demo','h_gate','gh pr create'],['ci','routing','правила з base-гілки']]};
+
+const W={hook:'Хук',agent:'Агент',skill:'Скіл',user:'Ви',ctx:'Контекст',ci:'CI'};
+const CASES=[
+ {id:'feature',t:'Нова фіча: від задачі до PR',s:'Повний цикл з .claude/agents/README.md',aim:['server','client','prompt'],steps:[
+  ['hook','Ви описуєте задачу. UserPromptSubmit додає нагадування: прочитати Insights.md потрібного модуля і назвати, що застосовується.',['h_ups','insights','claude']],
+  ['agent','За потреби brainstorm (Opus) пропонує кілька варіантів рішення, ви обираєте один.',['brainstorm']],
+  ['agent','planner (Opus, лише читання) складає Development Plan: кроки, файли, скіли з routing.json, команди перевірки.',['planner','routing','modmd']],
+  ['user','Ви схвалюєте план. Без цього implementer не стартує.',['planner']],
+  ['agent','implementer виконує план, застосовує скіли, запускає тести і typecheck. Кожен Write/Edit/Bash проходить через insights-guard.',['implementer','s_domain','h_guard']],
+  ['agent','test-writer за потреби дописує тести. Тест, що знайшов баг, повертається до implementer.',['testwriter','s_domain']],
+  ['agent','Паралельно: plan-verifier звіряє кожен пункт плану, architecture-reviewer перевіряє шари, security-reviewer — довірчі межі (source → sink).',['verifier','archrev','secrev','s_domain']],
+  ['agent','Знахідки → фікси implementer → повторне рев\'ю лише фіксів (re-review на Sonnet).',['implementer','archrev','secrev']],
+  ['agent','doc-writer пише нову документацію з Mermaid у Specs/ чи Docs/.',['docwriter','s_mermaid','docs']],
+  ['skill','/pr-self-review: маршрут файлів, детерміновані перевірки, рев\'юери за скілами, вердикт від report.py.',['s_selfreview','routing','report']],
+  ['hook','gh pr create перехоплює гейт: пропускає лише свіжий звіт з pass.',['h_gate','report']],
+  ['ci','На GitHub — детерміновані перевірки з правилами з базової гілки.',['ci','routing']],
+  ['hook','Перед завершенням Stop-хук перевіряє, чи не лишився незаписаний інсайт.',['h_stop','s_insights','insights']]]},
+ {id:'pr',t:'Відкрити PR для готових змін',s:'Що відбувається між «готово» і посиланням',aim:[],steps:[
+  ['skill','route.py: кожен змінений файл → домен → скіли. Якщо змінено лише документацію, доменне рев\'ю пропускається.',['s_selfreview','routing']],
+  ['skill','checks.py: typecheck і тести кожного зачепленого пакета, змінені застосовані міграції, одностороння зміна @devdigest/shared, секрети.',['s_selfreview','claude']],
+  ['agent','Паралельні рев\'юери-субагенти, по одному на домен: кожен бачить лише свої файли, скіли і Insights.md.',['s_selfreview','s_domain','insights']],
+  ['skill','Головна сесія перевіряє кожну CRITICAL і HIGH на реальному коді; report.py рахує вердикт.',['s_selfreview','report']],
+  ['hook','gh pr create → гейт порівнює diff_hash і вердикт.',['h_gate','report']],
+  ['ci','CI повторює детерміновану частину; AI-частина лишається локальною.',['ci']]]},
+ {id:'blocked',t:'Гейт заблокував PR',s:'Як вийти з block, не обходячи правила',aim:[],steps:[
+  ['hook','gh pr create → exit 2: «self-review BLOCKED … Fix them (/pr-review-fix) and re-run /pr-self-review».',['h_gate','report']],
+  ['user','Ви запускаєте /pr-review-fix. Сам він не стартує.',['s_fix']],
+  ['skill','Читає свіжий звіт, групує фікси: механічні пакетом, дизайнові по одному, з вашого дозволу.',['s_fix','report']],
+  ['skill','Застосовує лише схвалене за правилами CLAUDE.md і запускає тести.',['s_fix','claude','s_domain','h_guard']],
+  ['skill','Завжди повний повторний /pr-self-review. Лише новий pass розблоковує гейт.',['s_selfreview','report']],
+  ['hook','gh pr create проходить.',['h_gate']]]},
+ {id:'research',t:'Зрозуміти, як щось працює',s:'Питання про код без змін',aim:['repointel','server'],steps:[
+  ['hook','UserPromptSubmit: прочитати Insights.md модуля, про який питають.',['h_ups','insights']],
+  ['ctx','«Read when» у CLAUDE.md підказує, який README чи Docs/ відкрити.',['claude','modmd','docs']],
+  ['agent','researcher шукає в репо і зовнішніх джерелах, повертає звіт з посиланнями і розділом «Не знайдено».',['researcher','docs']],
+  ['hook','Stop-хук: якщо під час дослідження знайдено суперечність, її треба записати.',['h_stop','s_insights']]]},
+ {id:'insight',t:'Знайдено суперечність у документації',s:'Код каже одне, README — інше',aim:[],steps:[
+  ['skill','engineering-insights вмикається сам: категорія, доказ file:line, тест «зекономить 5+ хвилин».',['s_insights']],
+  ['ctx','Спершу читає наявний Insights.md, щоб не дублювати.',['insights']],
+  ['hook','Дописує в кінець. insights-guard пропускає дописування, але блокує перезапис, вставку в середину, sed -i, rm, git checkout.',['h_guard','insights']],
+  ['hook','Якщо забув, Stop-хук не дасть завершити й попросить записати.',['h_stop','s_insights']]]},
+ {id:'demo',t:'Записати демо-відео фічі',s:'Відео користувацького флоу + PR',aim:['client'],steps:[
+  ['user','/feature-demo-pr run-cost — лише за вашою командою.',['s_demo']],
+  ['ctx','Читає ENGINEERING_WORKFLOW_LOG.md і Specs/<slug>.md, виводить сценарій користувача.',['s_demo','workflow','docs']],
+  ['skill','Playwright записує реальний флоу в UI на ізольованому стеку.',['s_demo']],
+  ['hook','Пуш і gh pr create — той самий гейт self-review.',['h_gate','report']]]},
+ {id:'docs',t:'Задокументувати готову фічу',s:'Нова сторінка в Specs/ або Docs/',aim:[],steps:[
+  ['agent','doc-writer читає план, звіт реалізації чи інші матеріали.',['docwriter']],
+  ['skill','mermaid-diagram — для діаграм потоку і даних.',['s_mermaid','docwriter']],
+  ['ctx','Файл іде в правильне місце: Specs/, Docs/ або розділ README модуля.',['docs','modmd']],
+  ['hook','Агент технічно редагує лише .md; Insights.md і тут лише дописується.',['h_guard']]]},
+ {id:'migration',t:'Змінити схему БД',s:'Нова колонка чи таблиця',aim:['pg','server'],steps:[
+  ['ctx','CLAUDE.md: застосовані міграції не редагувати, лише нова через pnpm db:generate.',['claude','modmd']],
+  ['agent','planner називає drizzle-orm-patterns і postgresql-table-design.',['planner','routing','s_domain']],
+  ['agent','implementer змінює схему і генерує міграцію.',['implementer','s_domain']],
+  ['skill','self-review: домен db + детермінована перевірка змінених застосованих міграцій.',['s_selfreview','routing','report']],
+  ['ci','Та сама перевірка в CI, навіть якщо локальне рев\'ю обійшли.',['ci']]]},
+ {id:'core',t:'Змінити промпт рушія рев\'ю',s:'reviewer-core, prompt.ts',aim:['prompt','guard','ground'],steps:[
+  ['ctx','reviewer-core/CLAUDE.md: чистий рушій без БД; npm, не pnpm. Плюс його Insights.md.',['modmd','insights']],
+  ['agent','planner і implementer: домен core → onion-architecture, typescript-expert, zod.',['planner','implementer','s_domain','routing']],
+  ['agent','architecture-reviewer стежить за чистотою reviewer-core і напрямом залежностей.',['archrev']],
+  ['skill','self-review з доменом core.',['s_selfreview','report']]]}];
+
+const M={aim:AIM,cfg:CFG};
+const HL={aim:{sel:null,set:null},cfg:{sel:null,set:null}};
+
+function mount(key){
+ const m=M[key],root=$('#dia-'+key);
+ root.style.setProperty('--n',m.cols.length);
+ root.innerHTML=m.cols.map((c,ci)=>`<div class="col"><h3>${esc(c.t)}</h3>${c.ids.map((id,ri)=>{const n=m.N[id];n.ci=ci;n.ri=ri;return `<button class="node k-${n.k}" data-id="${id}"><span class="kind">${KIND[n.k]}</span><b>${esc(n.t)}</b>${n.f?`<code>${esc(n.f)}</code>`:''}</button>`}).join('')}</div>`).join('')+`<svg class="edges"><defs><marker id="ah-${key}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" class="ahd"/></marker><marker id="ahon-${key}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L8,4L0,8z" class="ahon"/></marker></defs><g></g></svg>`;
+ root.addEventListener('click',e=>{const b=e.target.closest('.node');if(b)select(key,b.dataset.id)});
+ const ro=new ResizeObserver(()=>drawEdges(key));ro.observe(root);
+}
+function drawEdges(key){
+ const m=M[key],root=$('#dia-'+key),g=root.querySelector('svg g');
+ const R=root.getBoundingClientRect();if(!R.width)return;
+ const stacked=getComputedStyle(root).gridTemplateColumns.trim().split(/\s+/).length===1;
+ const rect=id=>{const r=root.querySelector(`[data-id="${id}"]`).getBoundingClientRect();return{l:r.left-R.left,r:r.right-R.left,t:r.top-R.top,b:r.bottom-R.top,cx:(r.left+r.right)/2-R.left,cy:(r.top+r.bottom)/2-R.top}};
+ g.innerHTML=m.E.map(([a,b])=>{
+  const A=rect(a),B=rect(b),na=m.N[a],nb=m.N[b];let d;
+  if(!stacked&&na.ci!==nb.ci){
+   const fw=B.l>A.r,x1=fw?A.r:A.l,x2=fw?B.l-2:B.r+2,dx=(x2-x1)/2;
+   d=`M${x1} ${A.cy}C${x1+dx} ${A.cy} ${x2-dx} ${B.cy} ${x2} ${B.cy}`;
+  }else if(na.ci===nb.ci&&Math.abs(na.ri-nb.ri)>1&&!stacked){
+   const o=34;d=`M${A.r} ${A.cy}C${A.r+o} ${A.cy} ${B.r+o} ${B.cy} ${B.r+2} ${B.cy}`;
+  }else if(Math.abs(A.cy-B.cy)<6){
+   const fw=B.l>A.r;d=`M${fw?A.r:A.l} ${A.cy}L${fw?B.l-2:B.r+2} ${B.cy}`;
+  }else{
+   const dn=B.t>A.cy,y1=dn?A.b:A.t,y2=dn?B.t-2:B.b+2,dy=(y2-y1)/2;
+   d=`M${A.cx} ${y1}C${A.cx} ${y1+dy} ${B.cx} ${y2-dy} ${B.cx} ${y2}`;
+  }
+  return `<path class="edge" data-a="${a}" data-b="${b}" d="${d}"/>`;
+ }).join('');
+ applyHL(key);
+}
+function lit(key){
+ const h=HL[key],m=M[key];
+ if(h.set)return h.set;
+ if(!h.sel)return null;
+ const s=new Set([h.sel]);m.E.forEach(([a,b])=>{if(a===h.sel)s.add(b);if(b===h.sel)s.add(a)});return s;
+}
+function applyHL(key){
+ const root=$('#dia-'+key),h=HL[key],L=lit(key);
+ root.classList.toggle('hl',!!L);
+ root.querySelectorAll('.node').forEach(n=>{const id=n.dataset.id;n.classList.toggle('on',!!L&&L.has(id));n.classList.toggle('sel',h.sel===id)});
+ root.querySelectorAll('.edge').forEach(p=>{const a=p.dataset.a,b=p.dataset.b;const on=!!L&&(h.sel?(a===h.sel||b===h.sel):(L.has(a)&&L.has(b)));p.classList.toggle('on',on);p.setAttribute('marker-end',`url(#${on?'ahon':'ah'}-${key})`)});
+}
+function pulse(key){const r=$('#dia-'+key);r.classList.remove('pulse');void r.offsetWidth;r.classList.add('pulse')}
+function casesFor(key,id){return CASES.filter(c=>key==='aim'?c.aim.includes(id):c.steps.some(s=>s[2].includes(id)))}
+function chip(key,id){const n=M[key].N[id];return `<button class="chip k-${n.k}" data-go="${key}:${id}">${esc(n.t)}</button>`}
+function select(key,id){
+ stopPlay(false);
+ const h=HL[key];h.sel=h.sel===id&&!h.set?null:id;h.set=null;
+ if(key==='cfg')$('#cap').classList.remove('show');
+ applyHL(key);
+ const box=$('#info-'+key);
+ if(!h.sel){placeholder(key);return}
+ const m=M[key],n=m.N[id];
+ const links=m.E.filter(([a,b])=>a===id||b===id).map(([a,b,l])=>{const o=a===id?b:a;return `<button class="lk" data-go="${key}:${o}"><i>${a===id?'→':'←'}</i><span>${esc(m.N[o].t)}${l?` <small>${esc(l)}</small>`:''}</span></button>`}).join('');
+ const cs=casesFor(key,id).map(c=>`<button class="chip" data-case="${c.id}">${esc(c.t)}</button>`).join('');
+ box.innerHTML=`<button class="btn close" data-close>Закрити</button><span class="tag k-${n.k}">${KIND[n.k]}</span><h2>${esc(n.t)}</h2>${n.f?`<code class="path">${esc(n.f)}</code>`:''}${n.when?`<h4>Коли спрацьовує</h4><p>${esc(n.when)}</p>`:''}<h4>Що робить</h4><p>${esc(n.what)}</p>${links?`<h4>Зв'язки</h4><div class="links">${links}</div>`:''}<h4>${key==='aim'?'Сценарії розробки, що це зачіпають':'Бере участь у сценаріях'}</h4>${cs?`<div class="chips">${cs}</div>`:`<p class="empty">${key==='aim'?'Окремого сценарію немає.':'—'}</p>`}${key==='aim'?`<h4>Хто це розробляє</h4><p><button class="chip k-hook" data-tab-go="config">Агенти, скіли і хуки Claude Code</button></p>`:''}`;
+ box.classList.add('open');
+}
+function placeholder(key){
+ const box=$('#info-'+key);box.classList.remove('open');
+ box.innerHTML=key==='aim'
+ ?`<h2>Натисніть на блок</h2><p class="empty">Підсвітяться його сусіди, а тут з'явиться пояснення і сценарії розробки, які його зачіпають.</p><h4>Шлях одного рев'ю</h4><ul><li>GitHub → API: імпорт PR</li><li>repo-intel і намір PR дають контекст</li><li>reviewer-core: промпт → LLM → фільтр</li><li>Рев'ю повертається в студію</li></ul>`
+ :`<h2>Натисніть на елемент</h2><p class="empty">Побачите, коли він спрацьовує, що робить, з чим пов'язаний і в яких сценаріях бере участь.</p><h4>Чотири шари</h4><ul><li><b>Контекст</b> завжди в пам'яті моделі</li><li><b>Хуки</b> виконує сам Claude Code, модель їх не обійде</li><li><b>Агенти</b> отримують окремі задачі з власним набором інструментів</li><li><b>Скіли</b> підвантажуються на вимогу</li></ul>`;
+}
+
+// tabs
+const TABS=['aim','config','cases','sim'];
+function show(tab){
+ if(!TABS.includes(tab))tab='aim';
+ TABS.forEach(t=>{$('#t-'+t).hidden=t!==tab;$(`nav [data-tab="${t}"]`).setAttribute('aria-selected',t===tab)});
+}
+function go(tab){if(location.hash!=='#'+tab)history.pushState(null,'','#'+tab);show(tab);window.scrollTo({top:0})}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+$('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){stopPlay(false);go(b.dataset.tab)}});
+
+document.addEventListener('click',e=>{
+ const g=e.target.closest('[data-go]');
+ if(g){const[k,id]=g.dataset.go.split(':');go(k==='aim'?'aim':'config');HL[k].sel=null;HL[k].set=null;select(k,id);return}
+ const c=e.target.closest('[data-case]');if(c){stopPlay(false);go('cases');showCase(c.dataset.case);return}
+ const t=e.target.closest('[data-tab-go]');if(t){go(t.dataset.tabGo);return}
+ if(e.target.closest('[data-close]')){e.target.closest('aside').classList.remove('open');return}
+ if(e.target.closest('[data-showcase]')){showOnMap(e.target.closest('[data-showcase]').dataset.showcase);return}
+ if(e.target.closest('[data-play]')){play(e.target.closest('[data-play]').dataset.play);return}
+});
+
+// cases
+let curCase=CASES[0].id;
+$('#clist').innerHTML=CASES.map(c=>`<button data-c="${c.id}">${esc(c.t)}<small>${esc(c.s)}</small></button>`).join('');
+$('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)showCase(b.dataset.c)});
+function showCase(id){
+ curCase=id;const c=CASES.find(x=>x.id===id);
+ document.querySelectorAll('#clist [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===id));
+ const aim=c.aim.length?c.aim.map(a=>chip('aim',a)).join(''):'<span class="empty">Лише процес розробки, продукт не змінюється</span>';
+ $('#cdet').innerHTML=`<h2>${esc(c.t)}</h2><p class="lead" style="margin:0">${esc(c.s)}</p><div class="acts"><button class="btn pri" data-play="${id}">Програти покроково на схемі</button><button class="btn" data-showcase="${id}">Показати весь ланцюжок</button></div><p style="font-size:14px;color:var(--mute);margin:10px 0 4px">Зачіпає продукт:</p><div class="chips">${aim}</div><ol class="steps">${c.steps.map(([w,t,ns],i)=>`<li class="k-${w==='user'?'user':w==='ctx'?'ctx':w}"><span class="num">${i+1}</span><div><span class="who">${W[w]}</span><p>${esc(t)}</p><div class="chips">${ns.map(n=>chip('cfg',n)).join('')}</div></div></li>`).join('')}</ol>`;
+}
+function caseSet(c){const s=new Set();c.steps.forEach(st=>st[2].forEach(n=>s.add(n)));return s}
+function showOnMap(id){
+ stopPlay(false);const c=CASES.find(x=>x.id===id);go('config');
+ HL.cfg={sel:null,set:caseSet(c)};applyHL('cfg');pulse('cfg');
+ $('#cap').innerHTML=`<p>Сценарій <b>${esc(c.t)}</b>: задіяно ${HL.cfg.set.size} елементів з ${Object.keys(CFG.N).length}.</p><button class="btn pri" data-play="${id}">Програти</button><button class="btn" data-case="${id}">До сценарію</button>`;
+ $('#cap').classList.add('show');caseInfo(c,-1);
+}
+function caseInfo(c,i){
+ const box=$('#info-cfg');
+ box.innerHTML=`<button class="btn close" data-close>Закрити</button><span class="tag k-hook">Сценарій</span><h2>${esc(c.t)}</h2><ol style="padding-left:20px;font-size:14px;margin:8px 0 0">${c.steps.map((s,j)=>`<li style="margin-bottom:6px;${j===i?'color:var(--acc);font-weight:600':i>=0&&j>i?'opacity:.45':''}">${esc(s[1])}</li>`).join('')}</ol>`;
+ box.classList.add('open');
+}
+let P=null;
+function play(id){
+ stopPlay(false);const c=CASES.find(x=>x.id===id);go('config');
+ P={c,i:-1,timer:null};HL.cfg.sel=null;step(1);
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)P.timer=setInterval(()=>{if(P.i>=P.c.steps.length-1){clearInterval(P.timer);P.timer=null;renderCap()}else step(1)},2800);
+}
+function step(d){
+ if(!P)return;P.i=Math.max(0,Math.min(P.c.steps.length-1,P.i+d));
+ const s=P.c.steps[P.i];HL.cfg={sel:null,set:new Set(s[2])};applyHL('cfg');pulse('cfg');renderCap();caseInfo(P.c,P.i);
+}
+function renderCap(){
+ const s=P.c.steps[P.i],last=P.i===P.c.steps.length-1;
+ $('#cap').innerHTML=`<p><b>Крок ${P.i+1} з ${P.c.steps.length} · ${W[s[0]]}.</b> ${esc(s[1])}</p><button class="btn" id="pprev" ${P.i?'':'disabled'}>Назад</button><button class="btn" id="pnext" ${last?'disabled':''}>Далі</button><button class="btn" id="pstop">${last&&!P.timer?'Готово':'Стоп'}</button>`;
+ $('#cap').classList.add('show');
+ $('#pprev').onclick=()=>{pauseP();step(-1)};$('#pnext').onclick=()=>{pauseP();step(1)};$('#pstop').onclick=()=>{const c=P.c;stopPlay(true);showOnMap(c.id)};
+}
+function pauseP(){if(P&&P.timer){clearInterval(P.timer);P.timer=null}}
+function stopPlay(){if(P){pauseP();P=null}}
+
+// ===== SIMULATION: ports of the real hook / script logic =====
+const TARGET='Insights.md';
+const GUARD_TAIL=' Insights.md is append-only: add new entries or follow-ups at the END of the file and never modify or remove existing text.';
+function guard(tool,ti,current){
+ const deny=m=>({code:2,msg:'insights-guard: '+m+GUARD_TAIL});
+ const isT=p=>(p||'').split('/').pop().toLowerCase()===TARGET.toLowerCase();
+ if(tool==='Write'){if(!isT(ti.file_path)||current==null)return{code:0};if(!(ti.content||'').startsWith(current))return deny('Write would replace existing content.');return{code:0}}
+ if(tool==='Edit'){
+  if(!isT(ti.file_path)||current==null)return{code:0};
+  const o=ti.old_string||'',nw=ti.new_string||'';
+  if(!o)return deny('Edit with empty old_string on an existing file.');
+  if(ti.replace_all&&current.split(o).length-1>1)return deny('Edit with replace_all matches more than one place.');
+  if(!nw.startsWith(o))return deny('Edit would change or remove existing text.');
+  if(!current.trimEnd().endsWith(o.trimEnd()))return deny('Edit inserts in the middle of the file, not at the end.');
+  return{code:0};
+ }
+ if(tool==='Bash'){
+  const cmd=ti.command||'';if(!cmd.toLowerCase().includes(TARGET.toLowerCase()))return{code:0};
+  const P=[[String.raw`(?<![>&0-9])>(?!>)\s*["']?[^\s;|&]*Insights\.md`,"'>' redirect truncates the file"],[String.raw`\bsed\b[^;|&]*\s-[a-zA-Z]*i`,'sed -i edits in place'],[String.raw`\bperl\b[^;|&]*\s-[a-zA-Z]*i`,'perl -i edits in place'],[String.raw`\b(rm|mv|truncate|unlink|shred)\b`,'command can delete or move the file'],[String.raw`\bcp\b[^;|&]*Insights\.md["']?\s*($|[;|&])`,'cp onto the file overwrites it'],[String.raw`\btee\b(?![^;|&]*\s-[a-zA-Z]*a)`,'tee without -a overwrites'],[String.raw`\bgit\s+(checkout|restore|reset|clean|stash|rm|mv)\b`,'git command can revert or remove the file']];
+  for(const[p,why]of P)if(new RegExp(p,'i').test(cmd))return deny(`Bash blocked (${why}).`);
+ }
+ return{code:0};
+}
+const GH_PR=/(?:^|[;&|(\s])gh\b[^;&|\n]*?\bpr\s+(create|merge)\b/;
+function gate(cmd,state,override){
+ const m=GH_PR.exec(cmd);if(!m)return{code:0,msg:'',ua:'Це не gh pr create / merge — хук одразу виходить з кодом 0.'};
+ const a=m[1],tg='the current branch';
+ if(state==='pass')return{code:0,msg:'',ua:'Свіжий звіт з вердиктом pass — команду пропущено.'};
+ if(override)return{code:0,msg:`pr-self-review-gate: override accepted for ${tg} (${typeof state==='object'?'block':state}): ${override}`,ua:'Людина свідомо прийняла ризик. Рядок дописано в overrides.log.'};
+ if(state==='missing')return{code:2,msg:`pr-self-review-gate: no self-review for ${tg}. Run /pr-self-review before \`gh pr ${a}\`.`,ua:'Звіту немає — спершу /pr-self-review.'};
+ if(state==='stale')return{code:2,msg:`pr-self-review-gate: the self-review for ${tg} is stale: files changed after it was written. Re-run /pr-self-review.`,ua:'Файли змінилися після рев\'ю, старий вердикт не рахується.'};
+ return{code:2,msg:`pr-self-review-gate: self-review BLOCKED ${tg}: ${state.n} critical finding(s) (${state.ids}). Fix them (/pr-review-fix) and re-run /pr-self-review.`,ua:'Є CRITICAL у новому коді — /pr-review-fix, потім нове рев\'ю.'};
+}
+const ROUTING={rules:[
+ {domain:'ui',paths:['client/src/**/*.{ts,tsx}','client/messages/**/*.json'],skills:['frontend-architecture','react-best-practices','next-best-practices','typescript-expert']},
+ {domain:'ui',paths:['client/**/*.test.{ts,tsx}','client/src/test/**'],skills:['react-testing-library']},
+ {domain:'backend',paths:['server/src/modules/**','server/src/adapters/**','server/src/platform/**','server/src/app.ts','server/src/server.ts','server/src/prompts/**'],skills:['onion-architecture','fastify-best-practices','typescript-expert']},
+ {domain:'backend',paths:['server/test/**'],skills:['onion-architecture']},
+ {domain:'db',paths:['server/src/db/**'],skills:['drizzle-orm-patterns','postgresql-table-design','onion-architecture']},
+ {domain:'core',paths:['reviewer-core/src/**','reviewer-core/test/**'],skills:['onion-architecture','typescript-expert','zod']},
+ {domain:'contracts',paths:['server/src/vendor/shared/**','client/src/vendor/shared/**'],skills:['zod','typescript-expert']},
+ {domain:'e2e',paths:['e2e/**'],skills:['typescript-expert']},
+ {domain:'ci',paths:['.github/**','.claude/hooks/**','.claude/settings.json','scripts/**','docker-compose*.yml'],skills:['security']},
+ {domain:'*',paths:['**'],skills:['security']}],
+ insights:{ui:'client/Insights.md',backend:'server/Insights.md',db:'server/Insights.md',core:'reviewer-core/Insights.md',contracts:'server/Insights.md',e2e:'e2e/Insights.md'},
+ docs:['**/*.md','docs/**','**/Docs/**','**/Specs/**','**/*.txt']};
+const reCache={};
+function glob(g){
+ if(reCache[g])return reCache[g];let r='',i=0;
+ while(i<g.length){const c=g[i];
+  if(g.startsWith('**/',i)){r+='(?:.*/)?';i+=3}
+  else if(g.startsWith('**',i)){r+='.*';i+=2}
+  else if(c==='*'){r+='[^/]*';i++}
+  else if(c==='?'){r+='[^/]';i++}
+  else if(c==='{'){const j=g.indexOf('}',i);r+='(?:'+g.slice(i+1,j).split(',').map(s=>s.replace(/[.+^$()|[\]\\]/g,'\\$&')).join('|')+')';i=j+1}
+  else{r+=c.replace(/[.+^$()|[\]\\]/g,'\\$&');i++}}
+ return reCache[g]=new RegExp('^'+r+'$');
+}
+function route(paths){
+ const doms={};
+ paths.forEach(p=>{let hit=false;ROUTING.rules.forEach(r=>{if(r.domain==='*')return;if(r.paths.some(g=>glob(g).test(p))){hit=true;const d=doms[r.domain]||(doms[r.domain]={files:new Set(),skills:new Set()});d.files.add(p);r.skills.forEach(s=>d.skills.add(s))}});
+  if(!hit){const d=doms.other||(doms.other={files:new Set(),skills:new Set()});d.files.add(p)}});
+ ROUTING.rules.filter(r=>r.domain==='*').forEach(r=>Object.values(doms).forEach(d=>r.skills.forEach(s=>d.skills.add(s))));
+ return{doms,docsOnly:paths.length>0&&paths.every(p=>ROUTING.docs.some(g=>glob(g).test(p)))};
+}
+function verdict(fs){const b=fs.filter(f=>f.sev==='CRITICAL'&&f.isNew&&f.ver);return{v:b.length?'block':'pass',ids:b.map(f=>f.id)}}
+function hash(t){let h=2166136261;const s=t.split('\n').map(x=>x.trim()).filter(Boolean).join('\n');for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16).padStart(8,'0')}
+
+// pipeline UI
+const paths=()=>$('#files').value.split('\n').map(s=>s.trim()).filter(Boolean);
+function renderRoute(){
+ const r=route(paths());
+ $('#routeout').innerHTML=`<table><thead><tr><th>Домен</th><th>Скіли рев'юера</th><th>Insights</th></tr></thead><tbody>${Object.entries(r.doms).map(([d,v])=>`<tr><td><b>${esc(d)}</b><br><small style="color:var(--mute)">${v.files.size} файл(и)</small></td><td>${[...v.skills].map(s=>`<code>${esc(s)}</code>`).join(', ')}</td><td><code>${esc(ROUTING.insights[d]||'—')}</code></td></tr>`).join('')}</tbody></table><p style="font-size:13px;margin:8px 0 0;color:var(--mute)">docs_only: <b>${r.docsOnly}</b>${r.docsOnly?' — доменне рев\'ю пропускається, детерміновані перевірки лишаються':''}</p>`;
+ renderState();
+}
+let F=[{id:'F-1',sev:'CRITICAL',isNew:true,ver:true,t:'немає фільтра workspaceId у репозиторії'},{id:'F-2',sev:'HIGH',isNew:true,ver:true,t:'логіка в маршруті замість сервісу'},{id:'F-3',sev:'CRITICAL',isNew:false,ver:true,t:'старий борг з baseline'}];
+function renderF(){
+ $('#frows').innerHTML=F.map((f,i)=>`<div class="frow"><span><b>${f.id}</b> <small style="color:var(--mute)">${esc(f.t)}</small></span><select data-i="${i}" data-k="sev">${['CRITICAL','HIGH','MEDIUM','LOW'].map(s=>`<option ${s===f.sev?'selected':''}>${s}</option>`).join('')}</select><label class="ck" title="у новому коді"><input type="checkbox" data-i="${i}" data-k="isNew" ${f.isNew?'checked':''}>нов.</label><label class="ck" title="підтверджено головною сесією"><input type="checkbox" data-i="${i}" data-k="ver" ${f.ver?'checked':''}>підтв.</label></div>`).join('');
+}
+$('#frows').addEventListener('change',e=>{const el=e.target,i=+el.dataset.i,k=el.dataset.k;if(k)F[i][k]=el.type==='checkbox'?el.checked:el.value});
+$('#addf').onclick=()=>{F.push({id:'F-'+(F.length+1),sev:'MEDIUM',isNew:true,ver:true,t:'нова знахідка'});renderF()};
+let REPORT=null;
+$('#fin').onclick=()=>{
+ const v=verdict(F);REPORT={hash:hash($('#files').value),v:v.v,ids:v.ids};
+ const c=F.filter(f=>f.sev==='CRITICAL'&&f.isNew&&f.ver).length;
+ $('#verdict').innerHTML=`<div class="out ${v.v==='pass'?'ok':'bad'}"><b class="c">verdict: ${v.v}</b><span class="ua">${v.v==='pass'?'Немає підтвердженої CRITICAL у новому коді.':`Блокують: ${v.ids.join(', ')} (${c} CRITICAL у новому коді).`} Збережено звіт з diff_hash <code>${REPORT.hash}</code>.</span></div>`;
+ renderState();
+};
+function curState(){if(!REPORT)return'missing';if(REPORT.hash!==hash($('#files').value))return'stale';return REPORT.v==='pass'?'pass':{n:REPORT.ids.length,ids:REPORT.ids.join(', ')}}
+function renderState(){
+ const s=curState();const lbl=s==='missing'?'немає':s==='stale'?'застарілий (diff змінився)':s==='pass'?'свіжий, pass':'свіжий, block';
+ $('#rstate').innerHTML=`Звіт для HEAD: <b>${lbl}</b>${REPORT?` · diff_hash звіту ${REPORT.hash}, зараз ${hash($('#files').value)}`:''}`;
+}
+$('#files').addEventListener('input',renderRoute);
+$('#rungate').onclick=()=>{
+ const r=gate($('#cmd').value,curState(),$('#ovr').checked?'demo: accepted by a person':'');
+ $('#gateout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'виклик заблоковано':'дозволено'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}<span class="ua">${esc(r.ua)}</span></div>`;
+};
+
+// guard UI
+const CUR='# server insights\n\n## 2026-11-20 · DI\nContainer overrides only in tests.\n';
+const GP=[
+ ['Write: дописати новий запис у кінець','Write',{file_path:'server/Insights.md',content:CUR+'\n## 2026-12-05 · Intent\nNew entry.\n'},CUR],
+ ['Write: переписати файл заново','Write',{file_path:'server/Insights.md',content:'# server insights\n\nClean slate.\n'},CUR],
+ ['Edit: додати після останнього рядка','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Container overrides only in tests.\n\n## 2026-12-05 · New\nText.'},CUR],
+ ['Edit: змінити старий запис','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Overrides everywhere.'},CUR],
+ ['Edit: вставити в середину','Edit',{file_path:'server/Insights.md',old_string:'## 2026-11-20 · DI',new_string:'## 2026-11-20 · DI\nextra line'},CUR],
+ ['Bash: дописати через >>','Bash',{command:'echo "## new" >> server/Insights.md'},null],
+ ['Bash: перезаписати через >','Bash',{command:'echo "## new" > server/Insights.md'},null],
+ ['Bash: sed -i','Bash',{command:"sed -i '' 's/DI/IoC/' server/Insights.md"},null],
+ ['Bash: git checkout файлу','Bash',{command:'git checkout -- client/Insights.md'},null],
+ ['Write: звичайний файл (не Insights)','Write',{file_path:'server/README.md',content:'anything'},'old readme']];
+$('#gp').innerHTML=GP.map((g,i)=>`<option value="${i}">${esc(g[0])}</option>`).join('');
+function gTool(){const t=$('#gtool').value;$('#gpathl').hidden=t==='Bash';$('#gcurl').hidden=t==='Bash';$('#gcontl').hidden=t!=='Write';$('#goldl').hidden=t!=='Edit';$('#gnewl').hidden=t!=='Edit';$('#gcmdl').hidden=t!=='Bash'}
+function loadGP(i){const[,t,ti,cur]=GP[i];$('#gtool').value=t;$('#gpath').value=ti.file_path||'';$('#gcur').value=cur||'';$('#gcont').value=ti.content||'';$('#gold').value=ti.old_string||'';$('#gnew').value=ti.new_string||'';$('#gcmd').value=ti.command||'';gTool();$('#gout').innerHTML=''}
+$('#gp').onchange=e=>loadGP(+e.target.value);$('#gtool').onchange=gTool;
+$('#rung').onclick=()=>{
+ const t=$('#gtool').value;const r=guard(t,{file_path:$('#gpath').value,content:$('#gcont').value,old_string:$('#gold').value,new_string:$('#gnew').value,command:$('#gcmd').value},$('#gcur').value===''?null:$('#gcur').value);
+ $('#gout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'виклик заблоковано, причина повертається Claude':'дозволено'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}</div>`;
+};
+
+// all checks
+$('#runall').onclick=()=>{
+ const T=[];
+ GP.forEach(([d,t,ti,cur],i)=>T.push(['insights-guard',d,[0,2,0,2,2,0,2,2,2,0][i],guard(t,ti,cur).code,'exit ']));
+ const BL={n:1,ids:'F-1'};
+ [['git status','missing',0],['gh pr create --fill','missing',2],['gh pr create --fill','pass',0],['gh pr create','stale',2],['gh pr create','block',2],['git add . && gh pr merge 12 --squash','block',2]].forEach(([c,s,e])=>T.push(['pr-gate',`${c} · звіт: ${s}`,e,gate(c,s==='block'?BL:s,'').code,'exit ']));
+ T.push(['pr-gate','gh pr create · block + PR_SELF_REVIEW_ACCEPT_RISK',0,gate('gh pr create',BL,'reason').code,'exit ']);
+ const dm=p=>Object.keys(route([p]).doms).join(',');
+ [['client/src/app/page.tsx','ui'],['server/src/db/schema.ts','db'],['reviewer-core/src/prompt.ts','core'],['.claude/settings.json','ci'],['README.md','other']].forEach(([p,e])=>T.push(['route.py',p,e,dm(p),'домен ']));
+ T.push(['route.py','лише README.md + server/Specs/x.md → docs_only',true,route(['README.md','server/Specs/x.md']).docsOnly,'']);
+ [['CRITICAL у новому коді',[{sev:'CRITICAL',isNew:true,ver:true,id:'a'}],'block'],['CRITICAL лише в старому коді',[{sev:'CRITICAL',isNew:false,ver:true,id:'a'}],'pass'],['CRITICAL, але не підтверджена',[{sev:'CRITICAL',isNew:true,ver:false,id:'a'}],'pass'],['тільки HIGH',[{sev:'HIGH',isNew:true,ver:true,id:'a'}],'pass']].forEach(([d,f,e])=>T.push(['report.py',d,e,verdict(f).v,'']));
+ const ok=T.filter(t=>String(t[2])===String(t[3])).length;
+ $('#allsum').innerHTML=`<span class="${ok===T.length?'pass':'fail'}">${ok} з ${T.length} збіглися з очікуванням</span>`;
+ $('#allout').innerHTML=`<table><thead><tr><th>Компонент</th><th>Вхід</th><th>Очікувано</th><th>Отримано</th><th></th></tr></thead><tbody>${T.map(t=>{const p=String(t[2])===String(t[3]);return `<tr><td><code>${t[0]}</code></td><td>${esc(t[1])}</td><td><code>${t[4]}${esc(t[2])}</code></td><td><code>${t[4]}${esc(t[3])}</code></td><td class="${p?'pass':'fail'}">${p?'✓':'✗'}</td></tr>`}).join('')}</tbody></table>`;
+};
+
+mount('aim');mount('cfg');placeholder('aim');placeholder('cfg');showCase(curCase);
+renderF();renderRoute();loadGP(0);
+show(location.hash.slice(1)||'aim');
+if(document.fonts)document.fonts.ready.then(()=>{drawEdges('aim');drawEdges('cfg')});
+}
+</script>

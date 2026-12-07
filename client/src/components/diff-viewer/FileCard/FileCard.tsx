@@ -15,6 +15,7 @@ import {
   type CommentThread,
   type DiffCommentApi,
 } from "../comments";
+import { anchorAnnotations, annotationsForFile, type DiffAnnotation } from "../annotations";
 import { s, chevronFor } from "../styles";
 import { CodeLine } from "../CodeLine";
 import { OutdatedComments } from "../OutdatedComments";
@@ -30,12 +31,26 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
-export function FileCard({ file, commenting }: { file: PrFile; commenting?: DiffCommentApi }) {
+export function FileCard({
+  file,
+  commenting,
+  annotations,
+}: {
+  file: PrFile;
+  commenting?: DiffCommentApi;
+  annotations?: DiffAnnotation[];
+}) {
   const t = useTranslations("shell");
+  const fileAnns = React.useMemo(() => annotationsForFile(annotations, file.path), [annotations, file.path]);
   const [open, setOpen] = React.useState(
-    (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
+    fileAnns.length > 0 || (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const { byLine, unanchored } = React.useMemo(() => {
+    const rendered = new Set<number>();
+    for (const ln of lines) if (ln.kind !== "del" && ln.kind !== "hunk" && ln.newNo !== undefined) rendered.add(ln.newNo);
+    return anchorAnnotations(fileAnns, rendered);
+  }, [fileAnns, lines]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -85,9 +100,16 @@ export function FileCard({ file, commenting }: { file: PrFile; commenting?: Diff
                 path={file.path}
                 threads={threadsForLine(ln, matched)}
                 commenting={commenting}
+                annotations={fileAnns}
+                below={ln.newNo !== undefined && ln.kind !== "del" ? byLine.get(ln.newNo) : undefined}
               />
             ))
           )}
+          {unanchored.map((a) => (
+            <div key={a.id} style={s.annotationRail}>
+              {a.render()}
+            </div>
+          ))}
           {commenting && commenting.showComments && <OutdatedComments threads={outdated} />}
         </div>
       )}

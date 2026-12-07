@@ -11,8 +11,10 @@ import type {
   OpenPrPayload,
   CommitFilesPayload,
   IssueMeta,
+  RepoFile,
 } from '@devdigest/shared';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
+import { isSafeRepoPath, toRepoFile } from './contents.js';
 
 const TIMEOUT = 30_000;
 
@@ -361,6 +363,23 @@ export class OctokitGitHubClient implements GitHubClient {
       body: res.data.body,
       state: res.data.state,
     };
+  }
+
+  async getFileContent(repo: RepoRef, path: string, ref: string): Promise<RepoFile | null> {
+    // Second line of defence: callers already normalize, but never forward a traversal path.
+    if (!isSafeRepoPath(path)) return null;
+    try {
+      const res = await withRetry(() =>
+        withTimeout(
+          this.octokit.rest.repos.getContent({ owner: repo.owner, repo: repo.name, path, ref }),
+          TIMEOUT,
+        ),
+      );
+      return toRepoFile(res.data);
+    } catch (err) {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    }
   }
 
   async currentLogin(): Promise<string> {

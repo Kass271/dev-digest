@@ -9,7 +9,8 @@
     "replyToAuthor": "Reply to author",
     "replyPlaceholder": "Reply to the author about this finding…",
     "sendReply": "Send reply",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "outsideIntent": "Outside stated intent"
   },
   "trifecta": {
     "lethal": "LETHAL TRIFECTA — ALL 3 PRESENT",
@@ -58,14 +59,42 @@
     "blockers": " · {count} blockers"
   },
   "smartDiff": {
-    "coreLabel": "Core",
-    "wiringLabel": "Wiring",
-    "boilerplateLabel": "Boilerplate",
     "largeTitle": "This PR is large ({lines} changed lines)",
     "largeBody": "Consider splitting it into smaller, focused PRs for easier review:",
-    "filesCount": "{count} files",
+    "filesCount": "{count, plural, one {# file} other {# files}}",
     "findingLines": "{count} finding-lines",
-    "groupedByRole": "Smart Diff · grouped by role"
+    "groupedByRole": "Smart Diff · grouped by role",
+    "role": {
+      "core": {
+        "label": "Core logic",
+        "description": "The substance of the change — review closely"
+      },
+      "wiring": {
+        "label": "Wiring",
+        "description": "Hooks the core into the app"
+      },
+      "tests": {
+        "label": "Tests",
+        "description": "Tests and fixtures — check they cover the core"
+      },
+      "config": {
+        "label": "Config",
+        "description": "Build, CI, schema and tooling settings"
+      },
+      "boilerplate": {
+        "label": "Boilerplate",
+        "description": "Generated, docs, lockfiles, vendored UI — skim"
+      }
+    },
+    "smartOrder": "Smart order",
+    "originalOrder": "Original order",
+    "orderLabel": "File order",
+    "filesSummary": "{count, plural, one {# file} other {# files}} · +{additions} −{deletions}",
+    "title": "Files changed · {count, plural, one {# file} other {# files}}",
+    "showComments": "Show comments ({count})",
+    "hideComments": "Hide comments ({count})",
+    "unmatched": "Other files",
+    "splitMore": "+{count} more"
   },
   "list": {
     "breadcrumb": "Pull Requests",
@@ -143,5 +172,65 @@
     },
     "totalLabel": "Total cost of all reviews",
     "totalLabelWithUnknown": "Total cost of all reviews (+{count, plural, one {# run} other {# runs}} with unknown cost)"
+  },
+  "overview": {
+    "description": "Description"
+  },
+  "intent": {
+    "title": "PR intent",
+    "loading": "Loading intent…",
+    "loadError": "Could not load the PR intent.",
+    "empty": "No intent derived yet",
+    "emptyHint": "Derive a short, sourced summary of what this PR is meant to do. It costs one cheap model call.",
+    "derive": "Derive intent",
+    "rederive": "Re-derive",
+    "deriving": "Deriving…",
+    "deriveError": "Could not derive the intent. Check the model and API key in Settings, then try again.",
+    "cached": "Cached",
+    "stale": "The PR changed since this intent was derived. Re-derive to refresh it.",
+    "inferredHint": "Inferred from branch, commits and files — no description.",
+    "confidence": "Confidence {level} · {pct}%",
+    "level": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low",
+      "none": "None"
+    },
+    "type": {
+      "feature": "Feature",
+      "bugfix": "Bugfix",
+      "refactor": "Refactor",
+      "chore": "Chore",
+      "docs": "Docs",
+      "test": "Test",
+      "perf": "Perf",
+      "security": "Security",
+      "unknown": "Unknown"
+    },
+    "inScope": "In scope",
+    "outOfScope": "Out of scope",
+    "acceptance": "Acceptance",
+    "sources": "Sources",
+    "unresolved": "Not fetched",
+    "unresolvedKind": {
+      "external_url": "External link",
+      "ticket_key": "Ticket key",
+      "cross_repo": "Other repository",
+      "issue_unavailable": "Issue unavailable",
+      "doc_unavailable": "Document unavailable",
+      "doc_too_large": "Document too large",
+      "over_limit": "Over the limit"
+    },
+    "sourceKind": {
+      "pr_title": "PR title",
+      "pr_description": "PR description",
+      "issue": "Issue",
+      "doc": "Document",
+      "branch": "Branch",
+      "commits": "Commits",
+      "files": "Changed files"
+    },
+    "meta": "{model} · derived {when}",
+    "cost": "cost ${cost}"
   }
 }

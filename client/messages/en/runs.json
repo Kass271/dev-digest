@@ -59,12 +59,33 @@
       "fullscreen": "Open fullscreen",
       "search": "Search in this block…",
       "noMatches": "No matches for “{q}”.",
-      "skillsWithTokens": "Skills (dynamic) · +{tokens, number} tokens"
+      "skillsWithTokens": "Skills (dynamic) · +{tokens, number} tokens",
+      "intent": "PR intent (dynamic)"
     },
     "tools": {
       "args": "args",
       "result": "result",
       "previewTruncated": "(preview truncated)"
+    },
+    "intent": {
+      "title": "PR intent",
+      "status": {
+        "derived": "Derived",
+        "cached": "Cached",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "reasonLabel": "Reason",
+      "summary": "Summary",
+      "type": "Type",
+      "level": "Confidence",
+      "levelValue": "{level} · {pct}%",
+      "model": "Model",
+      "cost": "Cost",
+      "costValue": "${cost} — shared per PR, not included in run cost",
+      "sources": "Sources",
+      "unresolved": "Not fetched",
+      "none": "None"
     }
   },
   "drawer": {

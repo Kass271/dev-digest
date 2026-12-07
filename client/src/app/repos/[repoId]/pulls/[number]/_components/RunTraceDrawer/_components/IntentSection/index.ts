@@ -1,0 +1,1 @@
+export { IntentSection } from "./IntentSection";

@@ -69,6 +69,8 @@ flowchart TB
     polling["polling<br/>/repos/:id/poll"]
   end
   subgraph Review["Review & runs"]
+    intent["intent<br/>GET/POST /pulls/:id/intent<br/>derived PR intent — see Specs/intent-layer.md"]
+    smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff<br/>role groups + split hint — see Specs/smart-diff.md"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents & skills"]
@@ -99,6 +101,7 @@ flowchart TB
 | `REPO_INTEL_ENABLED` | `true` | repo skeleton + callers in the prompt; `false` → ripgrep-only |
 | `DEVDIGEST_CLONE_DIR` | `./clones` | imported-repo checkouts (git-ignored) |
 | `LOG_LEVEL` | `info` (`silent` in test) | pino level |
+| `PROMPT_LOG_VERBOSE` | `false` | extra prompt-log detail; **only honoured when `NODE_ENV=development`** (see Prompt logging) |
 | `NODE_ENV` | `development` | `test` → silent logs + global rate-limit disabled |
 
 Secrets (API keys, `GITHUB_TOKEN`) are **not** part of `AppConfig` — they go
@@ -148,3 +151,21 @@ hermetic:
 
 A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 `*.it.test.ts` suffix so the split stays correct. See [`../TESTING.md`](../TESTING.md).
+
+## Intent layer
+
+`POST /pulls/:id/review` runs one non-fatal "Deriving PR intent" step after "Diff ready" and before any agent (`container.intent.forReview`). Same-repo issues and plan/spec docs are fetched (docs at the PR head SHA); everything else is only recorded as `unresolved_refs`. The result is cached per PR by `input_hash` (`pr_intent`), computed with the `review_intent` feature model (Settings override, else `openrouter`/`deepseek/deepseek-v4-flash`), and reaches every agent as a `## PR intent` untrusted block. Its cost is stored on `pr_intent`, never in run cost. `GET /pulls/:id/intent` → `{intent, stale}` (404 outside the workspace); `POST /pulls/:id/intent {force?}` re-derives (5/min). Details: [Specs/intent-layer.md](Specs/intent-layer.md).
+
+## Prompt logging
+
+Every LLM prompt we build (review per chunk, intent, conventions) emits one pino
+record, event `prompt.assembled`: `correlationId` (the request id, also bound as
+`reqId`), `runId?`, `sessionId`, `feature`, `provider`, `model`, `mode?`, `chunk?`,
+`totalChars`, `totalTokens` and `sections[]` (`name`, `source`, `chars`, `tokens`,
+`wrapped`, `items?`). It never contains prompt text, the diff, skills, specs, issue/doc
+bodies, memory, repo map, callers or file contents, and it goes to pino only (not SSE /
+Live Log / run trace). `PROMPT_LOG_VERBOSE=true` (development only) switches the record
+to `debug` and adds `sha256`, `fileStats` and a redacted `sample` (<=200 chars) for
+`task`, `pr_title`, `system` (never `pr_intent`: it paraphrases linked docs/issues). `app.ts` also removes content-bearing keys
+(`messages`, `content`, `diff`, `body`, `text`, `preview`, `apiKey`, `key`, `token`,
+auth headers) from every record via pino `redact`. Spec: [`Specs/prompt-logging.md`](Specs/prompt-logging.md).
