@@ -72,3 +72,15 @@
 - **Refers to:** "2026-12-06 - pr-self-review gate ignores a stacked PR's base, so a passing review reads as stale"
 - **Update:** fixed
 - **Evidence:** `report.py status` now finds the report first and hashes the diff against the report's stored `base` (`--base` still overrides; reports without `base` fall back to `origin/main`). Checked in a clean worktree at 29e1830 with the PASS report: plain `status` → `pass` (exit 0), `--base origin/main` → `stale` (old behaviour), after editing a file → `stale`, unknown branch → `missing`. `mcp/**` routing and mcp checks in `checks.py` are still open.
+
+### 2026-12-07 - DevDigest syncs only a repo's 50 most recently updated PRs, so devdigest-mcp cannot reach older ones
+- **Category:** Problem
+- **Where:** `server/src/adapters/github/octokit.ts:44-51` (`pulls.list({ state: 'all', sort: 'updated', direction: 'desc', per_page: 50 })`), `mcp/src/domain/resolve.ts` (`resolvePr` → `pr_not_found`)
+- **Evidence:** A course check asked to review PR #3 "test: Add vulnerable security-demo fixture". That PR exists only in the course repo `ai-agentic-engineering-neo/dev-digest` (closed, last updated 2026-06-13). `gh api …/pulls?state=all&sort=updated&per_page=50` does not include #3, and the server has no route to import one PR by number. Importing that repo would therefore still give `pr_not_found` for #3, and the `known` list in the error would not show it.
+- **Suggestion:** Server side, fetch a missing PR on demand with `pulls.get(number)` when `/repos/:id/pulls` lacks the requested number, or page further. MCP side, until then, say in the `pr_not_found` hint that only the 50 most recently updated PRs are synced. To review an old course PR, recreate it as a new PR in the fork.
+
+### 2026-12-07 - run_agent_on_pr / get_findings return no run duration, so the model guesses it
+- **Category:** Improvement
+- **Where:** `mcp/src/domain/mappers.ts` (`OutcomeRun`: run_id, agent, status, verdict, score, findings_count, failure_reason), `mcp/src/tools/schemas.ts` (`RunOutcomeSchema`)
+- **Evidence:** Headless check (devdigest-mcp only, `DEVDIGEST_MCP_RUN_WAIT_SECONDS=600`): Security Reviewer on Kass271/dev-digest PR #3 → `list_agents` → `run_agent_on_pr` → `get_findings` ×5 → `done` (run `3fcb33c0…`, one run started, approve, 0 findings, `duration_ms` 881,252 = 14.7 min, wall 15.2 min, $0.039 run + $0.25 Claude). The model's answer said "the run took about five minutes": the result has no duration, so it estimated from its own polling.
+- **Suggestion:** Add `elapsed_s` per run (`now − ran_at`, wall time, not `duration_ms`; see the 2026-12-06 entry) to the outcome and its output schema, within the AC-9 size budget.
