@@ -119,9 +119,29 @@ version is pinned (2.18.0) in both scripts.
 
 ## Context cost
 
-With Claude Code's tool search, a new session loads only the tool names and the 721-char server instructions. The
-model-visible definitions (name + description + input schema of all five tools) are ~4.2k chars; output schemas
-(~4.7k more on the wire) are for validation only. Both budgets are enforced by `test/contract/tools-list.test.ts`.
+`/context` token audit (Lab 04), 2026-12-07: Claude Code 2.1.337, model claude-fable-5-2 (1M context), headless
+`claude -p "/context" --mcp-config <cfg> --strict-mcp-config --setting-sources user`. Every GitHub config is read-only.
+"Tool Search off" = `ENABLE_TOOL_SEARCH=false`; "on" = the default (unset), which defers all tool schemas.
+
+| Step | Config | Tools | MCP tools | MCP instructions | Session total, Tool Search off | Session total, Tool Search on |
+|---|---|---:|---:|---:|---:|---:|
+| 1. Baseline | no MCP server | 0 | — | — | 33.2k | 15.5k |
+| 2. + GitHub MCP, full | remote `/mcp/readonly`, `X-MCP-Toolsets: all` | 73 | 27.9k | 1.4k | 63.2k | 17.0k |
+| 3a. Trimmed | `/mcp/readonly`, `X-MCP-Toolsets: pull_requests,repos` | 16 | 7.1k | 524 | 41.5k | 16.1k |
+| 3b. Trimmed (used in the demo) | `/mcp/x/pull_requests/readonly` | 3 | 2.1k | 524 | 36.5k | 16.1k |
+| 4. Own server | devdigest-mcp | 5 | 1.8k | 304 | 35.2k | 15.8k |
+| 5. Tool Search over everything | devdigest + GitHub full | 78 | 29.8k | 1.7k | 65.5k | **17.3k** |
+
+- **Trimming vs Tool Search.** Trimming removes tools: the model cannot call them, and the server's instructions shrink too
+  (1.4k → 524). Tool Search keeps every tool callable but loads a schema only when a search finds it, at the cost of one extra
+  round trip. Server instructions always load (devdigest: 304 tokens). Step 5: 65.5k → 17.3k with nothing removed.
+- **Lab names vs the remote server.** `GITHUB_TOOLSETS` / `GITHUB_READ_ONLY` configure the local `github-mcp-server` binary. The
+  remote endpoint used here does the same via the `X-MCP-Toolsets` header and the `/readonly` (or `/x/<toolset>/readonly`) URL.
+  The full read-only set has 73 tools (the lab's ~160 includes the write tools).
+- **`ENABLE_TOOL_SEARCH=auto` deferred nothing here**: with a 1M-token window, 29.8k of MCP tools stays under its threshold.
+  Unset, `true` or `auto:1` defer everything.
+- The model-visible definitions of the five devdigest tools are ~4.2k chars (≈1.8k tokens); output schemas (~4.7k chars on
+  the wire) are for validation only. Both budgets are enforced by `test/contract/tools-list.test.ts`.
 
 ## Future
 

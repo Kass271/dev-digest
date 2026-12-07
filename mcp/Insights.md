@@ -84,3 +84,15 @@
 - **Where:** `mcp/src/domain/mappers.ts` (`OutcomeRun`: run_id, agent, status, verdict, score, findings_count, failure_reason), `mcp/src/tools/schemas.ts` (`RunOutcomeSchema`)
 - **Evidence:** Headless check (devdigest-mcp only, `DEVDIGEST_MCP_RUN_WAIT_SECONDS=600`): Security Reviewer on Kass271/dev-digest PR #3 → `list_agents` → `run_agent_on_pr` → `get_findings` ×5 → `done` (run `3fcb33c0…`, one run started, approve, 0 findings, `duration_ms` 881,252 = 14.7 min, wall 15.2 min, $0.039 run + $0.25 Claude). The model's answer said "the run took about five minutes": the result has no duration, so it estimated from its own polling.
 - **Suggestion:** Add `elapsed_s` per run (`now − ran_at`, wall time, not `duration_ms`; see the 2026-12-06 entry) to the outcome and its output schema, within the AC-9 size budget.
+
+### 2026-12-07 - With list_agents in hand, Claude ran "the closest match" for an unknown agent and started a paid run
+- **Category:** Problem
+- **Where:** `mcp/src/instructions.ts`, `mcp/src/tools/schemas.ts` (`runAgentField`), `mcp/src/errors.ts` (`agentNotFound`)
+- **Evidence:** Lab 04 checklist item 4, headless prompt "Run the "Perf Wizard" agent on Kass271/dev-digest PR 3": `list_agents` → `run_agent_on_pr(agent="Performance Reviewer")`. A paid run (`1f418f86…`) started without asking, and `agent_not_found` was never reached because the model checked the list itself. Unit tests of the error text could not catch this. Fixed in 0109565: the instructions and the agent field say never to substitute. Re-run: only `list_agents`, 0 runs, "Did you mean Performance Reviewer?".
+- **Suggestion:** For write tools, guard model behaviour in the instructions too, not only in the error path, and keep live prompt checks for cost-bearing tools; error-path unit tests don't exercise the path the model actually takes.
+
+### 2026-12-07 - ENABLE_TOOL_SEARCH=auto defers nothing on a 1M-context model; the default (unset) defers everything
+- **Category:** Contradiction
+- **Where:** `mcp/README.md` "Context cost" (Lab 04 token audit); Lab 04 slides ("ENABLE_TOOL_SEARCH=auto, on by default")
+- **Evidence:** Claude Code 2.1.337, claude-fable-5-2 (1M window), headless `/context` with devdigest + GitHub full read-only (78 tools, 29.8k tokens of MCP tools). `ENABLE_TOOL_SEARCH=auto` gave a session total of 66.0k with all tools loaded, the same as `=false` (65.5k). Unset, `true` and `auto:1` gave 17.3k with "MCP tools (deferred) 29.8k". `auto` evidently switches on only past a share of the context window that 29.8k does not reach.
+- **Suggestion:** When measuring or demoing Tool Search, leave the variable unset or set `true`, not `auto`; say which value was used next to every `/context` number.
