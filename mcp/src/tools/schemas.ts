@@ -26,7 +26,7 @@ export const runAgentField = z
   .string()
   .min(1, 'use a name or id from list_agents, or "all"')
   .max(100, 'use a name or id from list_agents, or "all"')
-  .describe('Agent name or id from list_agents, or "all" for every enabled agent');
+  .describe('Agent name or id from list_agents, or "all"; never substitute a similar agent the user did not ask for');
 
 export const agentFilterField = z
   .string()

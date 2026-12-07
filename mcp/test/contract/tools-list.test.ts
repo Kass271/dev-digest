@@ -107,6 +107,8 @@ describe('context budgets (plan §7.2)', () => {
   it('instructions are set and ≤ 1,200 chars', () => {
     expect(instructions).toMatch(/^DevDigest is the user's local AI pull-request reviewer/);
     expect(instructions?.length).toBeLessThanOrEqual(1_200);
+    // Live check 13: with list_agents in hand, the model ran "the closest match" for an unknown agent.
+    expect(instructions).toContain('If the requested agent is not in list_agents, do not run a similar one');
   });
 
   it('each description ≤ 300 chars; each property description ≤ 120 chars', () => {
