@@ -64,7 +64,9 @@ describe('error catalog', () => {
     const dis = errors.agentDisabled('Sec\u202Eurity\nBot').message;
     expect(dis).toContain('Agent "Security Bot" is disabled.');
     // eslint-disable-next-line no-control-regex
-    expect(pr + amb + dis).not.toMatch(/[\u0000-\u0009\u000B-\u001F\u200B-\u200F\u202A-\u202E\u2066-\u2069\n]/);
+    const repo = errors.repoNotFound('x/y', ['o/r\u202Eevil\n']).message;
+    expect(repo).toContain('Imported repos: o/revil.');
+    expect(pr + amb + dis + repo).not.toMatch(/[\u0000-\u0009\u000B-\u001F\u200B-\u200F\u202A-\u202E\u2066-\u2069\n]/);
   });
 
   it('toErrorResult keeps ToolError text and hides unknown errors', () => {

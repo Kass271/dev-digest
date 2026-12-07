@@ -42,24 +42,24 @@ describe('RunStartLimiter (counts runs, not calls)', () => {
 
   it('tryStart checks and records in one step; a refused call records nothing', () => {
     const { l } = limiter(10);
-    expect(l.tryStart(9)).toBe(true);
+    expect(l.tryStart(9)).not.toBeNull();
     expect(l.count()).toBe(9);
-    expect(l.tryStart(2)).toBe(false);
+    expect(l.tryStart(2)).toBeNull();
     expect(l.count()).toBe(9);
-    expect(l.tryStart(1)).toBe(true);
+    expect(l.tryStart(1)).not.toBeNull();
     expect(l.count()).toBe(10);
   });
 
-  it('release gives back the most recent starts', () => {
+  it("release removes only its own reservation, not a newer one's", () => {
     const { l, advance } = limiter(10, 600_000);
-    l.record(2);
+    const a = l.tryStart(3) as number; // t = 0
     advance(500_000);
-    l.record(3);
-    l.release(3);
+    const b = l.tryStart(2) as number; // t = 500 s, another call
+    l.release(3, a); // a's POST was refused
     expect(l.count()).toBe(2);
-    advance(200_000); // the first two leave the window
-    expect(l.count()).toBe(0);
-    l.release(5); // never below zero
+    advance(200_000); // t = 700 s: a's entries would have expired by now anyway, b's must still count
+    expect(l.count()).toBe(2);
+    l.release(5, b); // never more than the reservation holds
     expect(l.count()).toBe(0);
   });
 });

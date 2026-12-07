@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { toAgentSummary } from '../domain/mappers.js';
+import { toAgentList } from '../domain/mappers.js';
 import { execute, ok, type ToolDeps, type ToolResult } from './common.js';
 import { AgentListSchema } from './schemas.js';
 
@@ -17,12 +17,11 @@ export const listAgents = {
     (deps: ToolDeps) =>
     (_args: Record<string, never>, signal?: AbortSignal): Promise<ToolResult> =>
       execute(deps, 'list_agents', {}, async () => {
-        const agents = (await deps.api.listAgents(signal)).map(toAgentSummary);
+        const list = toAgentList(await deps.api.listAgents(signal));
         return ok({
-          agents,
-          count: agents.length,
+          ...list,
           hint:
-            agents.length === 0
+            list.count === 0
               ? 'No agents configured — create one in DevDigest UI → Agents.'
               : 'Pass a name or id as run_agent_on_pr.agent, or "all" for every enabled agent.',
         });

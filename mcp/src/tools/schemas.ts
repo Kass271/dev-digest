@@ -121,6 +121,7 @@ export const AgentListSchema = z.object({
     }),
   ),
   count: z.number(),
+  truncated: z.boolean(),
   hint: z.string(),
 });
 

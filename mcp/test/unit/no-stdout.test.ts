@@ -25,14 +25,17 @@ describe('source hygiene', () => {
     for (const { p, text } of sources) {
       // Every console method except error/warn/trace writes to stdout.
       expect(text, p).not.toMatch(/\bconsole\s*\.\s*(?!error\b|warn\b|trace\b)\w+/);
-      expect(text, p).not.toMatch(/process\.stdout\b|\{\s*stdout\s*\}\s*=\s*process\b/);
+      expect(text, p).not.toMatch(/process\.stdout\b|process\s*\[\s*['"`]stdout|\{\s*stdout\s*\}\s*=\s*process\b/);
+      expect(text, p).not.toMatch(/\{[^}]*\bstdout\b[^}]*\}\s*from\s*['"](node:)?process['"]/);
+      expect(text, p).not.toMatch(/\bwriteSync\s*\(\s*1\s*,/); // fd 1 = stdout
     }
   });
 
   it('reads process.env only in index.ts', () => {
     for (const { p, text } of sources) {
       if (p === 'index.ts') continue;
-      expect(text, p).not.toMatch(/process\.env/);
+      expect(text, p).not.toMatch(/process\.env|process\s*\[\s*['"`]env/);
+      expect(text, p).not.toMatch(/\{[^}]*\benv\b[^}]*\}\s*from\s*['"](node:)?process['"]/);
     }
   });
 

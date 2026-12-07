@@ -7,6 +7,7 @@ import {
   buildOutcome,
   safeAgentRef,
   sanitizeText,
+  toAgentList,
   toAgentSummary,
   toConventions,
   type BuildOutcomeInput,
@@ -91,6 +92,16 @@ describe('toAgentSummary / safeAgentRef', () => {
     expect(s.provider).toBe('openrouter');
     expect(s.model).toHaveLength(100);
     expect(s.model).not.toContain('\u200B');
+  });
+
+  it('toAgentList cuts names to 100 chars and keeps the result within the size cap', () => {
+    const rows = Array.from({ length: 200 }, (_, i) => ({ id: `id-${i}`, name: 'N'.repeat(300), description: 'd'.repeat(300), provider: 'p', model: 'm', enabled: true }));
+    const out = toAgentList(rows as AgentDto[]);
+    expect(out.agents[0]?.name).toHaveLength(100);
+    expect(JSON.stringify(out).length).toBeLessThanOrEqual(24_000);
+    expect(out).toMatchObject({ count: 200, truncated: true });
+    expect(out.agents.length).toBeLessThan(200);
+    expect(toAgentList(rows.slice(0, 3) as AgentDto[])).toMatchObject({ count: 3, truncated: false });
   });
 
   it('uses the id instead of an odd-looking name', () => {

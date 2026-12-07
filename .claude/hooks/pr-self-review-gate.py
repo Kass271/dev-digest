@@ -24,6 +24,8 @@ from pathlib import Path
 GH_PR = re.compile(r"(?:^|[;&|(\s])gh\b[^;&|\n]*?\bpr\s+(create|merge)\b")
 MCP_PR = re.compile(r"^mcp__.*(?:create_pull_request|merge_pull_request|pull_request_create|pull_request_merge)", re.I)
 PR_NUM = re.compile(r"\bpr\s+merge\s+(?:-\S+\s+)*#?(\d+)\b")
+# `gh pr create … --base X` / `--base=X` / `-B X`: the PR's base, which the report must be checked against.
+CREATE_BASE = re.compile(r"\bpr\s+create\b[^;&|\n]*?(?:--base[=\s]+|-B\s*)(['\"]?)([^\s'\";&|]+)\1")
 
 
 def deny(msg: str) -> None:
@@ -42,6 +44,7 @@ def main() -> None:
 
     action = None
     pr_number = None
+    pr_base = None  # the base branch of the PR being opened/merged; None → origin/main
     if tool == "Bash":
         cmd = ti.get("command", "")
         m = GH_PR.search(cmd)
@@ -50,9 +53,13 @@ def main() -> None:
         action = m.group(1)
         n = PR_NUM.search(cmd)
         pr_number = n.group(1) if n else None
+        b = CREATE_BASE.search(cmd) if action == "create" else None
+        pr_base = b.group(2) if b else None
     elif MCP_PR.search(tool):
         action = "merge" if "merge" in tool.lower() else "create"
         pr_number = str(ti.get("pull_number") or ti.get("pullNumber") or "") or None
+        if action == "create":
+            pr_base = str(ti.get("base") or "") or None
     else:
         sys.exit(0)
 
@@ -71,12 +78,27 @@ def main() -> None:
         # Merging a specific PR: check the report for that PR's head commit.
         try:
             pr = json.loads(subprocess.run(
-                ["gh", "pr", "view", pr_number, "--json", "headRefName,headRefOid"],
+                ["gh", "pr", "view", pr_number, "--json", "headRefName,headRefOid,baseRefName"],
                 cwd=root, capture_output=True, text=True, check=True, timeout=8).stdout)
             args += ["--branch", pr["headRefName"], "--sha", pr["headRefOid"]]
+            pr_base = pr.get("baseRefName") or None
             target = f"PR #{pr_number} ({pr['headRefName']} @ {pr['headRefOid'][:10]})"
         except (subprocess.SubprocessError, OSError, json.JSONDecodeError, KeyError):
             pass  # fall back to the current branch
+
+    if action == "merge" and not pr_number:
+        # Merging the current branch's PR: its base comes from GitHub.
+        try:
+            pr_base = json.loads(subprocess.run(
+                ["gh", "pr", "view", "--json", "baseRefName"],
+                cwd=root, capture_output=True, text=True, check=True, timeout=8).stdout).get("baseRefName") or None
+        except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
+            pass  # fall back to origin/main
+    if pr_base:
+        remote = f"origin/{pr_base}"
+        known = subprocess.run(["git", "rev-parse", "--verify", "--quiet", remote], cwd=root,
+                               capture_output=True, text=True).returncode == 0
+        args += ["--base", remote if known else pr_base]
 
     res = subprocess.run(args, cwd=root, capture_output=True, text=True, timeout=60)
     try:

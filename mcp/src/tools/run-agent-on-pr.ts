@@ -95,7 +95,8 @@ export const runAgentOnPr = {
 
           const n = targets.length; // runs this call will start (C-3: count runs, not calls)
           // Reserve before the first await: the per-PR lock does not serialise other PRs.
-          if (!deps.limiter.tryStart(n)) {
+          const reservation = deps.limiter.tryStart(n);
+          if (reservation === null) {
             throw errors.localRateLimited(
               deps.limiter.count(),
               deps.limiter.max,
@@ -122,11 +123,11 @@ export const runAgentOnPr = {
           } catch (err) {
             // Keep the reservation when runs may have started (timeout, network error, 5xx):
             // release it only if no POST was sent or the API refused it.
-            if (!posted || isRejectedError(err)) deps.limiter.release(n);
+            if (!posted || isRejectedError(err)) deps.limiter.release(n, reservation);
             throw err;
           }
           // Settle the reservation to the runs actually started.
-          if (res.runs.length < n) deps.limiter.release(n - res.runs.length);
+          if (res.runs.length < n) deps.limiter.release(n - res.runs.length, reservation);
           else if (res.runs.length > n) deps.limiter.record(res.runs.length - n);
           started = res.runs.length;
           tracked = res.runs.map((r) => ({ run_id: r.run_id, agentName: r.agent_name ?? r.agent_id ?? 'unknown agent' }));

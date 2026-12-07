@@ -40,12 +40,28 @@ export interface AgentSummary {
 export function toAgentSummary(a: Agent): AgentSummary {
   return {
     id: a.id,
-    name: sanitizeText(a.name, { singleLine: true }),
+    name: cut(sanitizeText(a.name, { singleLine: true }), 100),
     description: cut(sanitizeText(a.description ?? '', { singleLine: true }), 160),
     provider: cut(sanitizeText(a.provider, { singleLine: true }), 100),
     model: cut(sanitizeText(a.model, { singleLine: true }), 100),
     enabled: a.enabled,
   };
+}
+
+export interface AgentListOutput {
+  agents: AgentSummary[];
+  count: number;
+  truncated: boolean;
+}
+
+/** All agents as summaries, trimmed from the end while the JSON exceeds MAX_RESULT_CHARS. */
+export function toAgentList(rows: readonly Agent[], maxChars = MAX_RESULT_CHARS): AgentListOutput {
+  const out: AgentListOutput = { agents: rows.map(toAgentSummary), count: rows.length, truncated: false };
+  while (out.agents.length > 0 && JSON.stringify(out).length > maxChars) {
+    out.agents.pop();
+    out.truncated = true;
+  }
+  return out;
 }
 
 /** Agent names may appear in `next`/`notices` only when they look harmless. */

@@ -77,7 +77,7 @@ export const errors = {
   repoNotFound: (repo: string, known: readonly string[]): ToolError =>
     new ToolError(
       'repo_not_found',
-      `Repository "${repo}" is not imported in DevDigest. Imported repos: ${list(known)}. ` +
+      `Repository "${repo}" is not imported in DevDigest. Imported repos: ${list(known.map((k) => cut(clean(k), 100)))}. ` +
         `Import it in the DevDigest UI first; this tool does not import repos.`,
     ),
 

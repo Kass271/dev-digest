@@ -26,16 +26,27 @@ export class RunStartLimiter {
   /**
    * Check and record in one synchronous step (no await in between), so parallel
    * calls on different PRs cannot all pass the check before any of them records.
+   * Returns the reservation's token (its timestamp), or null when refused.
    */
-  tryStart(n: number): boolean {
-    if (!this.canStart(n)) return false;
-    this.record(n);
-    return true;
+  tryStart(n: number): number | null {
+    if (!this.canStart(n)) return null;
+    const t = this.now();
+    for (let i = 0; i < n; i++) this.starts.push(t);
+    return t;
   }
 
-  /** Give back the `k` most recent starts (a reservation whose runs were never started). */
-  release(k: number): void {
-    if (k > 0) this.starts.splice(Math.max(0, this.starts.length - k));
+  /**
+   * Give back up to `k` starts of the reservation `token` (runs that were never
+   * started). Only that reservation's entries are removed, so another call's
+   * newer reservation keeps its own timestamps.
+   */
+  release(k: number, token: number): void {
+    for (let i = this.starts.length - 1; i >= 0 && k > 0; i--) {
+      if (this.starts[i] === token) {
+        this.starts.splice(i, 1);
+        k--;
+      }
+    }
   }
 
   record(n: number): void {
