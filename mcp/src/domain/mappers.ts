@@ -52,11 +52,23 @@ export interface AgentListOutput {
   agents: AgentSummary[];
   count: number;
   truncated: boolean;
+  hint: string;
 }
 
-/** All agents as summaries, trimmed from the end while the JSON exceeds MAX_RESULT_CHARS. */
+/**
+ * The whole list_agents result, hint included, trimmed from the end while its JSON
+ * exceeds MAX_RESULT_CHARS (measured on the exact object the tool returns).
+ */
 export function toAgentList(rows: readonly Agent[], maxChars = MAX_RESULT_CHARS): AgentListOutput {
-  const out: AgentListOutput = { agents: rows.map(toAgentSummary), count: rows.length, truncated: false };
+  const out: AgentListOutput = {
+    agents: rows.map(toAgentSummary),
+    count: rows.length,
+    truncated: false,
+    hint:
+      rows.length === 0
+        ? 'No agents configured — create one in DevDigest UI → Agents.'
+        : 'Pass a name or id as run_agent_on_pr.agent, or "all" for every enabled agent.',
+  };
   while (out.agents.length > 0 && JSON.stringify(out).length > maxChars) {
     out.agents.pop();
     out.truncated = true;

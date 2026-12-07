@@ -17,13 +17,6 @@ export const listAgents = {
     (deps: ToolDeps) =>
     (_args: Record<string, never>, signal?: AbortSignal): Promise<ToolResult> =>
       execute(deps, 'list_agents', {}, async () => {
-        const list = toAgentList(await deps.api.listAgents(signal));
-        return ok({
-          ...list,
-          hint:
-            list.count === 0
-              ? 'No agents configured — create one in DevDigest UI → Agents.'
-              : 'Pass a name or id as run_agent_on_pr.agent, or "all" for every enabled agent.',
-        });
+        return ok(toAgentList(await deps.api.listAgents(signal)));
       }),
 };

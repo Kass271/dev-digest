@@ -22,6 +22,16 @@ describe('list_agents', () => {
     expect(textOf(r)).not.toMatch(/system_prompt|SYSTEM-PROMPT-MARKER|output_schema|OUTPUT-SCHEMA-MARKER/);
   });
 
+  it('caps the returned result (hint included) at 24,000 chars', async () => {
+    const rows = Array.from({ length: 200 }, (_, i) => ({ id: `id-${i}`, name: 'N'.repeat(300), description: 'd'.repeat(300), provider: 'p', model: 'm', enabled: true }));
+    const { deps } = makeDeps({ 'GET /agents': () => json(rows) });
+    const r = await listAgents.handler(deps)({});
+    const out = structured<{ truncated: boolean; hint: string; count: number }>(r);
+    expect(out).toMatchObject({ truncated: true, count: 200 });
+    expect(out.hint).toContain('run_agent_on_pr.agent');
+    expect(textOf(r).length).toBeLessThanOrEqual(24_000);
+  });
+
   it('zero agents is not an error', async () => {
     const { deps } = makeDeps({ 'GET /agents': () => json([]) });
     const r = await listAgents.handler(deps)({});

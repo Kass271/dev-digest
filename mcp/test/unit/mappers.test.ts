@@ -94,6 +94,15 @@ describe('toAgentSummary / safeAgentRef', () => {
     expect(s.model).not.toContain('\u200B');
   });
 
+  it('toAgentList measures the hint too: an object over the cap only because of it is trimmed', () => {
+    const one = [{ id: 'a', name: 'Rev', description: 'd', provider: 'p', model: 'm', enabled: true }] as AgentDto[];
+    const full = JSON.stringify(toAgentList(one)).length;
+    expect(toAgentList(one, full)).toMatchObject({ truncated: false });
+    const cut = toAgentList(one, full - 1);
+    expect(cut).toMatchObject({ truncated: true, count: 1, agents: [] });
+    expect(JSON.stringify(cut).length).toBeLessThan(full);
+  });
+
   it('toAgentList cuts names to 100 chars and keeps the result within the size cap', () => {
     const rows = Array.from({ length: 200 }, (_, i) => ({ id: `id-${i}`, name: 'N'.repeat(300), description: 'd'.repeat(300), provider: 'p', model: 'm', enabled: true }));
     const out = toAgentList(rows as AgentDto[]);
