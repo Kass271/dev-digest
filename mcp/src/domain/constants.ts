@@ -11,3 +11,6 @@ export const STALE_RUN_MS = 2_700_000; // 45 min — a real healthy run took 22.
 export const READ_CACHE_TTL_MS = 600_000;
 export const MAX_FINDINGS = 50;
 export const MAX_RESULT_CHARS = 24_000;
+/** get_blast_radius pre-trim (before the char cap): symbols / downstream entries, and items per endpoint or cron list. */
+export const MAX_BLAST_SYMBOLS = 200;
+export const MAX_BLAST_LIST_ITEMS = 100;

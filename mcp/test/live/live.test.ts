@@ -76,8 +76,9 @@ describe.skipIf(!apiUp || !existsSync(ENTRY))('live: devdigest-mcp over stdio ag
     expect(r.content[0]?.text).toContain(DEMO_REPO);
   });
 
-  it('a POST without Origin passes the local-only guard (400 for an empty body, not 403) — no run started', async () => {
-    // Same Node fetch the MCP uses (U7). An empty body is rejected by the route itself, so nothing is spent.
+  it('a POST without Origin passes the local-only guard (4xx for an invalid body, not 403) — no run started', async () => {
+    // Same Node fetch the MCP uses (U7). The body fails the RunRequest schema (`all` must be a boolean),
+    // so it is rejected before any target is resolved: nothing can be started or spent.
     const repos = (await (await fetch(`${API}/repos`)).json()) as { id: string; full_name: string }[];
     const repo = repos.find((x) => x.full_name === DEMO_REPO);
     expect(repo).toBeTruthy();
@@ -87,10 +88,10 @@ describe.skipIf(!apiUp || !existsSync(ENTRY))('live: devdigest-mcp over stdio ag
     const res = await fetch(`${API}/pulls/${pr?.id}/review`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{}',
+      body: '{"all":"no"}',
     });
     expect(res.status).not.toBe(403);
-    expect(res.status).toBe(400);
+    expect([400, 422]).toContain(res.status);
   });
 
   it.skipIf(!PAID)(

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * stdout belongs to the MCP protocol (plan NFR-3, AC-10, AC-11): no source file
- * may write to it, and only `config.ts`/`index.ts` may touch `process.env`.
+ * may write to it, and only `index.ts` may touch `process.env`.
  */
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
 
@@ -31,10 +31,19 @@ describe('source hygiene', () => {
     expect(code).not.toContain('note');
   });
 
+  // console['log'](…) and `const { log } = console` reach stdout without dot access.
+  const CONSOLE_INDIRECT = /\bconsole\s*\[|\}\s*=\s*console\b/;
+  it('the indirect-console pattern catches bracket access and destructuring', () => {
+    expect("console['log'](x)").toMatch(CONSOLE_INDIRECT);
+    expect('const { log } = console;').toMatch(CONSOLE_INDIRECT);
+    expect('console.error(x)').not.toMatch(CONSOLE_INDIRECT);
+  });
+
   it('never writes to stdout', () => {
     for (const { p, text } of sources) {
       // Every console method except error/warn/trace writes to stdout.
       expect(text, p).not.toMatch(/\bconsole\s*\.\s*(?!error\b|warn\b|trace\b)\w+/);
+      expect(text, p).not.toMatch(CONSOLE_INDIRECT);
       expect(text, p).not.toMatch(/process\.stdout\b|process\s*\[\s*['"`]stdout|\{\s*stdout\s*\}\s*=\s*process\b/);
       expect(text, p).not.toMatch(/\{[^}]*\bstdout\b[^}]*\}\s*from\s*['"](node:)?process['"]/);
       expect(text, p).not.toMatch(/\bwriteSync\s*\(\s*1\s*,/); // fd 1 = stdout

@@ -169,3 +169,28 @@ describe('toToolError', () => {
     expect(tool.message).toMatch(message);
   });
 });
+
+describe('DevDigestApi — body read after a 200', () => {
+  // A 200 whose body never finishes until the request signal aborts.
+  const stalledBody: FetchLike = async (_input, init) =>
+    ({
+      ok: true,
+      status: 200,
+      body: null,
+      json: () =>
+        new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true })),
+    }) as unknown as Response;
+
+  it('a timeout during the body read is a timeout, not bad_shape', async () => {
+    const err = await failureOf(apiWith(stalledBody, 20).getBlast(PR));
+    expect(err.kind).toBe('timeout');
+  });
+
+  it('a caller abort during the body read is rethrown as the abort, not an ApiError', async () => {
+    const ctl = new AbortController();
+    const p = apiWith(stalledBody, 5_000).getBlast(PR, ctl.signal);
+    setTimeout(() => ctl.abort(new Error('cancelled by caller')), 10);
+    await expect(p).rejects.toThrow('cancelled by caller');
+    await expect(p).rejects.not.toBeInstanceOf(ApiError);
+  });
+});

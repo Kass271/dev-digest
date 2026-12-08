@@ -205,7 +205,10 @@ export class DevDigestApi implements ReviewApiPort {
     let json: unknown;
     try {
       json = await res.json();
-    } catch {
+    } catch (err) {
+      // The signal still covers the body read: classify like the fetch above.
+      if (opts.signal?.aborted) throw opts.signal.reason ?? err;
+      if (timeout.aborted) throw new ApiError('timeout', opts.step);
       throw new ApiError('bad_shape', opts.step, res.status);
     }
     const parsed = opts.schema.safeParse(json);

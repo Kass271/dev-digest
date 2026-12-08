@@ -9,6 +9,7 @@ import {
   sanitizeText,
   toAgentList,
   toAgentSummary,
+  toBlast,
   toConventions,
   type BuildOutcomeInput,
   type OutcomeRunInput,
@@ -120,6 +121,17 @@ describe('toAgentSummary / safeAgentRef', () => {
 });
 
 describe('buildOutcome', () => {
+  it('trims trailing runs when findings alone cannot get under the size cap', () => {
+    const runs = Array.from({ length: 150 }, (_, i) => runIn(`run-${String(i).padStart(3, '0')}`, 'failed', 'R'.repeat(100)));
+    const o = buildOutcome(base({ runs }));
+    expect(JSON.stringify(o).length).toBeLessThanOrEqual(24_000);
+    expect(o.runs.length).toBeGreaterThan(0);
+    expect(o.runs.length).toBeLessThan(150);
+    expect(o.truncated).toBe(true);
+    expect(o.status).toBe('failed'); // computed from all 150 runs
+    expect(buildOutcome(base({ runs: runs.slice(0, 3) })).truncated).toBe(false);
+  });
+
   it('cuts agent names, categories and file paths so the size cap always holds', () => {
     const huge = 'A'.repeat(30_000);
     const f = finding({ category: 'c'.repeat(500), file: 'f'.repeat(900) });
@@ -286,5 +298,30 @@ describe('toConventions', () => {
     expect(out.conventions.length).toBeGreaterThan(0);
     expect(out.conventions.length).toBeLessThan(100);
     expect(out).toMatchObject({ accepted_count: 100, truncated: true });
+  });
+});
+
+describe('toBlast', () => {
+  const sym = (i: number) => ({ name: `fn${i}`, file: `src/f${i}.ts`, kind: 'function' });
+  it('pre-trims symbols, downstream entries and endpoint lists to fixed maxima and flags truncation', () => {
+    const many = Array.from({ length: 300 }, (_, i) => i);
+    const out = toBlast('o/r', 4, {
+      changed_symbols: many.map(sym),
+      downstream: many.map((i) => ({ symbol: `fn${i}`, callers: [], endpoints_affected: [], crons_affected: [] })),
+      impacted_endpoints: many.map((i) => `GET /e${i}`),
+      degraded: false,
+      reason: null,
+      summary: 's',
+    });
+    expect(out.changed_symbols.length).toBeLessThanOrEqual(200);
+    expect(out.downstream.length).toBeLessThanOrEqual(200);
+    expect(out.impacted_endpoints.length).toBeLessThanOrEqual(100);
+    expect(out.truncated).toBe(true);
+    expect(JSON.stringify(out).length).toBeLessThanOrEqual(24_000);
+  });
+
+  it('a small blast is not truncated', () => {
+    const out = toBlast('o/r', 4, { changed_symbols: [sym(1)], downstream: [], impacted_endpoints: [], degraded: false, reason: null, summary: 's' });
+    expect(out.truncated).toBe(false);
   });
 });
