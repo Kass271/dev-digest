@@ -1,0 +1,3 @@
+[
+  {"run_id":"309d1884-2370-43c7-ac31-1cfb85ad90a9","agent_id":"9439360e-72e7-4982-8b6a-5a9ee6fdc0a3","agent_name":"General Reviewer","provider":"openrouter","model":"deepseek/deepseek-v4-flash","status":"done","error":"RUN-ERROR-MARKER Bearer ghp_x sk-y should never be read","duration_ms":1368324,"tokens_in":364059,"tokens_out":269889,"cost_usd":0.025307436,"findings_count":1,"grounding":"1/1 passed","ran_at":"2026-12-06T15:27:25.725Z","score":88,"blockers":0}
+]

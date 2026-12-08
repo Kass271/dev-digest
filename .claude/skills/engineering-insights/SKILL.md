@@ -49,6 +49,7 @@ Route by the path of the file(s) the insight concerns:
 | `client/`         | `client/Insights.md`        |
 | `reviewer-core/`  | `reviewer-core/Insights.md` |
 | `e2e/`            | `e2e/Insights.md`           |
+| `mcp/`            | `mcp/Insights.md`           |
 
 - **Spans several modules** (e.g. drift between `server/` and `client/` copies):
   record it in EVERY affected module's Insights.md, each entry naming the other modules.

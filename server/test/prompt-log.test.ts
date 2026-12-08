@@ -150,7 +150,11 @@ describe('startup warning when PROMPT_LOG_VERBOSE is ignored', () => {
   };
 
   it('logs one warn line when the flag is set outside development', async () => {
-    const warns = (await run({ NODE_ENV: 'test', PROMPT_LOG_VERBOSE: 'true' })).filter((l) => l.level === 40);
+    // Only count this warning: without a database (CI unit job) boot also warns
+    // that stale-run reaping failed, which is unrelated to the flag.
+    const warns = (await run({ NODE_ENV: 'test', PROMPT_LOG_VERBOSE: 'true' })).filter(
+      (l) => l.level === 40 && String(l.msg).includes('PROMPT_LOG_VERBOSE'),
+    );
     expect(warns).toHaveLength(1);
     expect(warns[0]!.msg).toContain('PROMPT_LOG_VERBOSE is ignored');
   });

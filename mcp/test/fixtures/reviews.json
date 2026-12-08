@@ -1,0 +1,5 @@
+[
+  {"id":"d5fa4743-8e15-4bf5-bd53-1e0a207ecb7e","pr_id":"f1377fa4-0faf-470a-b1d4-973759e3c22d","agent_id":"9439360e-72e7-4982-8b6a-5a9ee6fdc0a3","run_id":"309d1884-2370-43c7-ac31-1cfb85ad90a9","agent_name":"General Reviewer","kind":"review","verdict":"comment","summary":"Reviewed the diff for correctness.","score":88,"model":"deepseek/deepseek-v4-flash","grounding":"1/1 passed","created_at":"2026-12-06T15:50:24.271Z","findings":[
+    {"id":"4fd9c7fa-e376-4ce2-8007-49f776e7947a","severity":"WARNING","category":"bug","title":"buildSources uses file count instead of character length for files source","file":"server/src/modules/intent/helpers.ts","start_line":1,"end_line":1,"rationale":"In `buildSources`, the `push` call for the `files` source uses `n.files.length` as the `chars` argument.\n\nSecond paragraph with more detail.","suggestion":"SUGGESTION-MARKER compute the real length","confidence":0.8,"kind":"finding","trifecta_components":null,"evidence":null,"outside_intent":false,"review_id":"d5fa4743-8e15-4bf5-bd53-1e0a207ecb7e","accepted_at":null,"dismissed_at":null}
+  ]}
+]

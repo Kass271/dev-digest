@@ -1,0 +1,265 @@
+{
+ "name": "Blast Radius: GET /pulls/:id/blast, the Overview Blast radius section (incomplete index, callers linked to GitHub, no-callers line) and the get_blast_radius MCP tool",
+ "spec": [
+  "server/src/modules/blast/",
+  "client/src/app/repos/[repoId]/pulls/[number]/_components/BlastRadiusPanel/",
+  "mcp/src/tools/get-blast-radius.ts"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls"
+  },
+  {
+   "do": "waitText",
+   "text": "Add rate limiting to public API endpoints"
+  },
+  {
+   "do": "caption",
+   "text": "1 · Seeded PR #482 — its repo (acme/payments-api) was never cloned or indexed"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "Add rate limiting to public API endpoints",
+   "note": "open PR #482"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/482"
+  },
+  {
+   "do": "waitText",
+   "text": "Blast radius",
+   "exact": true
+  },
+  {
+   "do": "scrollTo",
+   "text": "Blast radius",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "index is incomplete",
+   "timeout": 30000
+  },
+  {
+   "do": "caption",
+   "text": "2 · New Blast radius section on Overview — no index yet: it says so and why, instead of showing empty results"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "goto",
+   "path": "/onboarding"
+  },
+  {
+   "do": "caption",
+   "text": "3 · Add a real repo, Kass271/dev-digest — DevDigest clones and indexes it (symbols, references, file rank)"
+  },
+  {
+   "do": "fill",
+   "placeholder": "https://github.com/owner/repo",
+   "value": "https://github.com/Kass271/dev-digest"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add repository"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls",
+   "timeout": 180000
+  },
+  {
+   "do": "caption",
+   "text": "Waiting for the repo-intel index to finish (polled from the API)…"
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    ".claude/skills/feature-demo-pr/scripts/blast-demo.mjs",
+    "wait-index",
+    "Kass271/dev-digest"
+   ],
+   "note": "index status = full"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^feat\\(mcp\\): devdigest-mcp",
+   "timeout": 120000
+  },
+  {
+   "do": "caption",
+   "text": "4 · Open PR #4 — this PR"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "regex": true,
+   "text": "^feat\\(mcp\\): devdigest-mcp",
+   "note": "open PR #4"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/4"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\d+ changed symbols?, ",
+   "timeout": 60000
+  },
+  {
+   "do": "scrollTo",
+   "text": "Blast radius",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "Counters + a summary built from the numbers only — no AI model; one repo-intel call per request"
+  },
+  {
+   "do": "pause",
+   "ms": 6000
+  },
+  {
+   "do": "scrollTo",
+   "role": "link",
+   "name": ":\\d+$",
+   "regex": true,
+   "note": "first caller link"
+  },
+  {
+   "do": "caption",
+   "text": "Callers grouped under the changed symbol they reach, each linked to its line on GitHub at the PR head"
+  },
+  {
+   "do": "pause",
+   "ms": 7000
+  },
+  {
+   "do": "back",
+   "note": "back to the PR list"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Refresh",
+   "exact": true,
+   "note": "sync all PRs incl. merged #3"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "All",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "feat: dev-workflow agents, PR Intent Layer and secure prompt logging (part 03)",
+   "timeout": 180000
+  },
+  {
+   "do": "caption",
+   "text": "5 · A bigger real PR: #3 (merged)"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "text": "feat: dev-workflow agents, PR Intent Layer and secure prompt logging (part 03)",
+   "note": "open PR #3"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls/3"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\d+ changed symbols?, ",
+   "timeout": 60000
+  },
+  {
+   "do": "scrollTo",
+   "text": "Blast radius",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "Many changed symbols: those with callers are listed; the rest are named in one line"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "regex": true,
+   "text": "no callers: ",
+   "note": "no-callers line"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "caption",
+   "text": "6 · The same data for agents: the get_blast_radius MCP tool, called for real over stdio"
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    ".claude/skills/feature-demo-pr/scripts/blast-demo.mjs",
+    "mcp-call",
+    "Kass271/dev-digest",
+    "4",
+    ".claude/skills/feature-demo-pr/out/blast-radius/mcp-get-blast-radius.json"
+   ],
+   "note": "real MCP call"
+  },
+  {
+   "do": "evidence",
+   "title": "6 · get_blast_radius(repo=\"Kass271/dev-digest\", pr=4)",
+   "subtitle": "Real tool result from mcp/dist over stdio against the demo API, written at record time; and the server's summary builder (counts only, no LLM).",
+   "items": [
+    {
+     "file": ".claude/skills/feature-demo-pr/out/blast-radius/mcp-get-blast-radius.json",
+     "label": "tool result (excerpt)",
+     "match": "^  \\\"(repo|pr|summary|degraded|reason|truncated)\\\"|\\\"symbol\\\": \\\"Container\\\"|^\\s+\\\"(GET|POST|PUT|DELETE) /|\\\"hint\\\"",
+     "max": 14
+    },
+    {
+     "file": "server/src/modules/blast/helpers.ts",
+     "label": "buildSummary — from counts only",
+     "match": "^export function buildSummary|const note =|No changed symbols found|parts\\.push\\(|no callers outside|plural\\(c\\.",
+     "max": 10
+    }
+   ]
+  },
+  {
+   "do": "pause",
+   "ms": 9000
+  }
+ ]
+}

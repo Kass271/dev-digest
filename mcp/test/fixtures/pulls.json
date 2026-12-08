@@ -1,0 +1,4 @@
+[
+  {"id":"f1377fa4-0faf-470a-b1d4-973759e3c22d","number":3,"title":"feat: dev-workflow agents, PR Intent Layer","author":"Kass271","branch":"feat/dev-agents","base":"main","head_sha":"f3b377ea00000000000000000000000000000000","additions":10,"deletions":2,"files_count":3,"status":"needs_review","opened_at":null,"updated_at":null,"score":88,"cost_usd":0.025,"cost_unknown_runs":0,"findings":null,"latest_findings":[]},
+  {"id":"5b0bf573-844e-4f8c-913f-b76913cd70bc","number":2,"title":"feat(skills): reusable review skills","author":"Kass271","branch":"feat/skills","base":"main","head_sha":"78e990e800000000000000000000000000000000","additions":1,"deletions":1,"files_count":1,"status":"merged","opened_at":null,"updated_at":null}
+]
