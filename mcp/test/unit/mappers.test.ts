@@ -303,6 +303,44 @@ describe('toConventions', () => {
 
 describe('toBlast', () => {
   const sym = (i: number) => ({ name: `fn${i}`, file: `src/f${i}.ts`, kind: 'function' });
+  it('pre-trims every downstream list (callers, endpoints, crons) to 100 items', () => {
+    const n = (k: number, f: (i: number) => string) => Array.from({ length: k }, (_, i) => f(i));
+    const out = toBlast('o/r', 4, {
+      changed_symbols: [sym(1)],
+      downstream: [
+        {
+          symbol: 'fn1',
+          callers: Array.from({ length: 150 }, (_, i) => ({ name: `c${i}`, file: 'a.ts', line: i })),
+          endpoints_affected: n(150, (i) => `GET /e${i}`),
+          crons_affected: n(150, (i) => `cron${i}`),
+        },
+      ],
+      impacted_endpoints: [],
+      degraded: false,
+      reason: null,
+      summary: 's',
+    });
+    const d = out.downstream[0];
+    expect(d?.callers).toHaveLength(100);
+    expect(d?.endpoints_affected).toHaveLength(100);
+    expect(d?.crons_affected).toHaveLength(100);
+    expect(out.truncated).toBe(true);
+  });
+
+  it('pre-trims downstream entries to exactly 200 without needing the char cap', () => {
+    const many = Array.from({ length: 300 }, (_, i) => i);
+    const out = toBlast('o/r', 4, {
+      changed_symbols: [],
+      downstream: many.map((i) => ({ symbol: `f${i}`, callers: [], endpoints_affected: [], crons_affected: [] })),
+      impacted_endpoints: [],
+      degraded: false,
+      reason: null,
+      summary: 's',
+    });
+    expect(out.downstream).toHaveLength(200);
+    expect(out.truncated).toBe(true);
+  });
+
   it('pre-trims symbols, downstream entries and endpoint lists to fixed maxima and flags truncation', () => {
     const many = Array.from({ length: 300 }, (_, i) => i);
     const out = toBlast('o/r', 4, {

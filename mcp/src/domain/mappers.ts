@@ -355,7 +355,7 @@ export function toBlast(repo: string, pr: number, b: Blast): BlastOutput {
     changed_symbols: take(b.changed_symbols, MAX_BLAST_SYMBOLS).map((s) => ({ name: repoText(s.name), file: repoText(s.file), kind: repoText(s.kind, 40) })),
     downstream: take(b.downstream, MAX_BLAST_SYMBOLS).map((d) => ({
       symbol: repoText(d.symbol),
-      callers: d.callers.map((c) => ({ name: repoText(c.name), file: repoText(c.file), line: c.line })),
+      callers: take(d.callers, MAX_BLAST_LIST_ITEMS).map((c) => ({ name: repoText(c.name), file: repoText(c.file), line: c.line })),
       endpoints_affected: list(d.endpoints_affected),
       crons_affected: list(d.crons_affected),
     })),
