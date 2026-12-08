@@ -1,7 +1,7 @@
 import { cut, sanitizeText } from './domain/text.js';
 
 /**
- * The devdigest-mcp error catalog (plan §5.7): exactly 10 codes, each with a
+ * The devdigest-mcp error catalog (plan §5.7): exactly 9 codes, each with a
  * message that names the next step ("errors lead forward"). No message ever
  * contains a server error text, stack, SQL fragment or header.
  *
@@ -19,7 +19,6 @@ export const ERROR_CODES = [
   'agent_disabled',
   'run_not_found',
   'invalid_input',
-  'not_implemented',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -114,13 +113,6 @@ export const errors = {
     new ToolError(
       'run_not_found',
       `Run ${runId} is not a run of ${repo}#${pr}. Call get_findings without run_id to get the latest run per agent.`,
-    ),
-
-  notImplemented: (repo: string, pr: number): ToolError =>
-    new ToolError(
-      'not_implemented',
-      `get_blast_radius is not implemented yet (homework / next iteration). ` +
-        `Use run_agent_on_pr or get_findings for a review of PR #${pr} in ${repo}.`,
     ),
 } as const;
 

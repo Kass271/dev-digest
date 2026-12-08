@@ -24,6 +24,7 @@ export function defaultRoutes(): Parameters<typeof fakeFetch>[0] {
     [`GET /pulls/${PR_ID}/runs`]: () => json(fixture('runs')),
     [`GET /pulls/${PR_ID}/runs/active`]: () => json([]),
     [`GET /pulls/${PR_ID}/reviews`]: () => json(fixture('reviews')),
+    [`GET /pulls/${PR_ID}/blast`]: () => json(fixture('blast')),
   };
 }
 

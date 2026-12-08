@@ -104,3 +104,21 @@ export const ConventionDto = z.object({
   accepted: z.boolean(),
 });
 export type ConventionDto = z.infer<typeof ConventionDto>;
+
+// source: server/src/vendor/shared/contracts/review-api.ts (BlastResponse) + brief.ts:16-44 (BlastRadius)
+export const BlastDto = z.object({
+  changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() })),
+  downstream: z.array(
+    z.object({
+      symbol: z.string(),
+      callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number() })),
+      endpoints_affected: z.array(z.string()),
+      crons_affected: z.array(z.string()),
+    }),
+  ),
+  impacted_endpoints: z.array(z.string()),
+  degraded: z.boolean(),
+  reason: z.string().nullable(),
+  summary: z.string(),
+});
+export type BlastDto = z.infer<typeof BlastDto>;

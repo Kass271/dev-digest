@@ -90,12 +90,13 @@ describe('tools/list contract', () => {
     expect(byName('run_agent_on_pr').annotations?.['openWorldHint']).toBe(true);
   });
 
-  it('output schemas are declared for every tool except the placeholder', () => {
+  it('output schemas are declared for every tool except get_blast_radius (wire budget)', () => {
     for (const t of tools) expect(Boolean(t.outputSchema), t.name).toBe(t.name !== 'get_blast_radius');
   });
 
-  it('get_blast_radius says it is not implemented', () => {
-    expect(byName('get_blast_radius').description?.startsWith('NOT IMPLEMENTED YET')).toBe(true);
+  it('get_blast_radius is a real read tool now', () => {
+    expect(byName('get_blast_radius').description).not.toMatch(/NOT IMPLEMENTED/i);
+    expect(byName('get_blast_radius').annotations?.['readOnlyHint']).toBe(true);
   });
 
   it('no tool name contains "pull_request" (the self-review gate hook matches mcp__.*pull_request.*)', () => {

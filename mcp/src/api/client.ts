@@ -11,6 +11,7 @@ import {
   ReviewDto,
   RunSummaryDto,
   StartRunResponse,
+  BlastDto,
 } from './schemas.js';
 
 /**
@@ -161,6 +162,15 @@ export class DevDigestApi implements ReviewApiPort {
     return this.request(`/repos/${seg(repoId)}/conventions`, {
       schema: z.array(ConventionDto),
       step: 'reading conventions',
+      timeoutMs: this.timeoutMs,
+      signal,
+    });
+  }
+
+  getBlast(prId: string, signal?: AbortSignal): Promise<BlastDto> {
+    return this.request(`/pulls/${seg(prId)}/blast`, {
+      schema: BlastDto,
+      step: 'reading the blast radius',
       timeoutMs: this.timeoutMs,
       signal,
     });

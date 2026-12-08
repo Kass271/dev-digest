@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_CODES, ToolError, errors, toErrorResult } from '../../src/errors.js';
 
 /**
- * AC-8: the catalog has exactly 10 codes, and every message names a next
+ * AC-8: the catalog has exactly 9 codes, and every message names a next
  * action — a tool name, a UI path, or a command.
  */
 const NEXT_ACTION = /list_agents|get_findings|run_agent_on_pr|DevDigest UI|\.\/scripts\/dev\.sh|npm ci|Wait about|wait \d+ min|Check the number/;
@@ -22,13 +22,12 @@ const samples: Record<string, ToolError> = {
   agentDisabled: errors.agentDisabled('Docs Reviewer'),
   noEnabledAgents: errors.noEnabledAgents(),
   runNotFound: errors.runNotFound('r-1', 'o/r', 3),
-  notImplemented: errors.notImplemented('o/r', 3),
 };
 
 describe('error catalog', () => {
-  it('has exactly 10 codes', () => {
-    expect(ERROR_CODES).toHaveLength(10);
-    expect(new Set(ERROR_CODES).size).toBe(10);
+  it('has exactly 9 codes', () => {
+    expect(ERROR_CODES).toHaveLength(9);
+    expect(new Set(ERROR_CODES).size).toBe(9);
   });
 
   it('every builder uses a catalog code', () => {

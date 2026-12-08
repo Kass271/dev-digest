@@ -1,4 +1,4 @@
-import type { ActiveRun, Agent, Convention, PrMeta, Repo, Review, RunSummary, StartRunResult } from './model.js';
+import type { ActiveRun, Agent, Blast, Convention, PrMeta, Repo, Review, RunSummary, StartRunResult } from './model.js';
 
 /**
  * Outbound port: what the domain and the tools need from DevDigest. The HTTP
@@ -18,6 +18,8 @@ export interface ReviewApiPort {
   listRuns(prId: string, signal?: AbortSignal): Promise<RunSummary[]>;
   listReviews(prId: string, signal?: AbortSignal): Promise<Review[]>;
   listConventions(repoId: string, signal?: AbortSignal): Promise<Convention[]>;
+  /** Blast radius of the PR's changed files (repo-intel read, no LLM). */
+  getBlast(prId: string, signal?: AbortSignal): Promise<Blast>;
 }
 
 export type StartTarget = { agentId: string } | { all: true };

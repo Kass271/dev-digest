@@ -85,3 +85,18 @@ export interface Convention {
   confidence: number;
   accepted: boolean;
 }
+
+/** GET /pulls/:id/blast — callers and endpoints a PR's changed symbols reach. */
+export interface BlastCaller {
+  name: string;
+  file: string;
+  line: number;
+}
+export interface Blast {
+  changed_symbols: { name: string; file: string; kind: string }[];
+  downstream: { symbol: string; callers: BlastCaller[]; endpoints_affected: string[]; crons_affected: string[] }[];
+  impacted_endpoints: string[];
+  degraded: boolean;
+  reason: string | null;
+  summary: string;
+}

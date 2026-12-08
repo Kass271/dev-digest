@@ -1,37 +1,29 @@
 import * as z from 'zod';
-import { errors } from '../errors.js';
-import { execute, type ToolDeps, type ToolResult } from './common.js';
-import { prField, repoField } from './schemas.js';
+import { toBlast } from '../domain/mappers.js';
+import { execute, ok, type ToolDeps, type ToolResult } from './common.js';
+import { REPO_RE, prField, repoField } from './schemas.js';
 
 /**
- * PLACEHOLDER (plan §5.6, homework). Registered so the tool set matches the
- * course's five tools, but it always returns `not_implemented` and makes no
- * API call. No `outputSchema`, so the error needs no structuredContent.
- *
- * Reserved future contract (nothing built):
- *   { repo, pr,
- *     changed_symbols: [{ file, name, kind }],
- *     callers: [{ file, symbol, via_symbol, line }],
- *     impacted_endpoints: [string],
- *     degraded: boolean, truncated: boolean }
- * — a flat projection of `BlastResult` (server/src/modules/repo-intel/types.ts:74-87),
- * close to `BlastRadius` (server/src/vendor/shared/contracts/brief.ts:39-43).
- * Future route: GET /pulls/:id/blast-radius → container.repoIntel.getBlastRadius(repoId, changedFiles),
- * with a workspace ownership check on the PR and a response schema.
+ * Blast radius of a PR: `GET /pulls/:id/blast` passed through (text-sanitised,
+ * size-capped). Read-only, no LLM. No `outputSchema` on purpose: it would push
+ * `tools/list` past its 10,000-char wire budget (mcp/Insights.md 2026-12-06).
  */
 export const getBlastRadius = {
   name: 'get_blast_radius',
   config: {
-    title: 'Get PR blast radius (not implemented yet)',
+    title: 'Get PR blast radius',
     description:
-      "NOT IMPLEMENTED YET (planned next iteration): will return which symbols, callers and endpoints a PR's changes affect. It currently always returns an error. Do not retry; use run_agent_on_pr or get_findings instead.",
+      "Get which callers and HTTP endpoints a PR's changed symbols reach, grouped per symbol, with counts in `summary`. Read-only, no LLM cost. If `degraded` is true the repo index is incomplete and callers may be missing.",
     inputSchema: z.object({ repo: repoField, pr: prField }).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   handler:
     (deps: ToolDeps) =>
-    (args: { repo: string; pr: number }): Promise<ToolResult> =>
+    (args: { repo: string; pr: number }, signal?: AbortSignal): Promise<ToolResult> =>
       execute(deps, 'get_blast_radius', { repo: args.repo, pr: args.pr }, async () => {
-        throw errors.notImplemented(args.repo, args.pr);
+        const repo = await deps.resolver.resolveRepo(args.repo, signal);
+        const repoName = REPO_RE.test(repo.full_name) ? repo.full_name : args.repo;
+        const pr = await deps.resolver.resolvePr(repo, args.pr, { signal });
+        return ok(toBlast(repoName, args.pr, await deps.api.getBlast(pr.id, signal)));
       }),
 };

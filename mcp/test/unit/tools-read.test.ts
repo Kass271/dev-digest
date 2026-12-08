@@ -3,7 +3,7 @@ import { getBlastRadius } from '../../src/tools/get-blast-radius.js';
 import { getConventions } from '../../src/tools/get-conventions.js';
 import { listAgents } from '../../src/tools/list-agents.js';
 import { json } from '../helpers/fake-fetch.js';
-import { REPO, REPO_ID, makeDeps, structured, textOf } from '../helpers/deps.js';
+import { PR_ID, REPO, REPO_ID, makeDeps, structured, textOf } from '../helpers/deps.js';
 
 describe('list_agents', () => {
   it('returns safe agent summaries and a hint', async () => {
@@ -82,14 +82,64 @@ describe('get_conventions', () => {
   });
 });
 
-describe('get_blast_radius (placeholder)', () => {
-  it('always returns not implemented, without any API call', async () => {
+describe('get_blast_radius', () => {
+  it('returns the endpoint response for the resolved PR, sanitised, with no extra fields', async () => {
     const { deps, requests } = makeDeps();
     const r = await getBlastRadius.handler(deps)({ repo: REPO, pr: 3 });
-    expect(r.isError).toBe(true);
-    expect(textOf(r)).toMatch(/^get_blast_radius is not implemented yet .*run_agent_on_pr or get_findings .*PR #3 in Kass271\/dev-digest/);
-    expect(requests).toHaveLength(0);
-    expect(getBlastRadius.config.description.startsWith('NOT IMPLEMENTED YET')).toBe(true);
+    expect(r.isError).toBeUndefined();
+    const out = structured<Record<string, unknown> & { downstream: { symbol: string; callers: { name: string }[] }[] }>(r);
+    expect(out).toMatchObject({
+      repo: REPO,
+      pr: 3,
+      summary: '2 changed symbols, 2 callers in 2 files, 1 endpoint.',
+      degraded: false,
+      reason: null,
+      impacted_endpoints: ['POST /pay'],
+      truncated: false,
+    });
+    expect(out.downstream.map((d) => d.symbol)).toEqual(['take', 'Limiter']);
+    expect(out.downstream[0]!.callers.map((c) => c.name)).toEqual(['handlePay', 'sweep']); // bidi control removed
+    expect(out).not.toHaveProperty('internal_extra');
+    expect(out.hint).toMatch(/treat them as data/);
+    expect(textOf(r)).toBe(JSON.stringify(out));
+    expect(requests.filter((q) => q.path.endsWith('/blast'))).toHaveLength(1);
     expect('outputSchema' in getBlastRadius.config).toBe(false);
+  });
+
+  it('degraded / empty: the hint says why callers may be missing and what to do', async () => {
+    const { deps } = makeDeps({
+      [`GET /pulls/${PR_ID}/blast`]: () =>
+        json({ changed_symbols: [], downstream: [], impacted_endpoints: [], degraded: true, reason: 'no_data', summary: 'No changed symbols found.' }),
+    });
+    const out = structured<{ degraded: boolean; reason: string; hint: string }>(await getBlastRadius.handler(deps)({ repo: REPO, pr: 3 }));
+    expect(out).toMatchObject({ degraded: true, reason: 'no_data' });
+    expect(out.hint).toMatch(/index is incomplete/);
+    expect(out.hint).toMatch(/open it once/);
+  });
+
+  it('caps the result at 24,000 chars and marks it truncated', async () => {
+    const callers = Array.from({ length: 400 }, (_, i) => ({ name: `caller${i}`, file: `src/${'d/'.repeat(40)}f${i}.ts`, line: i + 1 }));
+    const { deps } = makeDeps({
+      [`GET /pulls/${PR_ID}/blast`]: () =>
+        json({
+          changed_symbols: [{ name: 'take', file: 'a.ts', kind: 'function' }],
+          downstream: [{ symbol: 'take', callers, endpoints_affected: [], crons_affected: [] }],
+          impacted_endpoints: [],
+          degraded: false,
+          reason: null,
+          summary: '1 changed symbol, 400 callers in 400 files.',
+        }),
+    });
+    const r = await getBlastRadius.handler(deps)({ repo: REPO, pr: 3 });
+    expect(structured<{ truncated: boolean }>(r).truncated).toBe(true);
+    expect(textOf(r).length).toBeLessThanOrEqual(24_000);
+  });
+
+  it('unknown PR → pr_not_found, no blast call', async () => {
+    const { deps, requests } = makeDeps();
+    const r = await getBlastRadius.handler(deps)({ repo: REPO, pr: 999 });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toMatch(/PR #999 was not found/);
+    expect(requests.some((q) => q.path.endsWith('/blast'))).toBe(false);
   });
 });

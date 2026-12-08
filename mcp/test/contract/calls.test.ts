@@ -81,11 +81,11 @@ describe('tools/call contract', () => {
     assertClean(r);
   });
 
-  it('get_blast_radius → isError "not implemented yet"', async () => {
+  it('get_blast_radius → the blast radius of the PR', async () => {
     const r = await call('get_blast_radius', { repo: REPO, pr: 3 });
-    expect(r.isError).toBe(true);
-    expect(r.content[0]?.text).toContain('not implemented yet');
-    expect(r.structuredContent).toBeUndefined();
+    expect(r.isError, JSON.stringify(r)).toBeFalsy();
+    expect(r.structuredContent).toMatchObject({ repo: REPO, pr: 3, degraded: false, impacted_endpoints: ['POST /pay'] });
+    assertClean(r);
   });
 
   it.each([

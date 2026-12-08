@@ -33,7 +33,7 @@ Claude Code in the repo, approve the server once, and check `/mcp`. Other client
 | `run_agent_on_pr(repo, pr, agent)` | Re-syncs the PR list, starts (or attaches to) the review, waits up to `wait_seconds`, returns `{verdict, findings[]}` — or `status:"running"` with the exact `next` call | **yes — LLM tokens** |
 | `get_findings(repo, pr, run_id?)` | Verdict + findings of finished runs: one `run_id`, or the latest run per agent. Can wait ≤ 60 s | no |
 | `get_conventions(repo)` | The repo's **accepted** conventions (the L02 `repo-conventions` skill). Never runs the paid extraction | no |
-| `get_blast_radius(repo, pr)` | **Not implemented yet** — always returns an error | no |
+| `get_blast_radius(repo, pr)` | `GET /pulls/:id/blast` passed through: changed symbols, callers per symbol, affected endpoints, a counts `summary`, and `degraded` when the repo index is incomplete. Text-sanitised, capped at 24,000 chars | no |
 
 All arguments are flat scalars: `repo` = `"owner/name"` of a repo imported in DevDigest, `pr` = the GitHub PR number,
 `agent` = a name or id from `list_agents`, or `"all"`. Optional: `wait_seconds`, `min_severity`
@@ -85,7 +85,7 @@ the read-only tools, allow them in your **user** settings (`~/.claude/settings.j
 
 ## Errors
 
-Every error names the next step. The 10 codes:
+Every error names the next step. The 9 codes:
 
 | Code | When | What to do |
 |---|---|---|
@@ -98,7 +98,6 @@ Every error names the next step. The 10 codes:
 | `agent_disabled` | agent disabled / none enabled | enable it in the UI → Agents |
 | `run_not_found` | `run_id` not on this PR | `get_findings` without `run_id` |
 | `invalid_input` | argument fails the schema (SDK message) | the message names the field and the expected form |
-| `not_implemented` | `get_blast_radius` | use `run_agent_on_pr` / `get_findings` |
 
 API error bodies are never forwarded (they can contain driver or GitHub messages); details stay in the API log.
 Server logs are JSON lines on **stderr**; stdout is the MCP protocol only.
@@ -146,6 +145,5 @@ version is pinned (2.18.0) in both scripts.
 ## Future
 
 - `GET /runs/:id` → `get_findings(run_id)` without `repo`/`pr`; a PR lookup route without the GitHub sync side effect.
-- `GET /pulls/:id/blast-radius` → implement `get_blast_radius` (homework; reserved contract in `src/tools/get-blast-radius.ts`).
 - SSE instead of polling; MCP Tasks extension; progress notifications.
 - Self-review rules for `mcp/**` (`.claude/skills/pr-self-review/`) — separate PR to `main`.

@@ -7,7 +7,7 @@
 - Onion layering (enforced by `test/unit/layering.test.ts`): `domain/` owns the read models (`model.ts`), the outbound port (`ports.ts`), its constants (`constants.ts`, re-exported by `config.ts`) and text hygiene (`text.ts`, also used by `errors.ts`); `api/client.ts` implements the port; `domain/` imports only itself and `errors.ts` — never `config.ts`, `api/`, `tools/`, the SDK or Zod.
 - Zod **4** here (required by `@modelcontextprotocol/server` 2.4.0, pinned exact) — the rest of the repo is Zod 3.
 - `src/api/schemas.ts` is a field ALLOWLIST (strip): add a field only if a tool returns it; each schema names its source contract file:line.
-- Every error text comes from the catalog in `src/errors.ts` (10 codes, each names the next step). Handlers go through `execute()` and never throw — the SDK would forward a thrown message verbatim.
+- Every error text comes from the catalog in `src/errors.ts` (9 codes, each names the next step). Handlers go through `execute()` and never throw — the SDK would forward a thrown message verbatim.
 - Never forward API error bodies or `agent_runs.error`; never return system prompts, suggestions or convention snippets.
 - Inputs stay flat scalars; put the "what to do next" hint in each field's Zod error message (the SDK prints it).
 - Only `DEVDIGEST_API_URL` and `DEVDIGEST_MCP_RUN_WAIT_SECONDS` are read, in `src/index.ts` → `loadConfig()`.
