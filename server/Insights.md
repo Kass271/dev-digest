@@ -311,3 +311,9 @@
 - **Where:** `server/test/intent.it.test.ts` (`runReview` → `waitForPrRuns`, then `GET /runs/:id/trace`)
 - **Evidence:** One full `pnpm test` run (2026-12-08) failed (f) with `TypeError: Cannot read properties of undefined (reading 'status')`. The test passed 3/3 when run alone and in a full rerun, and passed on the stashed code. The test touches no blast code. It looks like a timing race under Testcontainers load (cf. the `cost.it.test.ts` flake noted 2026-12-05).
 - **Suggestion:** Rerun before you debug. To fix it, have `waitForPrRuns` wait for the run's `status` to be terminal and for its trace row to exist, not only for the row count.
+
+### 2026-12-08 - buildApp in unit tests logs a DB warning when no Postgres is running
+- **Category:** Problem
+- **Where:** `server/src/app.ts:110-115`, `server/test/prompt-log.test.ts:152`, CI workflow "server unit"
+- **Evidence:** `buildApp` awaits `reapStaleRuns()` at boot; without a DB it logs warn "stale-run reaping failed (non-fatal)". The CI "server unit" job has no Postgres, so the test asserting exactly one warn line failed on main (eb535d2) and every branch since 77307f6, while passing locally where the dev DB on :5432 is up. Fixed in 7df8edb by counting only PROMPT_LOG_VERBOSE warnings.
+- **Suggestion:** In unit tests that build the app, never assert on the total count of warn/error log lines; filter by message, or stub the reaper. Check a "passes locally" server test with the dev DB stopped before blaming CI.
