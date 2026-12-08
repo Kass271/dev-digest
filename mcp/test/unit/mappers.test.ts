@@ -69,7 +69,7 @@ const base = (over: Partial<BuildOutcomeInput> = {}): BuildOutcomeInput => ({
 
 describe('sanitizeText', () => {
   it('strips control and bidi characters, keeps newlines unless singleLine', () => {
-    expect(sanitizeText('a\u0000b‮c⁦d\ne\tf\u007F')).toBe('abcd\ne\tf');
+    expect(sanitizeText('a\u0000b\u202Ec\u2066d\ne\tf\u007F')).toBe('abcd\ne\tf');
     expect(sanitizeText('  a \n\n b\t c ', { singleLine: true })).toBe('a b c');
   });
 

@@ -71,6 +71,43 @@ describe("BlastRadiusPanel", () => {
     expect(screen.getByText("src/routes/pay.ts:12")).toBeInTheDocument();
   });
 
+  it("lists endpoints that no shown symbol carries (incomplete index)", () => {
+    query = {
+      data: {
+        ...FULL,
+        downstream: FULL.downstream.map((d) => ({ ...d, endpoints_affected: [] })),
+        impacted_endpoints: ["GET /health", "POST /pay"],
+        degraded: true,
+        reason: "index_partial",
+      },
+    };
+    renderPanel();
+    expect(counter("Endpoints")).toBe("2");
+    expect(screen.getByText("GET /health, POST /pay")).toBeInTheDocument();
+  });
+
+  it("does not repeat endpoints already shown under a symbol", () => {
+    query = { data: FULL };
+    renderPanel();
+    expect(screen.getAllByText(/Affected endpoints/)).toHaveLength(1);
+  });
+
+  it("counts a caller reaching two symbols once", () => {
+    const c = { name: "h", file: "src/h.ts", line: 3 };
+    query = {
+      data: {
+        ...FULL,
+        downstream: [
+          { symbol: "f", callers: [c], endpoints_affected: [], crons_affected: [] },
+          { symbol: "g", callers: [{ ...c, line: 4 }], endpoints_affected: [], crons_affected: [] },
+        ],
+        impacted_endpoints: [],
+      },
+    };
+    renderPanel();
+    expect(counter("Callers")).toBe("1");
+  });
+
   it("warns when indexing is incomplete, with the reason", () => {
     query = { data: { ...FULL, degraded: true, reason: "no_data" } };
     renderPanel();

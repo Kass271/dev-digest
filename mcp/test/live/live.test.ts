@@ -83,6 +83,7 @@ describe.skipIf(!apiUp || !existsSync(ENTRY))('live: devdigest-mcp over stdio ag
     expect(repo).toBeTruthy();
     const pulls = (await (await fetch(`${API}/repos/${repo?.id}/pulls`)).json()) as { id: string; number: number }[];
     const pr = pulls.find((p) => p.number === DEMO_PR);
+    expect(pr).toBeTruthy();
     const res = await fetch(`${API}/pulls/${pr?.id}/review`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

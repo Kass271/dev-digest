@@ -26,5 +26,7 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
   server.registerTool(getConventions.name, getConventions.config, (args, ctx) =>
     getConventions.handler(deps)(args, ctx.mcpReq.signal),
   );
-  server.registerTool(getBlastRadius.name, getBlastRadius.config, (args) => getBlastRadius.handler(deps)(args));
+  server.registerTool(getBlastRadius.name, getBlastRadius.config, (args, ctx) =>
+    getBlastRadius.handler(deps)(args, ctx.mcpReq.signal),
+  );
 }

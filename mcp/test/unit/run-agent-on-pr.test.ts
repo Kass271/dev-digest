@@ -333,9 +333,16 @@ describe('run_agent_on_pr', () => {
 
   it('a failed warm-up is not fatal', async () => {
     const api = reviewApi();
+    let warmHits = 0;
     const r = await runAgentOnPr.handler(
-      makeDepsWith(api, { [`GET /pulls/${PR_ID}`]: () => json({ message: 'github down' }, 502) }),
+      makeDepsWith(api, {
+        [`GET /pulls/${PR_ID}`]: () => {
+          warmHits += 1;
+          return json({ message: 'github down' }, 502);
+        },
+      }),
     )({ repo: REPO, pr: 3, agent: 'General Reviewer' });
+    expect(warmHits).toBe(1); // the override really fired
     expect(structured<RunOutcome>(r).status).toBe('done');
   });
 });

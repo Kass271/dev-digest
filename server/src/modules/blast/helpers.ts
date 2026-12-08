@@ -73,7 +73,8 @@ export function buildBlastResponse(result: BlastResult): BlastResponse {
     reason: degraded ? (result.reason ?? 'no_data') : null,
     summary: buildSummary({
       symbols: downstream.length,
-      callers: callers.length,
+      // distinct callers: one caller reaching two changed symbols counts once
+      callers: new Set(callers.map((c) => `${c.file}|${c.name}`)).size,
       callerFiles: new Set(callers.map((c) => c.file)).size,
       endpoints: impacted_endpoints.length,
       crons: new Set(downstream.flatMap((d) => d.crons_affected)).size,

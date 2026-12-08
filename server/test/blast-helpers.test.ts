@@ -73,6 +73,23 @@ describe('buildBlastResponse', () => {
     expect(r.summary).toBe('2 changed symbols, 3 callers in 2 files, 2 endpoints, 1 cron job.');
   });
 
+  it('counts a caller that reaches two changed symbols once', () => {
+    const r = buildBlastResponse({
+      changedSymbols: [
+        { file: 'a.ts', name: 'f', kind: 'function' },
+        { file: 'a.ts', name: 'g', kind: 'function' },
+      ],
+      callers: [
+        { file: 'b.ts', symbol: 'h', viaSymbol: 'f', line: 3, rank: 0 },
+        { file: 'b.ts', symbol: 'h', viaSymbol: 'g', line: 4, rank: 0 },
+      ],
+      impactedEndpoints: [],
+      degraded: false,
+    });
+    expect(r.downstream.map((d) => d.callers.length)).toEqual([1, 1]);
+    expect(r.summary).toBe('2 changed symbols, 1 caller in 1 file.');
+  });
+
   it('degraded path: keeps the flat endpoint union and the reason', () => {
     const r = buildBlastResponse({
       changedSymbols: [{ file: 'a.ts', name: 'f', kind: 'function' }],

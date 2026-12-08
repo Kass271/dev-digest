@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -18,8 +19,17 @@ function files(dir: string): string[] {
 
 describe('source hygiene', () => {
   // Code only: comments may (and do) mention process.env, @devdigest/shared or the extract route.
-  const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  // Parse + re-print without comments, so `//` or `/*` inside strings, regexes and templates is kept.
+  const stripComments = (s: string) =>
+    ts.createPrinter({ removeComments: true }).printFile(ts.createSourceFile('x.ts', s, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS));
   const sources = files(SRC).map((p) => ({ p: p.slice(SRC.length), text: stripComments(readFileSync(p, 'utf8')) }));
+
+  it('comment stripping keeps code that follows // or /* inside strings', () => {
+    const code = stripComments("const a = 'x//y'; console.log(a); const g = '/*'; process.stdout.write(g); // note");
+    expect(code).toMatch(/console\.log/);
+    expect(code).toMatch(/process\.stdout/);
+    expect(code).not.toContain('note');
+  });
 
   it('never writes to stdout', () => {
     for (const { p, text } of sources) {

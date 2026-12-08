@@ -33,7 +33,8 @@ function counts(b: BlastResponse) {
   const callers = b.downstream.flatMap((d) => d.callers);
   return {
     symbols: b.downstream.length,
-    callers: callers.length,
+    // distinct callers, matching the server summary
+    callers: new Set(callers.map((c) => `${c.file}|${c.name}`)).size,
     files: new Set(callers.map((c) => c.file)).size,
     endpoints: b.impacted_endpoints.length,
   };
@@ -96,6 +97,9 @@ export function BlastRadiusPanel({ prId, repoFullName, headSha }: BlastRadiusPan
     const withCallers = b.downstream.filter((d) => d.callers.length > 0);
     const noCallers = b.downstream.filter((d) => d.callers.length === 0).map((d) => d.symbol);
     const hiddenSymbols = withCallers.length - MAX_SYMBOLS_SHOWN;
+    // Endpoints not shown under a listed symbol (degraded path, or symbols past the cut).
+    const shownEndpoints = new Set(withCallers.slice(0, MAX_SYMBOLS_SHOWN).flatMap((d) => d.endpoints_affected));
+    const unlistedEndpoints = b.impacted_endpoints.some((e) => !shownEndpoints.has(e));
     body = (
       <>
         <div style={s.counters}>
@@ -105,6 +109,11 @@ export function BlastRadiusPanel({ prId, repoFullName, headSha }: BlastRadiusPan
           <Counter value={c.endpoints} label={t("blast.endpoints")} />
         </div>
         <p style={s.summary}>{b.summary}</p>
+        {unlistedEndpoints && (
+          <p style={s.endpoints}>
+            {t("blast.endpointsAffected")}: <span style={s.mono}>{b.impacted_endpoints.join(", ")}</span>
+          </p>
+        )}
         {b.degraded && (
           <p style={s.notice} role="status">
             {t("blast.degraded")} {b.reason ? t(`blast.degradedReason.${b.reason}`) : null}

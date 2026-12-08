@@ -311,6 +311,20 @@ export interface BlastOutput {
 const repoText = (s: string, max = 300): string => cut(sanitizeText(s, { singleLine: true }), max);
 
 /**
+ * Size-cap fallback once callers and symbols are gone: pop from the longest
+ * endpoint/cron list, then drop whole `downstream` entries. False = nothing left.
+ */
+function popLongestList(out: BlastOutput): boolean {
+  const lists = [out.impacted_endpoints, ...out.downstream.flatMap((d) => [d.endpoints_affected, d.crons_affected])];
+  const longest = lists.reduce<string[] | undefined>((a, l) => (l.length > (a?.length ?? 0) ? l : a), undefined);
+  if (longest) {
+    longest.pop();
+    return true;
+  }
+  return out.downstream.pop() !== undefined;
+}
+
+/**
  * The endpoint's BlastResponse, passed through as-is except for text hygiene
  * and the result-size cap (callers are dropped from the longest list first).
  */
@@ -320,7 +334,7 @@ export function toBlast(repo: string, pr: number, b: Blast): BlastOutput {
     pr,
     summary: repoText(b.summary, 500),
     degraded: b.degraded,
-    reason: b.reason,
+    reason: b.reason === null ? null : repoText(b.reason, 60),
     changed_symbols: b.changed_symbols.map((s) => ({ name: repoText(s.name), file: repoText(s.file), kind: repoText(s.kind, 40) })),
     downstream: b.downstream.map((d) => ({
       symbol: repoText(d.symbol),
@@ -346,7 +360,7 @@ export function toBlast(repo: string, pr: number, b: Blast): BlastOutput {
     );
     if (longest) longest.callers.pop();
     else if (out.changed_symbols.length > 0) out.changed_symbols.pop();
-    else break;
+    else if (!popLongestList(out)) break;
     out.truncated = true;
   }
   return out;

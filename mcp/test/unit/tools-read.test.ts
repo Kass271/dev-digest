@@ -135,6 +135,34 @@ describe('get_blast_radius', () => {
     expect(textOf(r).length).toBeLessThanOrEqual(24_000);
   });
 
+  it('caps oversized endpoint lists too (no callers left to drop)', async () => {
+    const endpoints = Array.from({ length: 300 }, (_, i) => `GET /${'p/'.repeat(60)}${i}`);
+    const { deps } = makeDeps({
+      [`GET /pulls/${PR_ID}/blast`]: () =>
+        json({
+          changed_symbols: [],
+          downstream: [{ symbol: 'take', callers: [], endpoints_affected: endpoints, crons_affected: [] }],
+          impacted_endpoints: endpoints,
+          degraded: true,
+          reason: 'no_data',
+          summary: 'x',
+        }),
+    });
+    const r = await getBlastRadius.handler(deps)({ repo: REPO, pr: 3 });
+    expect(structured<{ truncated: boolean }>(r).truncated).toBe(true);
+    expect(textOf(r).length).toBeLessThanOrEqual(24_000);
+  });
+
+  it('sanitises and caps the degraded reason', async () => {
+    const { deps } = makeDeps({
+      [`GET /pulls/${PR_ID}/blast`]: () =>
+        json({ changed_symbols: [], downstream: [], impacted_endpoints: [], degraded: true, reason: `no\u202Edata ${'x'.repeat(100)}`, summary: 'x' }),
+    });
+    const out = structured<{ reason: string }>(await getBlastRadius.handler(deps)({ repo: REPO, pr: 3 }));
+    expect(out.reason).not.toContain('\u202E');
+    expect(out.reason.length).toBeLessThanOrEqual(60);
+  });
+
   it('unknown PR → pr_not_found, no blast call', async () => {
     const { deps, requests } = makeDeps();
     const r = await getBlastRadius.handler(deps)({ repo: REPO, pr: 999 });
