@@ -14,3 +14,5 @@ export const MAX_RESULT_CHARS = 24_000;
 /** get_blast_radius pre-trim (before the char cap): symbols / downstream entries, and items per endpoint or cron list. */
 export const MAX_BLAST_SYMBOLS = 200;
 export const MAX_BLAST_LIST_ITEMS = 100;
+/** Callers per downstream entry: matches the server's MAX_CALLERS_PER_SYMBOL (repo-intel). */
+export const MAX_BLAST_CALLERS = 20;

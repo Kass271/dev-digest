@@ -303,7 +303,7 @@ describe('toConventions', () => {
 
 describe('toBlast', () => {
   const sym = (i: number) => ({ name: `fn${i}`, file: `src/f${i}.ts`, kind: 'function' });
-  it('pre-trims every downstream list (callers, endpoints, crons) to 100 items', () => {
+  it('pre-trims callers to 20 and endpoint/cron lists to 100 per downstream entry', () => {
     const n = (k: number, f: (i: number) => string) => Array.from({ length: k }, (_, i) => f(i));
     const out = toBlast('o/r', 4, {
       changed_symbols: [sym(1)],
@@ -321,9 +321,23 @@ describe('toBlast', () => {
       summary: 's',
     });
     const d = out.downstream[0];
-    expect(d?.callers).toHaveLength(100);
+    expect(d?.callers).toHaveLength(20);
     expect(d?.endpoints_affected).toHaveLength(100);
     expect(d?.crons_affected).toHaveLength(100);
+    expect(out.truncated).toBe(true);
+  });
+
+  it('pre-trims changed symbols to exactly 200 without needing the char cap', () => {
+    const out = toBlast('o/r', 4, {
+      changed_symbols: Array.from({ length: 300 }, (_, i) => ({ name: `f${i}`, file: 'a.ts', kind: 'fn' })),
+      downstream: [],
+      impacted_endpoints: [],
+      degraded: false,
+      reason: null,
+      summary: 's',
+    });
+    expect(JSON.stringify(out).length).toBeLessThan(24_000);
+    expect(out.changed_symbols).toHaveLength(200);
     expect(out.truncated).toBe(true);
   });
 
