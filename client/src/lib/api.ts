@@ -10,6 +10,7 @@ import type {
   ConventionUpdate,
   PrIntentResponse,
   SmartDiffResponse,
+  BlastResponse,
   Skill,
   SkillDetail,
   SkillSource,
@@ -150,3 +151,6 @@ export const derivePrIntent = (prId: string, input: { force: boolean }) =>
 
 /** Files of a PR grouped by role (core/wiring/tests/config/boilerplate) + split suggestion. */
 export const getPrSmartDiff = (prId: string) => api.get<SmartDiffResponse>(`/pulls/${prId}/smart-diff`);
+
+/** Changed symbols of a PR, their callers and affected endpoints (repo-intel, no LLM). */
+export const getPrBlast = (prId: string) => api.get<BlastResponse>(`/pulls/${prId}/blast`);

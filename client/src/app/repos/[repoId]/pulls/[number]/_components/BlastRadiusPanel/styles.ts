@@ -1,0 +1,43 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  box: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 18,
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    fontSize: 14,
+    color: "var(--text-secondary)",
+    lineHeight: 1.5,
+  } satisfies CSSProperties,
+  counters: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 } satisfies CSSProperties,
+  counter: {
+    border: "1px solid var(--border)",
+    borderRadius: 6,
+    padding: "8px 12px",
+    display: "flex",
+    flexDirection: "column",
+  } satisfies CSSProperties,
+  counterValue: { fontSize: 20, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  counterLabel: { fontSize: 11.5, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 0.4 } satisfies CSSProperties,
+  summary: { margin: 0, color: "var(--text-primary)", fontWeight: 500 } satisfies CSSProperties,
+  hint: { margin: 0, fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  notice: {
+    margin: 0,
+    fontSize: 12.5,
+    color: "var(--warn)",
+    background: "var(--warn-bg)",
+    borderRadius: 6,
+    padding: "6px 10px",
+  } satisfies CSSProperties,
+  error: { margin: 0, fontSize: 12.5, color: "var(--crit)" } satisfies CSSProperties,
+  symbol: { display: "flex", flexDirection: "column", gap: 4 } satisfies CSSProperties,
+  symbolName: { fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 600, color: "var(--text-primary)" } satisfies CSSProperties,
+  list: { margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 2, fontSize: 13 } satisfies CSSProperties,
+  mono: { fontFamily: "var(--font-mono)", fontSize: 12.5, wordBreak: "break-all" } satisfies CSSProperties,
+  link: { color: "var(--accent)", textDecoration: "none" } satisfies CSSProperties,
+  endpoints: { margin: 0, fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+} as const;
