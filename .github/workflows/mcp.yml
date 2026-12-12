@@ -1,0 +1,48 @@
+# mcp suite — the devdigest-mcp stdio server (@devdigest/mcp).
+# Thin client over the DevDigest REST API; tests stub fetch, so the suite is
+# hermetic: no API, no Docker, no keys. Uses npm (package-lock.json); npm ci
+# also builds dist/ via "prepare", which the stdio contract test spawns.
+# test/live/** (needs a running dev stack) is excluded by `npm test`.
+name: mcp
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mcp/**'
+      - '.mcp.json'
+      - '.github/workflows/mcp.yml'
+  pull_request:
+    paths:
+      - 'mcp/**'
+      - '.mcp.json'
+      - '.github/workflows/mcp.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test

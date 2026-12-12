@@ -29,6 +29,7 @@ import { ReviewRepository } from '../modules/reviews/repository.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import { SmartDiffService } from '../modules/smart-diff/service.js';
+import { BlastService } from '../modules/blast/service.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -58,6 +59,8 @@ export interface ContainerOverrides {
   tokenizer?: Tokenizer;
   /** Smart-diff service — route tests inject a fake. */
   smartDiff?: Pick<SmartDiffService, 'forPull'>;
+  /** Blast-radius service — route tests inject a fake. */
+  blast?: Pick<BlastService, 'forPull'>;
 }
 
 export class Container {
@@ -82,6 +85,7 @@ export class Container {
   private _reviewRepo?: ReviewRepository;
   private _intent?: IntentService;
   private _smartDiff?: Pick<SmartDiffService, 'forPull'>;
+  private _blast?: Pick<BlastService, 'forPull'>;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -135,6 +139,11 @@ export class Container {
   /** Smart diff (role-grouped files). Reads through the review repository via a narrow port. */
   get smartDiff(): Pick<SmartDiffService, 'forPull'> {
     return this.overrides.smartDiff ?? (this._smartDiff ??= new SmartDiffService(this.reviewRepo));
+  }
+
+  /** Blast radius (callers of changed symbols). PR files via the review repository, callers via repo-intel. */
+  get blast(): Pick<BlastService, 'forPull'> {
+    return this.overrides.blast ?? (this._blast ??= new BlastService(this.reviewRepo, this.repoIntel));
   }
 
   get codeIndex(): CodeIndex {

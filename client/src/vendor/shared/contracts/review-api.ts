@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Finding, Verdict } from './findings.js';
-import { SmartDiff } from './brief.js';
+import { BlastRadius, SmartDiff } from './brief.js';
 
 /**
  * A2 — Review-Core API surface contracts. These extend the core
@@ -59,3 +59,28 @@ export type ReviewRunResponse = z.infer<typeof ReviewRunResponse>;
 /** Smart-diff response for a PR (the SmartDiff). */
 export const SmartDiffResponse = SmartDiff;
 export type SmartDiffResponse = z.infer<typeof SmartDiffResponse>;
+
+/**
+ * Blast radius of a PR (GET /pulls/:id/blast): the BlastRadius view plus the
+ * index quality, so the UI can say when callers may be missing.
+ *   - `degraded` true = the persistent repo-intel index was not used
+ *     (best-effort text search, or no data at all); `reason` says why.
+ *   - `impacted_endpoints` = flat union of HTTP routes in caller files; on the
+ *     degraded path they cannot be attributed to a symbol, so `downstream[]`
+ *     entries may list none while this list does.
+ */
+export const BlastDegradedReason = z.enum([
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+]);
+export type BlastDegradedReason = z.infer<typeof BlastDegradedReason>;
+
+export const BlastResponse = BlastRadius.extend({
+  impacted_endpoints: z.array(z.string()),
+  degraded: z.boolean(),
+  reason: BlastDegradedReason.nullable(),
+});
+export type BlastResponse = z.infer<typeof BlastResponse>;

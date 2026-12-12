@@ -1,0 +1,4 @@
+[
+  {"id":"c1","rule":"Routes never query Drizzle directly; go through a service.","evidence_path":"server/src/modules/repos/routes.ts","evidence_snippet":"SNIPPET-MARKER const x = 1","confidence":0.9,"accepted":true},
+  {"id":"c2","rule":"Candidate rule not yet accepted.","evidence_path":"server/src/app.ts","evidence_snippet":"SNIPPET-MARKER","confidence":0.4,"accepted":false}
+]

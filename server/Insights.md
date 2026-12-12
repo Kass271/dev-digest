@@ -293,3 +293,27 @@
 - **Where:** `server/src/adapters/github/octokit.ts:81-85` (`pulls.listFiles`, one call, `per_page: 100`), `server/src/modules/pulls/routes.ts:156-210` (refresh + persist `pr_files`), `server/src/modules/smart-diff/service.ts` (`getPrFiles`)
 - **Evidence:** Live on Kass271/dev-digest 2026-12-06: PR #3 header shows 112 files (`files_count`) but `detail.files`, the Files changed tab ("100 files · +9720 −83") and smart-diff have 100; the review diff (local git) is not capped. `GET /pulls/:id/smart-diff` for PR #1 and #3 returned `groups: []` until `GET /pulls/:id` had run once, since only that route writes `pr_files`.
 - **Suggestion:** Paginate `listFiles` (`octokit.paginate`, GitHub max 3000) and show "showing N of M files" when capped; callers of smart-diff outside the PR page must refresh the PR detail first (or the service should refresh when `pr_files` is empty).
+
+### 2026-12-08 - Persistent blast caps callers at 20 in total, not per symbol, and reports no truncation
+- **Category:** Problem
+- **Where:** `server/src/modules/repo-intel/service.ts:386` (`callers.slice(0, MAX_CALLERS_PER_SYMBOL)`), `server/src/modules/repo-intel/constants.ts:30`, `server/src/modules/blast/helpers.ts` (`buildBlastResponse`)
+- **Evidence:** Live `GET /pulls/:id/blast` on Kass271/dev-digest PR #3 (full index, 2026-12-08): 40 changed symbols, exactly 20 callers in 10 files. The slice runs on the combined list sorted by rank, so low-rank symbols lose all callers; `BlastResult` has no `truncated` field, so the summary ("40 changed symbols, 20 callers in 10 files.") and the UI counters understate without saying so.
+- **Suggestion:** Cap per `viaSymbol` (as the constant's name says) or add `truncated: boolean` to `BlastResult` and `BlastResponse` (both vendored copies), and have the summary say "at least N callers" when it is set.
+
+### 2026-12-08 - Follow-up: PR files stop at 100 and Smart Diff sees only what GET /pulls/:id persisted
+- **Category:** Problem
+- **Refers to:** "2026-12-06 - PR files stop at 100 and Smart Diff sees only what GET /pulls/:id persisted"
+- **Update:** new evidence
+- **Evidence:** `GET /pulls/:id/blast` (`server/src/modules/blast/service.ts`) reads the same `pr_files`, so it has the same 100-file cap and returns "No changed symbols found." for a PR that was never opened. The MCP `get_blast_radius` tool says so in its `hint` instead of warming the PR.
+
+### 2026-12-08 - intent.it.test.ts (f) can flake in a full-suite run
+- **Category:** Problem
+- **Where:** `server/test/intent.it.test.ts` (`runReview` → `waitForPrRuns`, then `GET /runs/:id/trace`)
+- **Evidence:** One full `pnpm test` run (2026-12-08) failed (f) with `TypeError: Cannot read properties of undefined (reading 'status')`. The test passed 3/3 when run alone and in a full rerun, and passed on the stashed code. The test touches no blast code. It looks like a timing race under Testcontainers load (cf. the `cost.it.test.ts` flake noted 2026-12-05).
+- **Suggestion:** Rerun before you debug. To fix it, have `waitForPrRuns` wait for the run's `status` to be terminal and for its trace row to exist, not only for the row count.
+
+### 2026-12-08 - buildApp in unit tests logs a DB warning when no Postgres is running
+- **Category:** Problem
+- **Where:** `server/src/app.ts:110-115`, `server/test/prompt-log.test.ts:152`, CI workflow "server unit"
+- **Evidence:** `buildApp` awaits `reapStaleRuns()` at boot; without a DB it logs warn "stale-run reaping failed (non-fatal)". The CI "server unit" job has no Postgres, so the test asserting exactly one warn line failed on main (eb535d2) and every branch since 77307f6, while passing locally where the dev DB on :5432 is up. Fixed in 7df8edb by counting only PROMPT_LOG_VERBOSE warnings.
+- **Suggestion:** In unit tests that build the app, never assert on the total count of warn/error log lines; filter by message, or stub the reaper. Check a "passes locally" server test with the dev DB stopped before blaming CI.

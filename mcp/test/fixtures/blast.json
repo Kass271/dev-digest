@@ -1,0 +1,48 @@
+{
+  "changed_symbols": [
+    {
+      "name": "take",
+      "file": "server/src/limiter.ts",
+      "kind": "function"
+    },
+    {
+      "name": "Limiter",
+      "file": "server/src/limiter.ts",
+      "kind": "class"
+    }
+  ],
+  "downstream": [
+    {
+      "symbol": "take",
+      "callers": [
+        {
+          "name": "handlePay",
+          "file": "server/src/routes/pay.ts",
+          "line": 12
+        },
+        {
+          "name": "sweep\u202e",
+          "file": "server/src/jobs/sweep.ts",
+          "line": 40
+        }
+      ],
+      "endpoints_affected": [
+        "POST /pay"
+      ],
+      "crons_affected": []
+    },
+    {
+      "symbol": "Limiter",
+      "callers": [],
+      "endpoints_affected": [],
+      "crons_affected": []
+    }
+  ],
+  "impacted_endpoints": [
+    "POST /pay"
+  ],
+  "degraded": false,
+  "reason": null,
+  "summary": "2 changed symbols, 2 callers in 2 files, 1 endpoint.",
+  "internal_extra": "must be stripped"
+}

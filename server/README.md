@@ -71,6 +71,7 @@ flowchart TB
   subgraph Review["Review & runs"]
     intent["intent<br/>GET/POST /pulls/:id/intent<br/>derived PR intent — see Specs/intent-layer.md"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff<br/>role groups + split hint — see Specs/smart-diff.md"]
+    blast["blast<br/>GET /pulls/:id/blast<br/>callers of changed symbols via repo-intel, summary from counts (no LLM)"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents & skills"]
@@ -80,6 +81,7 @@ flowchart TB
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
   end
+  blast --> repoIntel
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]

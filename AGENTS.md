@@ -8,7 +8,8 @@ Next.js 15 / React 19 / TanStack Query 5 · Zod 3 · Vitest 2 · LLM: OpenAI / A
 ## Commands
 - Full stack: `./scripts/dev.sh` (Postgres + migrate + seed + API :3001 + web :3000)
 - server / client: `pnpm test` · `pnpm typecheck` (pnpm)
-- reviewer-core / e2e: `npm test` · `npm run typecheck` (npm, NOT pnpm — own package-lock)
+- reviewer-core / e2e / mcp: `npm test` · `npm run typecheck` (npm, NOT pnpm — own package-lock)
+- MCP server: `cd mcp && npm ci` (builds `dist/`); registered for Claude Code in `.mcp.json`
 - DB: `cd server && pnpm db:migrate` (not run on boot) · `pnpm db:generate`
 
 ## Map
@@ -16,6 +17,7 @@ Next.js 15 / React 19 / TanStack Query 5 · Zod 3 · Vitest 2 · LLM: OpenAI / A
 - `client/` Next.js studio — [AGENTS.md](client/AGENTS.md)
 - `reviewer-core/` pure review engine, imported by server as TS source — [AGENTS.md](reviewer-core/AGENTS.md)
 - `e2e/` deterministic browser flows — [AGENTS.md](e2e/AGENTS.md)
+- `mcp/` devdigest-mcp: stdio MCP server, thin client over the REST API — [AGENTS.md](mcp/AGENTS.md)
 
 No monorepo workspace: each package has its own lockfile; sharing is via tsconfig path aliases.
 

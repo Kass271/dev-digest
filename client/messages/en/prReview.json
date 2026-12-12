@@ -232,5 +232,27 @@
     },
     "meta": "{model} · derived {when}",
     "cost": "cost ${cost}"
+  },
+  "blast": {
+    "title": "Blast radius",
+    "loadError": "Could not load the blast radius.",
+    "symbols": "Changed symbols",
+    "callers": "Callers",
+    "files": "Caller files",
+    "endpoints": "Endpoints",
+    "degraded": "The repo index is incomplete, so callers may be missing. These results come from a best-effort text search.",
+    "degradedReason": {
+      "flag_off": "Repo indexing is turned off.",
+      "index_failed": "The last index run failed.",
+      "index_partial": "The last index run was partial.",
+      "repo_too_large": "The repo is too large to index fully.",
+      "no_data": "The repo has not been indexed yet. Re-sync it to build the index."
+    },
+    "noSymbols": "No changed symbols were found in this PR's files.",
+    "noCallers": "No callers outside their own files reach the changed symbols.",
+    "noCallersFor": "{count, plural, one {# changed symbol has} other {# changed symbols have}} no callers: {names}",
+    "via": "calls {symbol}",
+    "endpointsAffected": "Affected endpoints",
+    "more": "+{count} more"
   }
 }

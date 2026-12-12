@@ -1,6 +1,6 @@
 # Testing & CI strategy
 
-DevDigest is four independent packages (no workspace), so testing is organised
+DevDigest is five independent packages (no workspace), so testing is organised
 as **one suite per package**, each with its own CI workflow, runner, and path
 filter. A package's suite runs only when that package (or a package it depends
 on at type-check time) changes.
@@ -31,6 +31,7 @@ If a test wouldn't catch a class of regression we care about, we don't write it.
 | server-integration | `server/` | integration (real Postgres) | vitest | `server-integration.yml` | **yes** |
 | reviewer-core | `reviewer-core/` | unit (engine) | vitest | `reviewer-core.yml` | no |
 | e2e web | `e2e/` | browser e2e (deterministic) | agent-browser + `run.ts` | `e2e-web.yml` | yes (stack) |
+| mcp | `mcp/` | unit + MCP contract (in-memory + stdio) | vitest | `mcp.yml` | no |
 
 ## What each suite covers
 
@@ -56,12 +57,19 @@ and a `run` with a stubbed model → grounded findings. No DB / GitHub / FS.
 main journeys (boot → PR list → PR detail; agents) against a real seeded stack.
 No `chat`, no model key.
 
+**mcp** — the devdigest-mcp server with a stubbed `fetch`: API client, domain
+(resolve, wait, limiter, lock, mappers), every tool, and contract tests through
+a real MCP client (tools/list shape and size budgets, output-schema validation,
+no leaks, stdio framing of the built `dist/index.js`). Opt-in `npm run test:live`
+runs against a dev stack (paid case only with `DEVDIGEST_MCP_LIVE_RUN=1`); never in CI.
+
 ## Running locally
 
 ```sh
 # per package
 cd client        && pnpm test           # + pnpm typecheck
 cd reviewer-core && npm test
+cd mcp           && npm test           # + npm run typecheck; test:live needs ./scripts/dev.sh
 
 # server — the unit/integration split (see note below)
 cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'   # unit, no Docker
