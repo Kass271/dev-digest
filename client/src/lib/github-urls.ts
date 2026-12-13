@@ -35,3 +35,11 @@ export function githubBlobUrl(
   }
   return url;
 }
+
+/**
+ * https://github.com/{owner}/{repo}/blob/{branch}/{path}
+ * The branch is one URL segment, so a "/" in its name is encoded.
+ */
+export function githubFileUrl(repoFullName: string, branch: string, path: string): string {
+  return `${HOST}/${repoFullName}/blob/${encodeURIComponent(branch)}/${encPath(path)}`;
+}

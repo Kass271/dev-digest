@@ -36,3 +36,6 @@ session-snapshot/
 # SDD workflow run artifacts (plan/ledger/context-pack stay tracked)
 .claude/work/*/reports/
 .claude/work/*/diffs/
+
+# Python bytecode from skill scripts
+__pycache__/

@@ -13,6 +13,7 @@ describe('printable', () => {
 describe('loadProjectContext', () => {
   async function load(resolveForRun: () => Promise<unknown>) {
     const lines: string[] = [];
+    const records: unknown[] = [];
     const container = { projectContext: { resolveForRun }, tokenizer: { count: () => 1 } };
     const executor = new ReviewRunExecutor(
       ...([container] as unknown as ConstructorParameters<typeof ReviewRunExecutor>),
@@ -22,9 +23,12 @@ describe('loadProjectContext', () => {
       {} as never,
       'agent',
       [],
-      { info: (m: string) => lines.push(m) } as never,
+      {
+        info: (m: string) => lines.push(m),
+        record: (_level: string, data: unknown) => records.push(data),
+      } as never,
     );
-    return { result, lines };
+    return { result, lines, records };
   }
 
   it('records the rendered text and sanitises skipped paths in the log', async () => {
@@ -38,11 +42,13 @@ describe('loadProjectContext', () => {
     expect(lines).toContain('Warning: project document docs/x?fake?.md skipped (missing)');
   });
 
-  it('sanitises the failure message', async () => {
-    const { result, lines } = await load(async () => {
-      throw new Error('cannot read docs/x\n.md');
+  it('keeps the raw error out of the run log and sends it to the server log', async () => {
+    const failure = new Error('cannot read /srv/clones/x.md');
+    const { result, lines, records } = await load(async () => {
+      throw failure;
     });
     expect(result).toBeUndefined();
-    expect(lines).toEqual(['Warning: project context not loaded — cannot read docs/x?.md']);
+    expect(lines).toEqual(['Warning: project context not loaded']);
+    expect(records).toEqual([{ err: failure }]);
   });
 });

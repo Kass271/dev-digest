@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set. Later milestones add their own modules
-> (skills, intent/smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
+> (skills, intent/smart-diff, blast, brief/context, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -81,8 +81,10 @@ flowchart TB
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
+    onboarding["onboarding<br/>GET /repos/:id/onboarding<br/>POST /repos/:id/onboarding/generate"]
   end
   blast --> repoIntel
+  onboarding -->|"reads the index"| repoIntel
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]
@@ -107,6 +109,22 @@ Markdown files of an imported repository, attached to agents and skills per repo
 - **Limits:** 60,000 characters per model call for an agent's effective set (and for a skill's own set); 5,000 listed documents (`truncated: true` beyond that); 1,024 characters per path; a file over 2 MB has `chars: null` and cannot be attached.
 - **Without a clone:** listing and content answer `409`; attachments return `commit_sha: null` with zero sizes; saving an empty list still succeeds, a non-empty one answers `409`.
 - **In a run:** documents are sent in path order as one untrusted block each under `## Project context`. A document that is `missing`, `not_cloned`, `empty` or `over_budget` is skipped whole and the run continues. The trace records `project_context` (`commit_sha`, `included` with `sent_text`, `skipped`) and `specs_read`; the run log carries paths and counts only.
+
+## Onboarding Tour
+
+A generated guide to one repository: architecture overview, critical paths, how to run, guided reading path and first tasks. One tour is stored per repository (table `onboarding`); a successful generation replaces it. Code: `src/modules/onboarding/`, wired as `container.onboarding`; contract and limits (`ONBOARDING_LIMITS`): `src/vendor/shared/contracts/onboarding.ts`.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /repos/:id/onboarding` | `{tour, generating, index_changed}`; `tour` is `null` when nothing valid is stored |
+| `POST /repos/:id/onboarding/generate` | the same shape with the new tour; no body needed; answers after the generation ends |
+
+- **One LLM request per generation:** no repair re-prompt, 120 s deadline. The model comes from the `onboarding` feature setting (default `openrouter` / `deepseek/deepseek-v4-flash`).
+- **What is read from the clone:** the root README (first 6,000 characters) and up to 3 allowlisted root manifests (2,000 each); no other file's text is opened, and a symlinked one is refused. With the repo map and path lists they are sent as untrusted blocks, 24,000 characters at most.
+- **What the model decides:** text only. The listed files and their order come from the index. A run step is kept only if its command is verbatim in the sent README or manifest text, or invokes a declared script or `make` target, and passes the shell-safety checks in `helpers.ts`. A task scope that does not exist in the clone becomes `null`.
+- **Errors:** `404 not_found` for a repository outside the workspace; `409 repo_not_indexed` (no clone or no ranked files); `409 onboarding_in_progress`; `502 onboarding_generation_failed` (generic message, the previous tour is kept); `500 config_error` (no API key); `429` above 5 generate requests per minute per client IP.
+- **State:** the in-progress flag is in memory, per API process, and expires after 150 s; a result that arrives later is not stored.
+- **`index_changed`:** `true` only when the tour's `indexed_sha` and the current indexed SHA are both known and differ.
 
 ## Environment
 
@@ -179,7 +197,7 @@ A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 
 ## Prompt logging
 
-Every LLM prompt we build (review per chunk, intent, conventions) emits one pino
+Every LLM prompt we build (review per chunk, intent, conventions, onboarding) emits one pino
 record, event `prompt.assembled`: `correlationId` (the request id, also bound as
 `reqId`), `runId?`, `sessionId`, `feature`, `provider`, `model`, `mode?`, `chunk?`,
 `totalChars`, `totalTokens` and `sections[]` (`name`, `source`, `chars`, `tokens`,

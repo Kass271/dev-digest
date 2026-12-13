@@ -11,6 +11,7 @@ import type {
   PrIntentResponse,
   SmartDiffResponse,
   BlastResponse,
+  OnboardingTourResponse,
   Skill,
   SkillDetail,
   SkillSource,
@@ -154,3 +155,12 @@ export const getPrSmartDiff = (prId: string) => api.get<SmartDiffResponse>(`/pul
 
 /** Changed symbols of a PR, their callers and affected endpoints (repo-intel, no LLM). */
 export const getPrBlast = (prId: string) => api.get<BlastResponse>(`/pulls/${prId}/blast`);
+
+/* ---- Onboarding Tour — used by hooks/onboarding.ts ---- */
+
+/** Stored tour of a repo (`tour: null` until generated), plus the generating / index-changed flags. */
+export const getOnboardingTour = (repoId: string) =>
+  api.get<OnboardingTourResponse>(`/repos/${repoId}/onboarding`);
+/** Generate the tour with the LLM (slow: up to ~2 min). 409 `repo_not_indexed` / `onboarding_in_progress`. */
+export const generateOnboardingTour = (repoId: string) =>
+  api.post<OnboardingTourResponse>(`/repos/${repoId}/onboarding/generate`);

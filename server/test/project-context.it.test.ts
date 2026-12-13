@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, mkdir, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -207,6 +207,21 @@ d('Project context (Testcontainers pg)', () => {
         { path: 'docs/specs/s.md', chars: 800, source: 'specs', used_by_agents: 0 },
       ],
     });
+  });
+
+  it('keeps a raw git error out of the response', async () => {
+    const repoId = await addRepo('listing');
+    const spy = vi
+      .spyOn(git, 'listFiles')
+      .mockRejectedValueOnce(new Error('fatal: /srv/clones/acme/listing: index file corrupt'));
+    const res = await get(repoId, 'documents');
+    spy.mockRestore();
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toEqual({
+      code: 'external_service_error',
+      message: 'Could not read the repository clone',
+    });
+    expect(res.body).not.toContain('/srv/clones');
   });
 
   it('answers 409 repo_not_cloned without a clone (AC-3)', async () => {

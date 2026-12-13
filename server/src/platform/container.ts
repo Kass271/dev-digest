@@ -32,9 +32,18 @@ import { SmartDiffService } from '../modules/smart-diff/service.js';
 import { BlastService } from '../modules/blast/service.js';
 import { ProjectContextRepository } from '../modules/project-context/repository.js';
 import { ProjectContextService } from '../modules/project-context/service.js';
-import { readContainedFile } from './contained-read.js';
+import {
+  containedFileVersion,
+  containedPathKind,
+  listContainedRootNames,
+  readContainedFile,
+  readContainedHead,
+} from './contained-read.js';
 import { cloneExists } from './clone-exists.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
+import { OnboardingRepository } from '../modules/onboarding/repository.js';
+import { OnboardingService } from '../modules/onboarding/service.js';
+import { RepoService } from '../modules/repos/service.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -91,6 +100,7 @@ export class Container {
   private _smartDiff?: Pick<SmartDiffService, 'forPull'>;
   private _blast?: Pick<BlastService, 'forPull'>;
   private _projectContext?: ProjectContextService;
+  private _onboarding?: OnboardingService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -157,7 +167,30 @@ export class Container {
       repo: new ProjectContextRepository(this.db),
       git: this.git,
       read: readContainedFile,
+      version: containedFileVersion,
       cloneExists,
+    }));
+  }
+
+  /**
+   * Onboarding Tour. One instance per app, so the registry of running
+   * generations is shared by every request.
+   */
+  get onboarding(): OnboardingService {
+    if (this._onboarding) return this._onboarding;
+    const repos = new RepoService(this);
+    return (this._onboarding = new OnboardingService({
+      store: new OnboardingRepository(this.db),
+      getRepo: (workspaceId, repoId) => repos.get(workspaceId, repoId),
+      repoIntel: this.repoIntel,
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'onboarding'),
+      llm: (provider) => this.llm(provider),
+      countTokens: (text) => this.tokenizer.count(text),
+      files: {
+        readHead: readContainedHead,
+        pathKind: containedPathKind,
+        rootNames: listContainedRootNames,
+      },
     }));
   }
 

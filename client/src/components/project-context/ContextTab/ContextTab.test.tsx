@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
 import type { ProjectDocument } from "@devdigest/shared";
 import { renderWithProviders, mockFetch, reply, type FetchCall } from "../../../test/render";
 import { RepoProvider } from "../../../lib/repo-context";
@@ -58,12 +58,12 @@ function setup({
     },
     ...routes,
   });
-  renderWithProviders(
+  const { qc } = renderWithProviders(
     <RepoProvider>
       <Harness />
     </RepoProvider>,
   );
-  return fetch;
+  return { ...fetch, qc };
 }
 
 const box = (path: string) => screen.getByRole("checkbox", { name: path });
@@ -146,6 +146,26 @@ describe("ContextTab", () => {
       "These documents total 70,000 characters; the limit is 60,000 per model call.",
     );
     expect(box("docs/a.md")).toBeChecked();
+  });
+
+  it("keeps the loaded list when a background refetch fails", async () => {
+    let fail = false;
+    const { qc } = setup({
+      routes: {
+        [DOCS]: () =>
+          fail
+            ? reply(500, { error: { code: "internal", message: "x" } })
+            : { commit_sha: "abc1234", truncated: false, documents: [doc("docs/a.md")] },
+      },
+    });
+    await ready();
+    fireEvent.click(box("docs/a.md"));
+    fail = true;
+    await act(() => qc.refetchQueries());
+    await waitFor(() => expect(qc.getQueryCache().getAll().some((q) => q.state.status === "error")).toBe(true));
+    expect(box("docs/a.md")).toBeChecked();
+    expect(saveBtn()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("shows the empty state (AC-31)", async () => {

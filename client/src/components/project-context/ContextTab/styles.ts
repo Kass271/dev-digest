@@ -10,18 +10,6 @@ export const s = {
   filter: { flex: 1, minWidth: 0 } satisfies CSSProperties,
   hint: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
   list: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 } satisfies CSSProperties,
-  row: (on: boolean): CSSProperties => ({
-    display: "flex",
-    alignItems: "center",
-    gap: 11,
-    padding: "8px 12px",
-    borderRadius: 7,
-    border: "1px solid var(--border)",
-    background: on ? "var(--bg-hover)" : "var(--bg-elevated)",
-    minHeight: 42,
-  }),
-  path: { fontSize: 12.5, fontWeight: 600, flex: 1, minWidth: 0, overflowWrap: "anywhere" } satisfies CSSProperties,
-  meta: { fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "nowrap" } satisfies CSSProperties,
   footer: {
     padding: "10px 12px",
     borderRadius: 7,

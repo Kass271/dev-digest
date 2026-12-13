@@ -47,10 +47,13 @@ function setup(opts: Setup = {}) {
     const size = files[rel];
     return size === null || size === undefined ? null : 'x'.repeat(size);
   });
+  const version = vi.fn(async (_clone: string, rel: string) =>
+    rel in files ? String(files[rel]) : null,
+  );
   const git = new MockGitClient({ trackedFiles: [...Object.keys(files), 'src/x.ts'] });
   const cloneExists = vi.fn(async () => true);
-  const service = new ProjectContextService({ repo, git, read, cloneExists });
-  return { service, repo, read, git, cloneExists };
+  const service = new ProjectContextService({ repo, git, read, version, cloneExists });
+  return { service, repo, read, version, git, cloneExists, files };
 }
 
 async function failure(promise: Promise<unknown>): Promise<AppError> {
@@ -85,9 +88,25 @@ describe('ProjectContextService documents', () => {
   it('treats a git failure as "not cloned" only when the clone is missing', async () => {
     const { service, git, cloneExists } = setup();
     vi.spyOn(git, 'listFiles').mockRejectedValue(new Error('index file corrupt'));
-    await expect(service.listDocuments(WS, REPO)).rejects.toThrow('index file corrupt');
+    const error = await failure(service.listDocuments(WS, REPO));
+    expect(error.statusCode).toBe(502);
+    expect(error.message).toBe('Could not read the repository clone');
+    expect((error.cause as Error).message).toBe('index file corrupt');
     cloneExists.mockResolvedValue(false);
     expect((await failure(service.listDocuments(WS, REPO))).code).toBe('repo_not_cloned');
+  });
+
+  it('counts a file once per version, and again after it changes', async () => {
+    const files = { 'docs/a.md': 1200 };
+    const { service, read } = setup({ files });
+    await service.listDocuments(WS, REPO);
+    await service.listDocuments(WS, REPO);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    files['docs/a.md'] = 900;
+    const list = await service.listDocuments(WS, REPO);
+    expect(list.documents[0]!.chars).toBe(900);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it.each([

@@ -10,8 +10,13 @@ import {
   type RepoRef,
   type SkillContextRow,
 } from '@devdigest/shared';
-import { AppError, ConflictError, NotFoundError } from '../../platform/errors.js';
-import { READ_CONCURRENCY } from './constants.js';
+import {
+  AppError,
+  ConflictError,
+  ExternalServiceError,
+  NotFoundError,
+} from '../../platform/errors.js';
+import { CHAR_CACHE_MAX_ENTRIES, READ_CONCURRENCY } from './constants.js';
 import {
   comparePaths,
   effectiveContexts,
@@ -29,6 +34,8 @@ export interface ProjectContextDeps {
   git: Pick<GitClient, 'listFiles' | 'currentHead'>;
   /** Contained read of a repo-relative file; null = refused, missing or too large. */
   read: (clonePath: string, rel: string) => Promise<string | null>;
+  /** Changes when the file's content may have; null = nothing to read there. */
+  version: (clonePath: string, rel: string) => Promise<string | null>;
   /** False only when there is no git clone at the path. */
   cloneExists: (clonePath: string) => Promise<boolean>;
 }
@@ -69,6 +76,9 @@ type Target = { kind: 'agent' | 'skill'; id: string };
  * and tracked membership before any file is opened.
  */
 export class ProjectContextService {
+  /** Character counts by file, each valid for one version of that file. */
+  private charCache = new Map<string, { version: string; chars: number }>();
+
   constructor(private deps: ProjectContextDeps) {}
 
   async listDocuments(workspaceId: string, repoId: string): Promise<ProjectDocumentList> {
@@ -257,7 +267,10 @@ export class ProjectContextService {
     } catch (err) {
       // Only a missing clone is "not cloned"; any other git failure surfaces.
       if (!(await this.deps.cloneExists(repo.clonePath))) return null;
-      throw err;
+      // The git message can name server paths: it goes to the log, not the client.
+      throw new ExternalServiceError('Could not read the repository clone', undefined, {
+        cause: err,
+      });
     }
   }
 
@@ -272,11 +285,30 @@ export class ProjectContextService {
     for (let i = 0; i < paths.length; i += READ_CONCURRENCY) {
       await Promise.all(
         paths.slice(i, i + READ_CONCURRENCY).map(async (path) => {
-          result.set(path, (await this.deps.read(clone.clonePath, path))?.length ?? null);
+          result.set(path, await this.charCount(clone.clonePath, path));
         }),
       );
     }
     return result;
+  }
+
+  /** The file is read only when its version differs from the counted one. */
+  private async charCount(clonePath: string, path: string): Promise<number | null> {
+    const key = `${clonePath}\0${path}`;
+    // Taken before the read, so a change during the read is re-counted next time.
+    const version = await this.deps.version(clonePath, path);
+    if (version === null) return null;
+    const cached = this.charCache.get(key);
+    if (cached?.version === version) return cached.chars;
+
+    const chars = (await this.deps.read(clonePath, path))?.length;
+    if (chars === undefined) return null;
+    this.charCache.delete(key);
+    this.charCache.set(key, { version, chars });
+    if (this.charCache.size > CHAR_CACHE_MAX_ENTRIES) {
+      this.charCache.delete(this.charCache.keys().next().value!);
+    }
+    return chars;
   }
 
   private async attachments(workspaceId: string, repoId: string): Promise<Attachments> {

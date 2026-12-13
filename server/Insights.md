@@ -359,3 +359,27 @@
 - **Where:** `server/src/vendor/shared/contracts/platform.ts:91`, `client/messages/en/settings.json:46`
 - **Evidence:** The Settings copy says onboarding tours and digests are written to the repo folder; a grep of `server/src` and `client/src` finds only the contract and the seed reading `sync_to_folder`.
 - **Suggestion:** Implement it or fix the copy.
+
+### 2026-12-13 - Clone containment does not stop an in-repo symlink to another in-repo file
+- **Category:** Problem
+- **Where:** `server/src/platform/contained-read.ts` (`resolveContained`), used by `server/src/modules/onboarding/service.ts` (`readInputs`)
+- **Evidence:** only the realpath's position under the clone root is checked, not its name; so a committed `README.md -> .env` or `package.json -> config/secrets.json` passes and is read, although the onboarding spec says `.env*` is never read (EC-24). Found by reading the code, not reproduced.
+- **Suggestion:** where a filename allowlist is the guarantee, also require the file not to be a symlink (`lstat`) or re-check the resolved name.
+
+### 2026-12-13 - Follow-up: Clone containment does not stop an in-repo symlink to another in-repo file
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - Clone containment does not stop an in-repo symlink to another in-repo file"
+- **Update:** fixed
+- **Evidence:** `readContainedHead` now refuses any followed link (`server/src/platform/contained-read.ts:67`, test in `server/test/contained-read.test.ts`); `readContainedFile`, used by Project Context, is unchanged and still follows in-clone links.
+
+### 2026-12-13 - Onboarding run-step grounding is stricter than spec §3 and FR-009
+- **Category:** Contradiction
+- **Where:** `server/src/modules/onboarding/helpers.ts:222-233`, `docs/specs/2026-12-13-onboarding-tour.md` (§3 Grounded step, FR-009)
+- **Evidence:** The spec ignores any trailing `# comment` when grounding; the code also drops a grounded step whose comment has characters outside an allowlist (`# starts the app (port 3000)` is dropped), ends in a backslash or has unbalanced quotes (security fix).
+- **Suggestion:** Amend §3 and FR-009 before the spec is set `implemented`; do not loosen the code to match the old text.
+
+### 2026-12-13 - An allowlisted comment in a copied command is still not inert in zsh
+- **Category:** Problem
+- **Where:** `server/src/modules/onboarding/helpers.ts:163` (`SAFE_COMMENT`), copied by the tour's RunSteps component in `client/`
+- **Evidence:** With `interactive_comments` off (macOS zsh default), the `#` and the words after it reach the command as arguments, so a comment holding a path such as `/Users` after a delete command becomes a target. From shell parsing rules in the security re-review, not executed.
+- **Suggestion:** Only dropping comments closes it, which spec AC-6 forbids; needs a spec decision.

@@ -492,7 +492,9 @@ export class ReviewRunExecutor {
         },
       };
     } catch (err) {
-      runLog.info(`Warning: project context not loaded — ${printable((err as Error).message)}`);
+      // The raw error (paths, driver text) goes to the server log only, never into the run trace.
+      runLog.info('Warning: project context not loaded');
+      runLog.record('info', { err }, 'project context not loaded');
       return undefined;
     }
   }

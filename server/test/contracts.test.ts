@@ -10,7 +10,9 @@ import {
   SmartDiffRole,
   SmartDiffResponse,
   Conformance,
-  Onboarding,
+  ONBOARDING_LIMITS,
+  OnboardingTour,
+  OnboardingTourResponse,
   EvalRun,
   MemoryItem,
   RunTrace,
@@ -179,18 +181,13 @@ describe('AI contracts parse fixtures', () => {
     expect(r.groups[0]!.files[0]!.pseudocode_summary).toBeNull();
   });
 
-  it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
+  it('Conformance / EvalRun / MemoryItem', () => {
     expect(() =>
       Conformance.parse({
         spec_id: 's1',
         spec_title: 'Spec',
         items: [{ requirement: 'r', status: 'implemented' }],
         completeness_pct: 80,
-      }),
-    ).not.toThrow();
-    expect(() =>
-      Onboarding.parse({
-        sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
       }),
     ).not.toThrow();
     expect(() =>
@@ -304,5 +301,79 @@ describe('intent layer contracts (server/Specs/intent-layer.md)', () => {
   it('registry default for review_intent is the cheap OpenRouter model', () => {
     const d = FEATURE_MODELS.find((m) => m.id === 'review_intent');
     expect([d?.defaultProvider, d?.defaultModel]).toEqual(['openrouter', 'deepseek/deepseek-v4-flash']);
+  });
+});
+
+describe('Onboarding Tour contract', () => {
+  const L = ONBOARDING_LIMITS;
+  // A 3-byte BMP character: one code unit for Zod, three bytes on the wire.
+  const text = (length: number) => '\u4e2d'.repeat(length);
+  const list = <T>(length: number, item: T) => Array.from({ length }, () => item);
+
+  const maxTour = (): OnboardingTour => ({
+    repo_id: '00000000-0000-0000-0000-000000000000',
+    generated_at: '2026-12-13T12:00:00.000Z',
+    files_indexed: 1_000_000,
+    provider: 'openrouter',
+    model: 'anthropic/claude-sonnet',
+    indexed_sha: 'a'.repeat(40),
+    architecture_overview: {
+      body: text(L.ARCH_BODY_MAX_CHARS),
+      diagram: text(L.DIAGRAM_MAX_CHARS),
+    },
+    critical_paths: {
+      files: list(L.CRITICAL_FILES_MAX, {
+        path: text(L.PATH_MAX_CHARS),
+        note: text(L.FILE_NOTE_MAX_CHARS),
+      }),
+    },
+    how_to_run: { steps: list(L.MAX_RUN_STEPS, text(L.RUN_STEP_MAX_CHARS)) },
+    guided_reading: {
+      files: list(L.READING_PATH_SIZE, {
+        path: text(L.PATH_MAX_CHARS),
+        why: text(L.FILE_NOTE_MAX_CHARS),
+        rank_percentile: 100,
+      }),
+    },
+    first_tasks: {
+      tasks: list(L.MAX_FIRST_TASKS, {
+        title: text(L.TASK_TITLE_MAX_CHARS),
+        scope: text(L.PATH_MAX_CHARS),
+        complexity: 'medium' as const,
+      }),
+    },
+  });
+
+  it('accepts a tour with every list full and every text at its limit', () => {
+    expect(OnboardingTour.safeParse(maxTour()).success).toBe(true);
+  });
+
+  it.each<[string, (tour: OnboardingTour) => void]>([
+    ['architecture body', (t) => (t.architecture_overview.body += 'x')],
+    ['diagram', (t) => (t.architecture_overview.diagram += 'x')],
+    ['critical files count', (t) => t.critical_paths.files.push({ path: 'a', note: null })],
+    ['run step length', (t) => (t.how_to_run.steps[0] += 'x')],
+    ['run step count', (t) => t.how_to_run.steps.push('x')],
+    ['reading why', (t) => (t.guided_reading.files[0] = { path: 'a', why: text(L.FILE_NOTE_MAX_CHARS + 1), rank_percentile: 1 })],
+    ['rank percentile', (t) => (t.guided_reading.files[0] = { path: 'a', why: null, rank_percentile: 101 })],
+    ['task scope', (t) => (t.first_tasks.tasks[0] = { title: 'a', scope: text(L.PATH_MAX_CHARS + 1), complexity: 'low' })],
+  ])('rejects an over-limit %s', (_name, breakIt) => {
+    const tour = maxTour();
+    breakIt(tour);
+    expect(OnboardingTour.safeParse(tour).success).toBe(false);
+  });
+
+  it('rejects the legacy generic shape', () => {
+    const legacy = { sections: [{ kind: 'overview', title: 'x', body: 'y', links: [] }] };
+    expect(OnboardingTour.safeParse(legacy).success).toBe(false);
+  });
+
+  it('keeps the largest response within 64 KB', () => {
+    const response = OnboardingTourResponse.parse({
+      tour: maxTour(),
+      generating: false,
+      index_changed: false,
+    });
+    expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThanOrEqual(65_536);
   });
 });

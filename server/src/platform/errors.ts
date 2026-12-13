@@ -35,8 +35,10 @@ export class ConflictError extends AppError {
 }
 
 export class ExternalServiceError extends AppError {
-  constructor(message: string, details?: unknown) {
+  constructor(message: string, details?: unknown, options?: { cause?: unknown }) {
     super('external_service_error', message, 502, details);
+    // Logged by the error handler, never sent to the client.
+    if (options?.cause !== undefined) this.cause = options.cause;
   }
 }
 

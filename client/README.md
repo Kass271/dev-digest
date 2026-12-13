@@ -32,6 +32,7 @@ flowchart TD
   CTX["/repos/:repoId/context<br/>Project Context: documents, preview, Re-index"]
   CONV["/repos/:repoId/conventions<br/>extract → accept as Skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
+  TOUR["/repos/:repoId/onboarding-tour<br/>Onboarding Tour: generate, read, share"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
@@ -42,7 +43,11 @@ flowchart TD
   CTX -->|"GET /repos/:repoId/context/documents(/content)<br/>POST /repos/:id/resync · GET /repos/:id/index-state"| API
   AGENT -->|"Context tab: documents · attachments (GET, PUT)"| API
   SKILL -->|"Context tab: documents · attachments (GET, PUT)"| API
+  TOUR -->|"GET /repos/:id/onboarding<br/>POST /repos/:id/onboarding/generate"| API
 ```
+
+`/onboarding` is the add-repository form; the Onboarding Tour is the separate,
+per-repository route above, linked from the sidebar's WORKSPACE group.
 
 Both editors open the Context tab with `?tab=context`. It is one shared component
 (`src/components/project-context/ContextTab`); the editor owns the unsaved
