@@ -1,0 +1,33 @@
+## Context pack (≤ 3 KB)
+- **Insights:**
+  - server: vendored shared drift (2026-11-27); never edit an applied migration (2026-11-27); repo-intel resync and state unscoped (2026-12-01); pino redacts text/content/body/preview/diff, and the trace keeps prompt text (2026-12-05); empty POST body is null (2026-12-04); don't assert warn counts (2026-12-08); slot unfed (2026-12-13).
+  - reviewer-core: core owns wrapping and escaping (2026-12-02); quadratic regex, timing test (2026-12-03).
+  - client: value import from shared 500s, mirror it (2026-12-02); Checkbox `ariaLabel` (2026-12-02); `silentError` meta (2026-12-02); draft lost on tab switch (2026-12-02); `fireEvent`, no user-event (2026-11-27); stale context.json (2026-12-13).
+- **Constraints:**
+  - C1 both shared copies, identical added hunks (`CLAUDE.md`)
+  - C2 `pnpm db:generate`, new migration only, the user applies it (`server/AGENTS.md`)
+  - C3 Zod on the route, no `.parse` in handlers (`server/AGENTS.md`)
+  - C4 `workspaceId` in every repository method, 404 for foreign ids (`server/AGENTS.md`)
+  - C5 `modules/<name>/routes.ts` + `modules/index.ts`; cross-module access via container getters (`server/AGENTS.md`)
+  - C6 reviewer-core pure; API change → server typecheck (`reviewer-core/AGENTS.md`)
+  - C7 hooks in `src/lib/hooks`, strings in `messages/en`, `@devdigest/ui` primitives, colocated tests (`client/AGENTS.md`)
+  - C8 `import type` only from shared in client (client/Insights)
+  - C9 no document text in logs or SSE (NFR-004)
+  - C10 sort paths with JS `comparePaths`, never SQL (plan)
+  - C11 symlinks and submodules excluded, `..` segment rejected (plan, SF-4)
+  - C12 linear-time regex (reviewer-core/Insights)
+- **Skills:**
+  - server → onion-architecture (thin routes, rules in service, narrow deps), fastify-best-practices (route schemas, `AppError`), drizzle-orm-patterns + postgresql-table-design (cascade FKs, composite PK, transaction for replace-set)
+  - reviewer-core → onion-architecture §9 (purity), typescript-expert
+  - contracts → zod (`const` + `z.infer`, `.nullish()` for new trace fields)
+  - client → frontend-architecture (shared component in `src/components/`, hooks in `lib/hooks`), react-best-practices (lifted draft state), next-best-practices (thin `page.tsx`, `?tab=` state), react-testing-library (role and name queries, `fireEvent`, fake timers)
+- **Known debt touching these files** (do not copy, do not fix):
+  - `server/src/**` "no transactions";
+  - `server/src/modules/**` "services take whole Container";
+  - `server/src/modules/repo-intel/routes.ts` "not workspace-scoped";
+  - `server/src/modules/agents/**` "foreign skill links";
+  - `server/src/modules/*/routes.ts` "no response schema";
+  - `reviewer-core/src/prompt.ts` "unwrapped PR title";
+  - `client/src/lib/hooks/**` "hand-typed query keys";
+  - `client/src/**` "screens bypass i18n";
+  - plus `adapters.ts` drift between the shared copies (Q-3).
