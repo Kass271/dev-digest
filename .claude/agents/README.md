@@ -53,6 +53,8 @@ Three independent parts. You run the first two by hand; `/implement` runs the th
 5. **Fix list → implementer** fix round → **closure**: re-review only for CRITICAL/HIGH rows, **plan-verifier** `Mode: closure` with Spec coverage (all PASS → you may set the spec `implemented`). At most two fix rounds.
 6. Optional **doc-writer**; then it hands over. You run `/pr-self-review` (reuse mode takes the review round when `diff_hash` matches) and open the PR.
 
+**D. Retrospective — manual, optional.** After any multi-agent run you may type `/workflow-retro [deep] [label]` ([workflow-retro skill](../skills/workflow-retro/SKILL.md)): tokens per agent, execution order, performance, duplication, gaps, proposals; results in chat and in `docs/retro/ledger/`. No step above starts it.
+
 ### Refactoring branch
 
 Separate from the feature flow, for "make this safe to change" work (often an `Insights.md` entry or an architecture finding):

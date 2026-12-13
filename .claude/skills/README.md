@@ -23,6 +23,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [engineering-insights](engineering-insights/SKILL.md) | Shared | Record improvement ideas, potential problems, and contradictions into the module's `Insights.md` |
 | [feature-demo-pr](feature-demo-pr/SKILL.md) | Shared | On request: record a Playwright video of a workflow feature's user flow, push a branch, open a PR describing the feature and workflow |
 | [spec-writing](spec-writing/SKILL.md) | Shared | SDD spec placement, frontmatter + status lifecycle, template, design/requirements analysis checklist, Questions & proposals rounds (used by the specreator agent) |
+| [workflow-retro](workflow-retro/SKILL.md) | Shared | `/workflow-retro [deep] [label]` (manual only): retrospective of a multi-agent run — tokens per agent, execution order, performance, duplication, missing information, bottlenecks — with improvement proposals; ledger in `docs/retro/ledger/` |
 | [implement](implement/SKILL.md) | Shared | `/implement <feature>` (manual only): approved plan → build → plan-verifier gate → architecture/security review → Fix list → closure, then hand-over to /pr-self-review; also the workflow reference for the agents (artifacts in `.claude/work/<feature>/`, test ownership, test commands, Fix list) |
 
 ## What Are Skills?
