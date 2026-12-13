@@ -75,3 +75,10 @@ Details in [implement §6–§8](../skills/implement/SKILL.md). In short:
 - **Diffs:** written once per round, split per module (`diff-server`, `diff-client`, `diff-core`, `diff-mcp`, `diff-contracts`) into `diffs/`. Each reviewer reads only the modules it covers.
 - **Models:** Opus only where you invoke it by hand: specreator, implementation-planner, brainstorm, refactor-planner. Everything `/implement` runs is Sonnet: implementer, plan-verifier, architecture-reviewer, security-reviewer, re-reviews. Haiku only for mechanical helpers.
 - **Evidence:** reports carry `command → result` one-liners; every verifier row carries implementation and test file:line, so nobody re-collects evidence.
+
+## Names used in course material
+| Course name | Here |
+|---|---|
+| `spec-creator` | `specreator` agent |
+| `planner` (renamed) | `implementation-planner` agent |
+| `run-plan` | `/implement` skill |
