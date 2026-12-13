@@ -155,3 +155,9 @@
 - **Where:** `client/src/components/project-context/ContextTab/useSkillAgentBudget.ts:22-28`, `server/src/modules/project-context/service.ts:368-374`
 - **Evidence:** The client adds the draft to every agent in `skill.used_by`, even when the edited skill is disabled; the server checks only agents for which the skill is effective (`effectiveLinks` keeps enabled skills). Found by reading both.
 - **Suggestion:** Skip the per-agent check in the client when the skill is disabled; the server rule is the authority (also affects `server/` readers of the limit).
+
+### 2026-12-13 - `activeKeyFor` treats the add-repository screen as the Onboarding Tour
+- **Category:** Problem
+- **Where:** `client/src/components/app-shell/helpers.ts:29`
+- **Evidence:** It returns `onboarding-tour` for any pathname containing `/onboarding`, which includes the add-repository route `/onboarding`.
+- **Suggestion:** Match the tour route exactly when the tour page is added.

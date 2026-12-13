@@ -347,3 +347,15 @@
 - **Refers to:** "2026-11-27 - Vendored @devdigest/shared copies have drifted between server and client"
 - **Update:** still present
 - **Evidence:** Project Context added the same `GitClient.listFiles` lines to both `vendor/shared/adapters.ts` (server :247, client :204) and left the older `adapters.ts` differences as they were (decision Q-3); only `contracts/project-context.ts` is a new file identical in both.
+
+### 2026-12-13 - A "single LLM call" is not one request by default
+- **Category:** Problem
+- **Where:** `server/src/adapters/llm/openai.ts:90,96-130`, `server/src/adapters/llm/anthropic.ts:92,99`, `server/src/platform/resilience.ts:46-65`
+- **Evidence:** `completeStructured` re-prompts up to `maxRetries` (default 2) on schema failure, and each request is also wrapped in `withRetry` (3 retries on 429/5xx/network). Found while specifying the onboarding tour.
+- **Suggestion:** A feature that requires one call must disable schema repair explicitly and state whether transport retries are allowed.
+
+### 2026-12-13 - `sync_to_folder` promises files that nothing writes
+- **Category:** Contradiction
+- **Where:** `server/src/vendor/shared/contracts/platform.ts:91`, `client/messages/en/settings.json:46`
+- **Evidence:** The Settings copy says onboarding tours and digests are written to the repo folder; a grep of `server/src` and `client/src` finds only the contract and the seed reading `sync_to_folder`.
+- **Suggestion:** Implement it or fix the copy.
