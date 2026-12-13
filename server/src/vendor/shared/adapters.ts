@@ -62,6 +62,11 @@ export interface StructuredRequest<T> {
   timeoutMs?: number;
   maxRetries?: number;
   /**
+   * `off` asks a reasoning model not to reason, so `maxTokens` is left for the
+   * answer. Sent only to OpenRouter; other providers ignore it.
+   */
+  reasoning?: 'off';
+  /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce
    * chunks of one review) into a session in the OpenRouter dashboard. Sent as
    * the `session_id` body field; ignored by providers that don't support it.

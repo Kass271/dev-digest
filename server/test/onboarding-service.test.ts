@@ -165,7 +165,7 @@ describe('OnboardingService.generate', () => {
     const tour = await generate(s);
     const calls = s.structuredCalls();
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ maxRetries: 0, maxTokens: 3_000, model: 'test/model' });
+    expect(calls[0]).toMatchObject({ maxRetries: 0, maxTokens: 3_000, reasoning: 'off', model: 'test/model' });
     expect(tour).toMatchObject({ files_indexed: 10, indexed_sha: 'c0ffee1', provider: 'openrouter' });
     expect(await s.service.getTour('ws', REPO_ID)).toEqual({
       tour,

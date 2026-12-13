@@ -69,3 +69,28 @@ describe('OpenRouterProvider timeoutMs', () => {
     expect(calls.count).toBe(2);
   });
 });
+
+describe('OpenRouterProvider reasoning', () => {
+  async function sentBody(extra: { reasoning?: 'off' }) {
+    let raw = '';
+    server = createServer((req, res) => {
+      req.on('data', (chunk) => (raw += chunk));
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }));
+      });
+    });
+    await new Promise<void>((done) => server!.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    const provider = new OpenRouterProvider('key', { baseURL: `http://127.0.0.1:${port}` });
+    await provider.completeStructured({ ...request, ...extra });
+    return JSON.parse(raw) as Record<string, unknown>;
+  }
+
+  it('turns reasoning off only when asked', async () => {
+    expect((await sentBody({ reasoning: 'off' })).reasoning).toEqual({ enabled: false });
+    server!.closeAllConnections();
+    await new Promise((done) => server!.close(done));
+    expect(await sentBody({})).not.toHaveProperty('reasoning');
+  });
+});

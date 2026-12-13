@@ -89,13 +89,13 @@ Human interventions: planned 1 (approval and tier), unplanned 0 during the build
 ## 7. Proposals
 | ID | Type | Target | Change | Evidence | Expected effect | Cost | Priority | Status |
 |---|---|---|---|---|---|---|---|---|
-| IMP-1 | skill | .claude/skills/implement/SKILL.md §4 | Refresh scope.json after doc-writer when only Markdown changed | F-1 | keeps reuse mode; tokens (size unknown) | S | P1 | open |
-| IMP-2 | skill | .claude/skills/implement/SKILL.md §3 | Every risk or deviation note in a report gets a Fix list row: fix or wontfix | F-2 | quality | S | P1 | open |
-| IMP-3 | skill | .claude/skills/pr-self-review/routing.json | Larger chunks: about one reviewer per domain (12 → ~7) | F-5 | −1.5M tokens est. | S | P1 | open |
-| IMP-4 | skill | .claude/skills/implement/SKILL.md §7 | Save verifier and reviewer output in full and commit a verification summary | F-7 | quality, audit trail | S | P2 | open |
-| IMP-5 | agent | .claude/agents/implementation-planner.md | Untrusted text into a synchronous library call needs a size bound and a timing test | F-4 | quality | S | P2 | open |
-| IMP-6 | agent | .claude/agents/implementation-planner.md | Schema steps state an index for every foreign key | F-3 | quality | S | P2 | open |
-| IMP-7 | agent | .claude/agents/doc-writer.md | Work from reports and the changed-file list; open code only to check a specific claim | §4 scorecard | −0.4M tokens est. | S | P3 | open |
+| IMP-1 | skill | .claude/skills/implement/SKILL.md §4 | Refresh scope.json after doc-writer when only Markdown changed | F-1 | keeps reuse mode; tokens (size unknown) | S | P1 | done |
+| IMP-2 | skill | .claude/skills/implement/SKILL.md §3 | Every risk or deviation note in a report gets a Fix list row: fix or wontfix | F-2 | quality | S | P1 | done |
+| IMP-3 | skill | .claude/skills/pr-self-review/routing.json | Larger chunks: about one reviewer per domain (12 → ~7) | F-5 | −1.5M tokens est. | S | P1 | done |
+| IMP-4 | skill | .claude/skills/implement/SKILL.md §7 | Save verifier and reviewer output in full and commit a verification summary | F-7 | quality, audit trail | S | P2 | done |
+| IMP-5 | agent | .claude/agents/implementation-planner.md | Untrusted text into a synchronous library call needs a size bound and a timing test | F-4 | quality | S | P2 | done |
+| IMP-6 | agent | .claude/agents/implementation-planner.md | Schema steps state an index for every foreign key | F-3 | quality | S | P2 | done |
+| IMP-7 | agent | .claude/agents/doc-writer.md | Work from reports and the changed-file list; open code only to check a specific claim | §4 scorecard | −0.4M tokens est. | S | P3 | done |
 
 ## 8. Carry-over from earlier retros
 None (first retro of this workflow type).

@@ -297,6 +297,8 @@ export class OnboardingService {
           ],
           maxRetries: 0,
           maxTokens: ONBOARDING_LIMITS.OUTPUT_MAX_TOKENS,
+          // The default model reasons by default and would leave no room for the answer.
+          reasoning: 'off',
           timeoutMs: this.llmTimeoutMs,
           sessionId,
         }),

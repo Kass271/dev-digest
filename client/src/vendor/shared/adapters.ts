@@ -61,6 +61,11 @@ export interface StructuredRequest<T> {
   maxTokens?: number;
   timeoutMs?: number;
   maxRetries?: number;
+  /**
+   * `off` asks a reasoning model not to reason, so `maxTokens` is left for the
+   * answer. Sent only to OpenRouter; other providers ignore it.
+   */
+  reasoning?: 'off';
 }
 
 export interface StructuredResult<T> {

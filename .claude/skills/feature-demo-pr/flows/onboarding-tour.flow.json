@@ -1,0 +1,300 @@
+{
+ "name": "Onboarding Tour (plus Project Context and the SDD workflow)",
+ "spec": [
+  "docs/specs/2026-12-13-onboarding-tour.md",
+  "docs/specs/2026-12-13-project-context.md"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/onboarding"
+  },
+  {
+   "do": "caption",
+   "text": "1 · Add a real repo, Kass271/dev-digest: DevDigest clones and indexes it (symbols, references, file rank)"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "fill",
+   "placeholder": "https://github.com/owner/repo",
+   "value": "https://github.com/Kass271/dev-digest"
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Add repository"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/pulls",
+   "timeout": 180000
+  },
+  {
+   "do": "caption",
+   "text": "Waiting for the repo-intel index to finish (polled from the API)…"
+  },
+  {
+   "do": "exec",
+   "cmd": [
+    "node",
+    ".claude/skills/feature-demo-pr/scripts/blast-demo.mjs",
+    "wait-index",
+    "Kass271/dev-digest"
+   ],
+   "note": "index full"
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Onboarding Tour"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/onboarding-tour"
+  },
+  {
+   "do": "waitText",
+   "text": "Generate onboarding tour",
+   "timeout": 60000
+  },
+  {
+   "do": "caption",
+   "text": "2 · New WORKSPACE entry: Onboarding Tour. Nothing is generated until you ask; the card states the cost"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Generate onboarding tour"
+  },
+  {
+   "do": "caption",
+   "text": "One narrative LLM call (real model), grounded in the index, README and manifests"
+  },
+  {
+   "do": "waitText",
+   "text": "On this page",
+   "timeout": 200000
+  },
+  {
+   "do": "caption",
+   "text": "3 · Header shows the index size and age; five sections and a table of contents"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "role": "button",
+   "name": "Critical paths"
+  },
+  {
+   "do": "caption",
+   "text": "4 · Critical paths come from the index dependency chains; each file opens on GitHub"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Critical paths"
+  },
+  {
+   "do": "caption",
+   "text": "Sections collapse and expand"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Critical paths"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "scrollTo",
+   "role": "button",
+   "name": "How to run locally"
+  },
+  {
+   "do": "caption",
+   "text": "5 · Run steps are kept only if they appear in the README or manifests"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "role": "button",
+   "name": "Guided reading path"
+  },
+  {
+   "do": "caption",
+   "text": "6 · Reading path, ordered by file rank (highest first), not by the model"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "role": "button",
+   "name": "First tasks"
+  },
+  {
+   "do": "caption",
+   "text": "7 · Suggested first tasks with scope and complexity"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Project Context"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "/context"
+  },
+  {
+   "do": "waitText",
+   "text": "e2e/Insights.md",
+   "timeout": 60000
+  },
+  {
+   "do": "caption",
+   "text": "8 · Project Context (same lab): Markdown from specs/, docs/, insights/ and elsewhere, found at any depth"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "name": "Agents"
+  },
+  {
+   "do": "click",
+   "text": "General Reviewer"
+  },
+  {
+   "do": "click",
+   "text": "Context",
+   "exact": true
+  },
+  {
+   "do": "select",
+   "label": "Repository",
+   "value": "Kass271/dev-digest",
+   "note": "pick the indexed repo"
+  },
+  {
+   "do": "waitText",
+   "text": "e2e/Insights.md",
+   "timeout": 60000
+  },
+  {
+   "do": "scrollTo",
+   "role": "checkbox",
+   "name": "e2e/Insights.md",
+   "exact": true
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "e2e/Insights.md",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "9 · Attach a document to an agent: it is then fed into that agent’s reviews as untrusted context"
+  },
+  {
+   "do": "pause",
+   "ms": 3500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Project context saved"
+  },
+  {
+   "do": "pause",
+   "ms": 2000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Preview e2e/Insights.md",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "Preview the document; Escape closes the drawer"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "press",
+   "key": "Escape"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "evidence",
+   "title": "10 · How it was built: the SDD workflow",
+   "subtitle": "Real lines from repository files, read at record time.",
+   "items": [
+    {
+     "file": ".claude/agents/README.md",
+     "label": "course names",
+     "match": "^\\| `(spec-creator|planner|run-plan)",
+     "max": 4
+    },
+    {
+     "file": ".claude/work/2026-12-13-onboarding-tour/verification.md",
+     "label": "verifier and tests",
+     "match": "PASS ·|^- server unit|^- client:|^\\| 3, commit",
+     "max": 6
+    },
+    {
+     "file": "docs/retro/ledger/index.md",
+     "label": "workflow retrospectives",
+     "match": "^\\| 2026",
+     "max": 4
+    }
+   ]
+  },
+  {
+   "do": "pause",
+   "ms": 9000
+  }
+ ]
+}

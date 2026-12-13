@@ -383,3 +383,15 @@
 - **Where:** `server/src/modules/onboarding/helpers.ts:163` (`SAFE_COMMENT`), copied by the tour's RunSteps component in `client/`
 - **Evidence:** With `interactive_comments` off (macOS zsh default), the `#` and the words after it reach the command as arguments, so a comment holding a path such as `/Users` after a delete command becomes a target. From shell parsing rules in the security re-review, not executed.
 - **Suggestion:** Only dropping comments closes it, which spec AC-6 forbids; needs a spec decision.
+
+### 2026-12-13 - The default onboarding model spends the whole output budget on reasoning
+- **Category:** Problem
+- **Where:** `server/src/modules/onboarding/service.ts` (`maxTokens: OUTPUT_MAX_TOKENS`), `reviewer-core/src/llm/openrouter.ts` (`completeStructured`)
+- **Evidence:** real run on 2026-12-13 with `deepseek/deepseek-v4-flash`: `finish_reason: length`, 3000 of 3000 completion tokens were `reasoning_tokens`, content empty, so generation answers 502 `invalid_output`. All stubbed tests passed.
+- **Suggestion:** turn reasoning off (or cap it) for calls with a small `maxTokens`, and run one real generation before calling an LLM feature done.
+
+### 2026-12-13 - Follow-up: The default onboarding model spends the whole output budget on reasoning
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - The default onboarding model spends the whole output budget on reasoning"
+- **Update:** fixed
+- **Evidence:** the tour request now passes `reasoning: 'off'`; the same real run generated in 11 s with 1284 output tokens. Intent and conventions calls do not set it and were not checked on this model.
