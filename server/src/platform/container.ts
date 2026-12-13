@@ -30,6 +30,9 @@ import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import { SmartDiffService } from '../modules/smart-diff/service.js';
 import { BlastService } from '../modules/blast/service.js';
+import { ProjectContextRepository } from '../modules/project-context/repository.js';
+import { ProjectContextService } from '../modules/project-context/service.js';
+import { readContainedFile } from './contained-read.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -86,6 +89,7 @@ export class Container {
   private _intent?: IntentService;
   private _smartDiff?: Pick<SmartDiffService, 'forPull'>;
   private _blast?: Pick<BlastService, 'forPull'>;
+  private _projectContext?: ProjectContextService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -144,6 +148,15 @@ export class Container {
   /** Blast radius (callers of changed symbols). PR files via the review repository, callers via repo-intel. */
   get blast(): Pick<BlastService, 'forPull'> {
     return this.overrides.blast ?? (this._blast ??= new BlastService(this.reviewRepo, this.repoIntel));
+  }
+
+  /** Project context (repository documents attached to agents and skills). */
+  get projectContext(): ProjectContextService {
+    return (this._projectContext ??= new ProjectContextService({
+      repo: new ProjectContextRepository(this.db),
+      git: this.git,
+      read: readContainedFile,
+    }));
   }
 
   get codeIndex(): CodeIndex {

@@ -18,4 +18,10 @@ describe("Sidebar", () => {
     expect(within(workspace).getByText("Pull Requests")).toBeInTheDocument();
     expect(within(workspace).queryByText("Agents")).not.toBeInTheDocument();
   });
+
+  it("links Project Context to the active repository in WORKSPACE (AC-6)", () => {
+    render(<Sidebar ctx={{ repoId: "r1", activeKey: "context" }} />);
+    const workspace = screen.getByText("WORKSPACE").parentElement!;
+    expect(within(workspace).getByText("Project Context").closest("a")).toHaveAttribute("href", "/repos/r1/context");
+  });
 });

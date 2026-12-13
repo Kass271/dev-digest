@@ -100,3 +100,24 @@ describe("TraceBody — PR intent", () => {
     expect(screen.getByText("PR intent (dynamic)")).toBeInTheDocument();
   });
 });
+
+describe("TraceBody — project context", () => {
+  const withSpecs: RunTrace = { ...TRACE, prompt_assembly: { ...TRACE.prompt_assembly, specs: "spec text" } };
+
+  it("keeps the old prompt block and adds no section for a trace without project_context", () => {
+    renderBody(withSpecs);
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Project context (dynamic)")).toBeInTheDocument();
+    expect(screen.queryByText("Project Context Attached Specs")).not.toBeInTheDocument();
+  });
+
+  it("replaces the specs prompt block with the attached specs section", () => {
+    renderBody({
+      ...withSpecs,
+      project_context: { commit_sha: "abcdef1234567890", budget_chars: 60_000, included: [], skipped: [] },
+    });
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(screen.getByText("Project Context Attached Specs")).toBeInTheDocument();
+    expect(screen.queryByText("Project context (dynamic)")).not.toBeInTheDocument();
+  });
+});

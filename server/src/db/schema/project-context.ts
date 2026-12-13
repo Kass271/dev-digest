@@ -1,0 +1,52 @@
+import { pgTable, uuid, text, primaryKey, index } from 'drizzle-orm/pg-core';
+import { now } from './_shared';
+import { workspaces } from './core';
+import { repos } from './repos';
+import { agents } from './agents';
+import { skills } from './skills';
+
+// ============================================================ Project context
+// Documents attached to an agent or a skill, per repository. Only the path is
+// stored; the text is read from the clone at run time.
+
+export const agentContextDocs = pgTable(
+  'agent_context_docs',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => repos.id, { onDelete: 'cascade' }),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    createdAt: now(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.repoId, t.agentId, t.path] }),
+    wsRepoIdx: index('agent_context_docs_ws_repo_idx').on(t.workspaceId, t.repoId),
+  }),
+);
+
+export const skillContextDocs = pgTable(
+  'skill_context_docs',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    repoId: uuid('repo_id')
+      .notNull()
+      .references(() => repos.id, { onDelete: 'cascade' }),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => skills.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    createdAt: now(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.repoId, t.skillId, t.path] }),
+    wsRepoIdx: index('skill_context_docs_ws_repo_idx').on(t.workspaceId, t.repoId),
+  }),
+);

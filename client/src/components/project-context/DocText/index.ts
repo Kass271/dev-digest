@@ -1,0 +1,1 @@
+export { DocText } from "./DocText";

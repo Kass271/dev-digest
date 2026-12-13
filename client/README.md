@@ -27,8 +27,9 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff (smart order) · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills<br/>card grid"] --> SKILL["/skills/:id<br/>editor (config · preview · stats · versions)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills<br/>card grid"] --> SKILL["/skills/:id<br/>editor (config · context · preview · stats · versions)"]
+  CTX["/repos/:repoId/context<br/>Project Context: documents, preview, Re-index"]
   CONV["/repos/:repoId/conventions<br/>extract → accept as Skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
 
@@ -38,7 +39,15 @@ flowchart TD
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
   CONV -->|"GET · POST /repos/:id/conventions(/extract)<br/>PATCH · DELETE /conventions/:id · POST /conventions/:id/accept"| API
   SETTINGS -->|"/settings · /providers"| API
+  CTX -->|"GET /repos/:repoId/context/documents(/content)<br/>POST /repos/:id/resync · GET /repos/:id/index-state"| API
+  AGENT -->|"Context tab: documents · attachments (GET, PUT)"| API
+  SKILL -->|"Context tab: documents · attachments (GET, PUT)"| API
 ```
+
+Both editors open the Context tab with `?tab=context`. It is one shared component
+(`src/components/project-context/ContextTab`); the editor owns the unsaved
+selection (`useContextDraft`). The run trace drawer on the PR page lists the sent
+documents under "Project Context Attached Specs".
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

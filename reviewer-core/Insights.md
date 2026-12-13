@@ -125,3 +125,9 @@
 - **Where:** `reviewer-core/src/review/run.ts:78-79`, `reviewer-core/src/prompt.ts:256-259,279`, `server/src/modules/reviews/run-executor.ts:218-248,359`
 - **Evidence:** `ReviewInput.specs` is wrapped as untrusted `## Project context` in `assemblePrompt`, but `runOneAgent` never passes `specs` and every trace stores `specs_read: []`; the slot has no budget, unlike skills (`prompt.ts:114-139`). Affects both reviewer-core and server.
 - **Suggestion:** Do not assume project context reaches prompts today; `docs/specs/2026-12-13-project-context.md` adds the feed, a whole-document budget and per-document trace entries.
+
+### 2026-12-13 - Follow-up: The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Refers to:** "2026-12-13 - The engine's project-context slot exists but no caller fills it"
+- **Update:** fixed
+- **Evidence:** The server's `run-executor.ts` passes `ProjectDocInput` entries as `specs`; `resolveProjectDocs` in `src/prompt.ts` applies a 60,000-char whole-document budget (`test/project-context.test.ts`, `server/test/project-context-run.it.test.ts`). Bare-string specs are still unbudgeted.

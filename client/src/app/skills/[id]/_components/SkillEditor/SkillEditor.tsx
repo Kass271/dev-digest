@@ -1,5 +1,6 @@
 /* SkillEditor — TABS + Tabs + tab switch (like AgentEditor). OWNS the draft,
-   so unsaved edits survive tab switches; Preview renders the draft. Guards
+   and the Context tab's selection so unsaved edits survive tab switches;
+   Preview renders the draft. Guards
    reload/close with `beforeunload` while dirty and reports dirtiness upward
    so the page can confirm in-app skill-card navigation. */
 "use client";
@@ -8,6 +9,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Tabs } from "@devdigest/ui";
 import type { SkillDetail } from "@devdigest/shared";
+import { ContextTab } from "@/components/project-context/ContextTab";
+import { useContextDraft } from "@/components/project-context/useContextDraft";
 import type { SkillTab } from "../../../constants";
 import { ConfigTab } from "./_components/ConfigTab";
 import { PreviewTab } from "./_components/PreviewTab";
@@ -32,7 +35,8 @@ export function SkillEditor({
 }) {
   const t = useTranslations("skills");
   const draft = useSkillDraft(skill);
-  const { dirty } = draft;
+  const context = useContextDraft(skill.id);
+  const dirty = draft.dirty || context.dirty;
 
   React.useEffect(() => {
     onDirtyChange?.(dirty);
@@ -56,9 +60,19 @@ export function SkillEditor({
       </div>
       <div style={s.body}>
         {tab === "config" && <ConfigTab skill={skill} draft={draft} onDeleted={onDeleted} />}
+        {tab === "context" && (
+          <ContextTab
+            key={skill.id}
+            mode="skill"
+            targetId={skill.id}
+            draft={context.draft}
+            onDraftChange={context.onDraftChange}
+            skill={skill}
+          />
+        )}
         {tab === "preview" && <PreviewTab body={draft.fields.body} />}
         {tab === "stats" && <StatsTab skill={skill} />}
-        {tab === "versions" && <VersionsTab skill={skill} draftDirty={dirty} />}
+        {tab === "versions" && <VersionsTab skill={skill} draftDirty={draft.dirty} />}
       </div>
     </div>
   );

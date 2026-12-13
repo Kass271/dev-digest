@@ -17,6 +17,8 @@ export {
   wrapUntrusted,
   wrapSkill,
   resolveSkills,
+  renderProjectDoc,
+  resolveProjectDocs,
   neutralizeFenceTags,
   describePrompt,
   sizeSection,
@@ -28,6 +30,8 @@ export {
   type SkillInput,
   type PromptIntent,
   type ResolvedSkills,
+  type ProjectDocInput,
+  type ResolvedProjectDocs,
   type PromptParts,
   type AssembledPrompt,
 } from './prompt.js';

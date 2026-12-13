@@ -329,3 +329,21 @@
 - **Where:** `server/src/db/schema/repos.ts:5-20`, `server/src/modules/repo-intel/types.ts:42-46`, `server/src/modules/repo-intel/routes.ts:48-63`
 - **Evidence:** The `repos` table has no last-sync or last-index timestamp; only repo-intel's per-repo index state carries `updatedAt`. `POST /repos/:id/resync` returns 202 even when the job could not be queued. Found while writing `docs/specs/2026-12-13-project-context.md` (D-15, FR-036, EC-14).
 - **Suggestion:** A UI must detect resync completion by watching `GET /repos/:id/index-state` `updatedAt` with a timeout fallback; "most recently synced repo" needs a stored timestamp before anyone relies on it.
+
+### 2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Where:** `server/src/adapters/tokenizer/index.ts`
+- **Evidence:** Timed `count('a'.repeat(n))` on the old adapter: 5k = 1.2 s, 10k = 5 s, 20k = 21 s (synchronous). The adapter now encodes 200-char slices cut at token boundaries; 60k letters take about 1 s (`server/test/tokenizer.test.ts`).
+- **Suggestion:** Count untrusted text only through `container.tokenizer`; never call `js-tiktoken` `encode` directly on it.
+
+### 2026-12-13 - Follow-up: The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Refers to:** "2026-12-13 - The engine's project-context slot exists but no caller fills it"
+- **Update:** fixed
+- **Evidence:** `run-executor.ts` (`loadProjectContext`) now passes attached documents as `specs` and stores `project_context` and `specs_read`; `resolveProjectDocs` budgets whole documents. Covered by `server/test/project-context-run.it.test.ts` (on feat/lab05-sdd).
+
+### 2026-12-13 - Follow-up: Vendored @devdigest/shared copies have drifted between server and client
+- **Category:** Contradiction
+- **Refers to:** "2026-11-27 - Vendored @devdigest/shared copies have drifted between server and client"
+- **Update:** still present
+- **Evidence:** Project Context added the same `GitClient.listFiles` lines to both `vendor/shared/adapters.ts` (server :247, client :204) and left the older `adapters.ts` differences as they were (decision Q-3); only `contracts/project-context.ts` is a new file identical in both.

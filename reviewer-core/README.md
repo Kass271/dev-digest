@@ -32,12 +32,22 @@ The engine also accepts optional prompt slots the **later milestones** start
 feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus an optional
 `intent` (`PromptIntent`: derived PR intent, rendered as a `## PR intent` section wrapped by `wrapUntrusted('pr-intent')`, with an `INTENT_GUARD` added to the system prompt only when present; findings may carry `outside_intent`, a label that never affects severity, score or verdict), a
 `reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.
-In the starter the server passes only the diff, system prompt, and repo map; the
-extra slots are omitted, so `assemblePrompt` simply leaves those sections out.
+An omitted slot leaves its section out of the prompt.
+
+`specs` takes `ProjectDocInput` (`{ path, text }`) entries or bare strings, and
+renders them under `## Project context`. Bare strings come first, wrapped as
+`spec-<i>` with no heading and no budget. Each document gets a `### <path>` heading
+(characters outside `A-Za-z0-9._/-` become `_`) and its own untrusted block.
+Documents are budgeted by their raw text length (default 60,000 characters,
+override with `projectContextBudgetChars`): an empty one, or one that does not
+fit, is skipped whole. In map-reduce every call repeats the block.
+`ReviewOutcome.projectContext` lists the included and skipped documents.
 
 ## Public API
 
-Exported from `src/index.ts`: `assemblePrompt` / `wrapUntrusted` (prompt),
+Exported from `src/index.ts`: `resolveProjectDocs` / `renderProjectDoc` (project
+documents, with the types `ProjectDocInput` and `ResolvedProjectDocs`),
+`assemblePrompt` / `wrapUntrusted` (prompt),
 `groundFindings` / `groundingSummary` (grounding), `toJsonSchema` / `extractJson`
 / `parseWithRepair` (structured output), plus the `run` entrypoint and
 `reduce`. Contracts (`Review`, `Finding`, `Verdict`, …) come from

@@ -77,6 +77,7 @@ flowchart TB
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions(/:v/restore)<br/>config text only — see Specs/skills.md"]
+    projectContext["project-context<br/>/repos/:repoId/context/(documents|attachments)<br/>Markdown documents attached to agents and skills"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -88,6 +89,24 @@ flowchart TB
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+## Project context
+
+Markdown files of an imported repository, attached to agents and skills per repository and sent with each review run. A document is a `.md` file tracked at HEAD as a regular file (symlinks and submodules are excluded); its text is read from the clone. Code: `src/modules/project-context/`.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /repos/:repoId/context/documents` | `{commit_sha, truncated, documents[{path, chars, source, used_by_agents}]}` |
+| `GET /repos/:repoId/context/documents/content?path=` | `{path, commit_sha, chars, text}` |
+| `GET /repos/:repoId/context/attachments` | `{commit_sha, agents[], skills[]}`; targets with at least one attached path |
+| `PUT /repos/:repoId/context/attachments/agents/:agentId` | body `{paths}`, replaces the set; returns the agent row |
+| `PUT /repos/:repoId/context/attachments/skills/:skillId` | body `{paths}`, replaces the set; returns the skill row |
+
+- **Effective set of an agent:** its own paths plus those of its enabled linked skills, each path once. Saving never bumps an agent or skill version.
+- **Errors:** `404` for a repository, agent or skill outside the workspace; `404 document_not_found`; `409 repo_not_cloned`; `422` with `invalid_path`, `duplicate_paths`, `unknown_document`, `document_unreadable` or `context_budget_exceeded` (`details`: `agent_id`, `agent_name`, `chars`, `limit`). Save checks run in that 422 order.
+- **Limits:** 60,000 characters per model call for an agent's effective set (and for a skill's own set); 5,000 listed documents (`truncated: true` beyond that); 1,024 characters per path; a file over 2 MB has `chars: null` and cannot be attached.
+- **Without a clone:** listing and content answer `409`; attachments return `commit_sha: null` with zero sizes; saving an empty list still succeeds, a non-empty one answers `409`.
+- **In a run:** documents are sent in path order as one untrusted block each under `## Project context`. A document that is `missing`, `not_cloned`, `empty` or `over_budget` is skipped whole and the run continues. The trace records `project_context` (`commit_sha`, `included` with `sent_text`, `skipped`) and `specs_read`; the run log carries paths and counts only.
 
 ## Environment
 

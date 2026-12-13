@@ -11,9 +11,10 @@ import runs from "../../messages/en/runs.json";
 import conventions from "../../messages/en/conventions.json";
 import shell from "../../messages/en/shell.json";
 import common from "../../messages/en/common.json";
+import context from "../../messages/en/context.json";
 import { ToastProvider } from "../lib/toast";
 
-export const TEST_MESSAGES = { skills, agents, runs, conventions, shell, common };
+export const TEST_MESSAGES = { skills, agents, runs, conventions, shell, common, context };
 
 export function renderWithProviders(ui: React.ReactElement, qc = makeQueryClient()) {
   const result = render(
