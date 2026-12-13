@@ -108,3 +108,15 @@
 - **Category:** Contradiction
 - **Evidence:** The Lab 04 checklist expects `list_agents → run_agent_on_pr → get_findings`. On Kass271/dev-digest PR #5, run `8016b703` finished in about 29 s, inside the default 90 s wait. The headless prompt "Review PR #5 … with the Security Reviewer … Are there critical findings?" called only `list_agents → run_agent_on_pr` ($0.23, 3 turns), because the outcome already carries the verdict and findings (`buildOutcome`, rationale cut to 280 chars). That matches the design (`src/instructions.ts:9-10`: get_findings only for `status: "running"` or for existing reviews).
 - **Suggestion:** Demo the third step with a second prompt ("show all findings of the latest Security Reviewer run on PR #5"), or with a run longer than `wait_seconds`, and say so in the README. Don't remove findings from the run outcome just to force the extra call.
+
+### 2026-12-13 - Plain `npx vitest` downloads Vitest 5 when deps are not installed
+- **Category:** Problem
+- **Where:** `mcp/package.json` (`"vitest": "^2.1.9"`), `.claude/skills/sdd-workflow/SKILL.md` §4
+- **Evidence:** With no `mcp/node_modules`, `npx vitest --version` printed "package was not found and will be installed: vitest@5.1.2" and ran 5.1.2, not the pinned 2.1.x; `server/`, `client/`, `reviewer-core/` resolve their local 2.1.9.
+- **Suggestion:** Agents call `npx --no-install vitest …` (fails instead of fetching) or `npm test`, and run `npm ci` in `mcp/` first; the readonly-bash hook already accepts the `--no-install` form.
+
+### 2026-12-13 - Follow-up: Plain `npx vitest` downloads Vitest 5 when deps are not installed
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - Plain `npx vitest` downloads Vitest 5 when deps are not installed"
+- **Update:** new evidence
+- **Evidence:** The `sdd-workflow` skill was renamed to `implement` the same day; the `npx --no-install vitest` rule now lives in `.claude/skills/implement/SKILL.md` §6.

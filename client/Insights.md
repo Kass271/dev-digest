@@ -125,3 +125,9 @@
 - **Refers to:** "2026-12-05 - A long-running `next dev` misses route folders added by a git merge (404)"
 - **Update:** new evidence
 - **Evidence:** Do NOT verify by starting a second `next dev` (e.g. on port 3002) in the same `client/` folder: both share the `client/.next` build folder, the second rewrote it and the running :3000 server then served "Application error: a client-side exception has occurred". Fix: stop the old server, clear the `client/.next` folder, start one `pnpm dev`, hard-reload the browser. To compare servers side by side, use a separate worktree (its own `.next`).
+
+### 2026-12-13 - i18n and hooks describe a Project Context page that was never built
+- **Category:** Contradiction
+- **Where:** `client/messages/en/context.json:1-24`, `client/src/lib/hooks/repo-intel.ts:28`, `client/src/components/app-shell/helpers.ts:30`, `client/src/vendor/ui/nav.ts:21-36`
+- **Evidence:** `context.json` has a "Project Context" page (`.devdigest/specs/`, chunks, re-index, edit) and `activeKeyFor` maps `/context`, but no nav entry or `page.tsx` route exists; `repo-intel.ts:28` refers to a non-existent `ProjectContextView`.
+- **Suggestion:** Treat these as leftovers, not a contract; `docs/specs/2026-12-13-project-context.md` replaces "Chunks" with "Tokens Total" (FR-033) and proposes removing the rest (P-3).

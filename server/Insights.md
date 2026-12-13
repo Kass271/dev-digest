@@ -317,3 +317,9 @@
 - **Where:** `server/src/app.ts:110-115`, `server/test/prompt-log.test.ts:152`, CI workflow "server unit"
 - **Evidence:** `buildApp` awaits `reapStaleRuns()` at boot; without a DB it logs warn "stale-run reaping failed (non-fatal)". The CI "server unit" job has no Postgres, so the test asserting exactly one warn line failed on main (eb535d2) and every branch since 77307f6, while passing locally where the dev DB on :5432 is up. Fixed in 7df8edb by counting only PROMPT_LOG_VERBOSE warnings.
 - **Suggestion:** In unit tests that build the app, never assert on the total count of warn/error log lines; filter by message, or stub the reaper. Check a "passes locally" server test with the dev DB stopped before blaming CI.
+
+### 2026-12-13 - The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Where:** `reviewer-core/src/review/run.ts:78-79`, `reviewer-core/src/prompt.ts:256-259,279`, `server/src/modules/reviews/run-executor.ts:218-248,359`
+- **Evidence:** `ReviewInput.specs` is wrapped as untrusted `## Project context` in `assemblePrompt`, but `runOneAgent` never passes `specs` and every trace stores `specs_read: []`; the slot has no budget, unlike skills (`prompt.ts:114-139`). Affects both reviewer-core and server.
+- **Suggestion:** Do not assume project context reaches prompts today; `docs/specs/2026-12-13-project-context.md` adds the feed, a whole-document budget and per-document trace entries.
