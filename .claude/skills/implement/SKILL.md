@@ -48,7 +48,8 @@ Pass **paths, not text**. Each agent gets: `plan.md` + its task/phase IDs, `cont
 ## 3. Verify, review, fix
 
 1. **Gate C — completeness.** `plan-verifier` with `Mode: completeness`, `ledger.md`, the reports,
-   the spec path if any. Save to `reports/verify-1.md`. Any `MISSING` row → one implementer fix
+   the spec path if any. Save its final text **in full** to `reports/verify-1.md` (the
+   same for every verifier and reviewer report: never a condensed version). Any `MISSING` row → one implementer fix
    round for those rows (as Fix list rows, §7), then re-run only those rows (`Mode: closure`).
 2. **Review** — skip entirely in the **lean** tier (`/pr-self-review` in step 5 reviews the same
    skills in full). In the **full** tier:
@@ -61,6 +62,8 @@ Pass **paths, not text**. Each agent gets: `plan.md` + its task/phase IDs, `cont
      covers, the changed-file list and `context-pack.md`. Save to `reports/arch-1.md`, `sec-1.md`.
      Skip security-reviewer under the §8 skip rule.
 3. **Fix list.** Merge verifier gaps and verified reviewer findings into `reports/fix-list.md` (§7).
+   Also give a row to every risk, deviation or "spot to check" note in the implementer and reviewer
+   reports, including notes a reviewer marked "not a finding": fix it, or `wontfix` with a reason.
    Decide each row yourself: CRITICAL/HIGH → fix; MEDIUM → fix if the fix is local and small,
    else `wontfix` with a reason. Show the user the list in ≤ 10 lines before fixing anything that
    is not mechanical.
@@ -72,7 +75,11 @@ Pass **paths, not text**. Each agent gets: `plan.md` + its task/phase IDs, `cont
 
 ## 4. Hand-over
 
-1. Optional `doc-writer` when the plan has doc tasks.
+1. Optional `doc-writer` when the plan has doc tasks. If only `*.md` files changed since the last
+   `scope.json`, rewrite it (`route.py` → `reports/scope.json`) so `/pr-self-review` can still reuse
+   the review round. If anything else changed, leave it.
+   Then Write `.claude/work/<feature>/verification.md` (tracked, ≤ 60 lines): verifier verdict and
+   every non-PASS row, review findings with their final status, test command results.
 2. Tell the user, in ≤ 15 lines: status per stage, Spec coverage result (all PASS → they may set the
    spec `implemented`), open `wontfix` rows, and the next step: `/pr-self-review` (it reuses the
    review round when `diff_hash` still matches). Never commit, push or open a PR from this command.
@@ -129,6 +136,7 @@ cd client && pnpm exec vitest run src/path/Thing.test.tsx --bail 1
 ```
 .claude/work/<feature>/
   plan.md  ledger.md  context-pack.md        # tracked
+  verification.md                            # tracked, written at hand-over (§4)
   reports/   # git-ignored: baseline.md, impl-P<n>.md | T<n>.md, verify-1.md, scope.json,
              #   arch-1.md, sec-1.md, fix-list.md, verify-2.md, arch-2.md, sec-2.md
   diffs/     # git-ignored: diff-server.patch, diff-client.patch, diff-core.patch, diff-mcp.patch, diff-contracts.patch

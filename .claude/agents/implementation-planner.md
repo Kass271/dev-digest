@@ -173,6 +173,12 @@ new blocking question, return Analysis & questions again with only the open item
 - After the flow: the same verifier and reviewers as in Multi-Agent mode; no separate test-writer
   pass unless the verifier reports test gaps.
 
+Two checks no implementation reviewer covers, so the plan must state them in the step:
+- **Untrusted input into a synchronous library call** (tokenizer, parser, diff, regex): name the
+  size bound and a timing test with a worst-case input.
+- **Schema steps:** name an index for every foreign key that no primary key or index already leads
+  with.
+
 ## Output format (round 2)
 
 Return exactly this, nothing before it:
