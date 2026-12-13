@@ -323,3 +323,9 @@
 - **Where:** `reviewer-core/src/review/run.ts:78-79`, `reviewer-core/src/prompt.ts:256-259,279`, `server/src/modules/reviews/run-executor.ts:218-248,359`
 - **Evidence:** `ReviewInput.specs` is wrapped as untrusted `## Project context` in `assemblePrompt`, but `runOneAgent` never passes `specs` and every trace stores `specs_read: []`; the slot has no budget, unlike skills (`prompt.ts:114-139`). Affects both reviewer-core and server.
 - **Suggestion:** Do not assume project context reaches prompts today; `docs/specs/2026-12-13-project-context.md` adds the feed, a whole-document budget and per-document trace entries.
+
+### 2026-12-13 - Repos store no sync time; resync answers 202 even when nothing was queued
+- **Category:** Problem
+- **Where:** `server/src/db/schema/repos.ts:5-20`, `server/src/modules/repo-intel/types.ts:42-46`, `server/src/modules/repo-intel/routes.ts:48-63`
+- **Evidence:** The `repos` table has no last-sync or last-index timestamp; only repo-intel's per-repo index state carries `updatedAt`. `POST /repos/:id/resync` returns 202 even when the job could not be queued. Found while writing `docs/specs/2026-12-13-project-context.md` (D-15, FR-036, EC-14).
+- **Suggestion:** A UI must detect resync completion by watching `GET /repos/:id/index-state` `updatedAt` with a timeout fallback; "most recently synced repo" needs a stored timestamp before anyone relies on it.
