@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { screen, cleanup, fireEvent, within, act } from "@testing-library/react";
+import { screen, cleanup, fireEvent, within, act, waitFor } from "@testing-library/react";
 import type { ProjectDocument } from "@devdigest/shared";
 import { renderWithProviders, mockFetch, reply } from "../../../../../../test/render";
 import { RepoProvider } from "../../../../../../lib/repo-context";
@@ -166,6 +166,16 @@ describe("ProjectContextView", () => {
     expect(screen.getByRole("button", { name: "Re-index" })).toBeEnabled();
     expect(listings()).toBe(2);
     expect(resyncs()).toBe(1);
+  });
+
+  it("stops waiting at once when the resync request fails", async () => {
+    const { resyncs } = setup({
+      routes: { [RESYNC]: reply(500, { error: { code: "internal", message: "boom" } }) },
+    });
+    await screen.findByText("Body text");
+    fireEvent.click(screen.getByRole("button", { name: "Re-index" }));
+    await waitFor(() => expect(resyncs()).toBe(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Re-index" })).toBeEnabled());
   });
 
   it("gives up after 60 s without an error (AC-34, EC-14)", async () => {

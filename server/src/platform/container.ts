@@ -33,6 +33,7 @@ import { BlastService } from '../modules/blast/service.js';
 import { ProjectContextRepository } from '../modules/project-context/repository.js';
 import { ProjectContextService } from '../modules/project-context/service.js';
 import { readContainedFile } from './contained-read.js';
+import { cloneExists } from './clone-exists.js';
 import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -156,6 +157,7 @@ export class Container {
       repo: new ProjectContextRepository(this.db),
       git: this.git,
       read: readContainedFile,
+      cloneExists,
     }));
   }
 

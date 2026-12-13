@@ -46,17 +46,18 @@ describe("ProjectContextSection", () => {
   it("shows the short commit SHA and one collapsed row per document with tokens and source", () => {
     renderSection();
     expect(screen.getByText("abcdef1")).toBeInTheDocument();
-    const a = screen.getByRole("button", { name: "docs/a.md" });
+    // The accessible name keeps the visible token count and source, not only the path.
+    const a = screen.getByRole("button", { name: /docs\/a\.md.*~1,200 tokens.*via agent/ });
     expect(a).toHaveAttribute("aria-expanded", "false");
-    expect(a).toHaveTextContent("~1,200 tokens");
-    expect(a).toHaveTextContent("via agent");
-    expect(screen.getByRole("button", { name: "docs/specs/s.md" })).toHaveTextContent("via skill api-rules");
+    expect(
+      screen.getByRole("button", { name: /docs\/specs\/s\.md.*~200 tokens.*via skill api-rules/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Rate limits/)).not.toBeInTheDocument();
   });
 
   it("expands a row to the exact sent text and opens the full view", () => {
     renderSection();
-    const row = screen.getByRole("button", { name: "docs/a.md" });
+    const row = screen.getByRole("button", { name: /docs\/a\.md/ });
     fireEvent.click(row);
     expect(row).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/Rate limits/).textContent).toBe("### docs/a.md\nRate limits: 100 rpm");

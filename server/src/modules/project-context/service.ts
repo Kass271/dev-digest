@@ -29,6 +29,8 @@ export interface ProjectContextDeps {
   git: Pick<GitClient, 'listFiles' | 'currentHead'>;
   /** Contained read of a repo-relative file; null = refused, missing or too large. */
   read: (clonePath: string, rel: string) => Promise<string | null>;
+  /** False only when there is no git clone at the path. */
+  cloneExists: (clonePath: string) => Promise<boolean>;
 }
 
 export interface ContextRepo {
@@ -252,8 +254,10 @@ export class ProjectContextService {
         ref,
         tracked: files.filter(isMarkdownPath).sort(comparePaths),
       };
-    } catch {
-      return null;
+    } catch (err) {
+      // Only a missing clone is "not cloned"; any other git failure surfaces.
+      if (!(await this.deps.cloneExists(repo.clonePath))) return null;
+      throw err;
     }
   }
 

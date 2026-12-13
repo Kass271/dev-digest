@@ -90,6 +90,31 @@ class RetroStatsTest(unittest.TestCase):
         self.assertIn("| **all** |", md)
         self.assertIn("researcher", md)
 
+    def test_secrets_are_redacted_from_commands_and_urls(self):
+        secrets = ["sk-abcdefghij1234", "hunter2hunter2", "ghp_abcdefghij1234", "s3cr3tvalue", "pa55word"]
+        events = [
+            {"who": "main", "tool": "Bash", "input": {"command": c}}
+            for c in (
+                f"OPENAI_API_KEY={secrets[0]} pnpm test",
+                f"curl -H 'Authorization: Bearer {secrets[1]}' https://x.dev",
+                f"git clone https://{secrets[2]}@github.com/a/b",
+                f"login --password {secrets[4]}",
+            )
+        ] + [{"who": "main", "tool": "WebFetch", "input": {"url": f"https://x.dev/?token={secrets[3]}&a=1"}}]
+        out = json.dumps(rs.duplication(events * 2, 10))
+        for secret in secrets:
+            self.assertNotIn(secret, out)
+        self.assertIn("[REDACTED]", out)
+        self.assertIn("&a=1", out)
+
+    def test_shared_reads_are_filtered_before_the_top_cut(self):
+        def read(who, path):
+            return {"who": who, "tool": "Read", "input": {"file_path": path}}
+        events = [read("main", "/solo.ts")] * 3 + [read("main", "/shared.ts"), read("x", "/shared.ts")]
+        d = rs.duplication(events, 1)
+        self.assertEqual([r["item"] for r in d["repeated_reads"]], ["/solo.ts"])
+        self.assertEqual([r["item"] for r in d["reads_by_several_agents"]], ["/shared.ts"])
+
     def test_project_slug(self):
         self.assertEqual(rs.project_slug("/Users/a/agentic_eng/dev-digest"), "-Users-a-agentic-eng-dev-digest")
 

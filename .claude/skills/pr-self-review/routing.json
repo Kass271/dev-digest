@@ -28,7 +28,8 @@
     "pr-self-review",
     "pr-review-fix",
     "implement",
-    "spec-writing"
+    "spec-writing",
+    "workflow-retro"
   ],
   "chunk_lines": 2500,
   "large_diff_lines": 1500

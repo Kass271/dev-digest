@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { ProjectDocument } from "@devdigest/shared";
-import { agentEffective, filterDocs, orderRows, overLimit, selectionSize } from "./helpers";
+import { ApiError } from "@/lib/api";
+import { fmt } from "@/lib/project-context";
+import { agentEffective, errorMessage, filterDocs, orderRows, overLimit, selectionSize } from "./helpers";
 
 const doc = (path: string, chars: number | null = 100): ProjectDocument => ({
   path,
@@ -43,5 +45,51 @@ describe("project-context helpers", () => {
     expect(overLimit(60_000, false)).toBe(false);
     expect(overLimit(60_001, false)).toBe(true);
     expect(overLimit(0, true)).toBe(true);
+  });
+
+  const apiError = (code?: string, details?: unknown) => new ApiError("x", 422, code, details);
+  const budget = { chars: fmt(60_001), limit: fmt(60_000) };
+
+  it.each([
+    ["a non-API error", new Error("offline"), { key: "fb" }],
+    ["an API error without a code", apiError(), { key: "fb" }],
+    ["an unmapped code", apiError("internal"), { key: "fb" }],
+    ["not_found", apiError("not_found"), { key: "errors.notFound" }],
+    ["repo_not_cloned", apiError("repo_not_cloned"), { key: "errors.notCloned" }],
+    ["document_not_found", apiError("document_not_found"), { key: "errors.documentNotFound" }],
+    ["invalid_path", apiError("invalid_path"), { key: "errors.invalidPath" }],
+    ["duplicate_paths", apiError("duplicate_paths"), { key: "errors.duplicate" }],
+    [
+      "unknown_document",
+      apiError("unknown_document", { paths: ["a.md", "b.md"] }),
+      { key: "errors.unknownDocument", values: { count: 2 } },
+    ],
+    [
+      "unknown_document without details",
+      apiError("unknown_document"),
+      { key: "errors.unknownDocument", values: { count: 1 } },
+    ],
+    [
+      "document_unreadable",
+      apiError("document_unreadable", { path: "big.md" }),
+      { key: "errors.unreadable", values: { path: "big.md" } },
+    ],
+    [
+      "document_unreadable without details",
+      apiError("document_unreadable"),
+      { key: "errors.unreadable", values: { path: "" } },
+    ],
+    [
+      "context_budget_exceeded for an agent",
+      apiError("context_budget_exceeded", { agent_name: "sec", chars: 60_001, limit: 60_000 }),
+      { key: "errors.overBudget", values: { ...budget, agent_name: "sec" } },
+    ],
+    [
+      "context_budget_exceeded for the selection itself",
+      apiError("context_budget_exceeded", { agent_name: null, chars: 60_001, limit: 60_000 }),
+      { key: "errors.overBudgetOwn", values: budget },
+    ],
+  ])("maps %s to its message", (_name, error, expected) => {
+    expect(errorMessage(error, "fb")).toEqual(expected);
   });
 });

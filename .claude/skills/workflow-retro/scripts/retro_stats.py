@@ -33,6 +33,26 @@ def short(text: str) -> str:
     return text.replace(HOME, "~") if isinstance(text, str) else text
 
 
+SECRET_PATTERNS = [
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"), "[REDACTED]"),
+    (re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{10,}"
+                r"|AKIA[0-9A-Z]{12,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{8,}|xox[abposr]-[A-Za-z0-9-]{8,}"
+                r"|glpat-[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"), "[REDACTED]"),
+    (re.compile(r"\b([a-z][a-z0-9+.-]*://)[^\s/@]+@", re.I), r"\1[REDACTED]@"),
+    (re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}", re.I), r"\1 [REDACTED]"),
+    (re.compile(r"""(\s(?:-u|--user|--password|--token|--api-key)[\s=]+)["']?[^\s"']+"""), r"\1[REDACTED]"),
+    (re.compile(r"""([A-Za-z0-9_-]*(?:key|token|secret|password|passwd)[A-Za-z0-9_-]*)\s*[=:]\s*["']?[^\s"',;&]+""", re.I),
+     r"\1=[REDACTED]"),
+]
+
+
+def redact(text: str) -> str:
+    """Best-effort secret scrubber: stats files feed a committed ledger."""
+    for pattern, repl in SECRET_PATTERNS:
+        text = pattern.sub(repl, text)
+    return text
+
+
 def project_slug(cwd: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "-", cwd)
 
@@ -166,11 +186,11 @@ def duplication(events: list, top: int) -> dict:
                 key += f" [{inp.get('offset', 0)}+{inp.get('limit', '')}]"
             reads[key].append(who)
         elif ev["tool"] == "Bash" and inp.get("command"):
-            commands[short(inp["command"]).strip()[:160]].append(who)
+            commands[redact(short(inp["command"])).strip()[:160]].append(who)
         elif ev["tool"] == "WebFetch" and inp.get("url"):
-            fetches[inp["url"]].append(who)
+            fetches[redact(inp["url"])].append(who)
         elif ev["tool"] == "WebSearch" and inp.get("query"):
-            searches[inp["query"].strip().lower()].append(who)
+            searches[redact(inp["query"].strip()).lower()].append(who)
 
     def repeated(table):
         rows = [
@@ -178,15 +198,16 @@ def duplication(events: list, top: int) -> dict:
             for k, v in table.items() if len(v) > 1
         ]
         rows.sort(key=lambda r: (-r["count"], r["item"]))
-        return rows[:top]
+        return rows
 
-    cross_agent_reads = [r for r in repeated(reads) if len(r["by"]) > 1]
+    all_reads = repeated(reads)
     return {
-        "repeated_reads": repeated(reads),
-        "reads_by_several_agents": cross_agent_reads,
-        "repeated_commands": repeated(commands),
-        "repeated_fetches": repeated(fetches),
-        "repeated_searches": repeated(searches),
+        "repeated_reads": all_reads[:top],
+        # filter before the cut, so shared reads below the top N are not lost
+        "reads_by_several_agents": [r for r in all_reads if len(r["by"]) > 1][:top],
+        "repeated_commands": repeated(commands)[:top],
+        "repeated_fetches": repeated(fetches)[:top],
+        "repeated_searches": repeated(searches)[:top],
     }
 
 

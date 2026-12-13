@@ -9,6 +9,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import * as t from '../src/db/schema.js';
+import { ProjectContextRepository } from '../src/modules/project-context/repository.js';
 import { SimpleGitClient } from '../src/adapters/git/simple-git.js';
 import { MockEmbedder } from '../src/adapters/mocks.js';
 
@@ -343,6 +344,29 @@ d('Project context (Testcontainers pg)', () => {
     expect((await attachments(repoId)).agents.map((r) => r.agent_id)).not.toContain(
       foreignAgent.id,
     );
+  });
+
+  it('serialises concurrent replaces of one target', async () => {
+    const repository = new ProjectContextRepository(pg.handle.db);
+    const repoId = await addRepo('budget');
+    const agent = await createAgent();
+    const skill = await createSkill();
+    const paths = ['docs/a.md', 'docs/b.md'];
+    for (let round = 0; round < 5; round++) {
+      // From an empty set, unlocked replaces delete nothing and collide on insert.
+      await repository.replaceAgentAttachments(w1, repoId, agent.id, []);
+      await repository.replaceSkillAttachments(w1, repoId, skill.id, []);
+      await Promise.all(
+        Array.from({ length: 4 }, () => [
+          repository.replaceAgentAttachments(w1, repoId, agent.id, paths),
+          repository.replaceSkillAttachments(w1, repoId, skill.id, paths),
+        ]).flat(),
+      );
+    }
+    const agentRows = await repository.agentAttachmentsForAgent(w1, repoId, agent.id);
+    expect(agentRows.map((r) => r.path).sort()).toEqual(paths);
+    const skillRows = await repository.skillAttachments(w1, repoId);
+    expect(skillRows.filter((r) => r.targetId === skill.id)).toHaveLength(paths.length);
   });
 
   it('removes attachment rows when the agent, skill or repo is deleted (AC-29)', async () => {

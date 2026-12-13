@@ -48,7 +48,6 @@ function DocRow({ doc }: { doc: IncludedDoc }) {
       <button
         type="button"
         aria-expanded={open}
-        aria-label={doc.path}
         onClick={() => setOpen((o) => !o)}
         style={styles.toggle}
       >

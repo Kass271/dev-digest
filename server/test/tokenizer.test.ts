@@ -25,6 +25,13 @@ describe('TiktokenTokenizer', () => {
     expect(tokenizer.count(text)).toBe(getEncoding('cl100k_base').encode(text).length);
   });
 
+  it('counts a special-token literal as text and stays on the real encoder', () => {
+    const fresh = new TiktokenTokenizer();
+    const text = 'before <|endoftext|> after';
+    expect(fresh.count(text)).toBe(getEncoding('cl100k_base').encode(text, [], []).length);
+    expect(fresh.count('a'.repeat(800))).toBe(100);
+  });
+
   it('counts empty text as zero', () => {
     expect(tokenizer.count('')).toBe(0);
   });

@@ -119,6 +119,13 @@ export class ProjectContextRepository {
     paths: string[],
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
+      // Serialises concurrent replaces for one agent; without it two inserts can
+      // hit the primary key. `no key update` does not block FK checks.
+      await tx
+        .select({ id: t.agents.id })
+        .from(t.agents)
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, agentId)))
+        .for('no key update');
       await tx
         .delete(t.agentContextDocs)
         .where(
@@ -142,6 +149,13 @@ export class ProjectContextRepository {
     paths: string[],
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
+      // Serialises concurrent replaces for one skill; without it two inserts can
+      // hit the primary key. `no key update` does not block FK checks.
+      await tx
+        .select({ id: t.skills.id })
+        .from(t.skills)
+        .where(and(eq(t.skills.workspaceId, workspaceId), eq(t.skills.id, skillId)))
+        .for('no key update');
       await tx
         .delete(t.skillContextDocs)
         .where(

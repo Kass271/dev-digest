@@ -36,5 +36,7 @@ The spec is not ready to be marked `implemented`: NFR-005–007, NFR-009 and SC-
 `mcp` and `e2e` are unchanged; their suites were not run.
 
 ## PR self-review
-**PASS**: 0 CRITICAL, 0 HIGH, 12 MEDIUM, 1 pre-existing (all open; not re-verified against the code).
-It ran before the feature was committed and before the later workflow edits, so it is out of date for the PR gate.
+First run (on the uncommitted tree): PASS, 0 CRITICAL, 0 HIGH, 12 MEDIUM, 1 pre-existing.
+All 13 findings were then fixed, with new migration `0014` (indexes), applied to the dev DB.
+Full run after the fixes: reviewer-core 87, server 396 unit + 83 integration, client 314; typechecks pass.
+The review that follows these fixes writes its report to `.claude/pr-self-review/` (not tracked).

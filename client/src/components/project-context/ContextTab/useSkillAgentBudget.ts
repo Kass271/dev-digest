@@ -1,5 +1,6 @@
 /* Skill mode pre-save check: would any agent using the skill go over the limit
-   with this selection? (own documents ∪ other enabled skills ∪ the draft) */
+   with this selection? (own documents ∪ other enabled skills ∪ the draft). A disabled skill reaches no
+   agent, so the server does not check any for it. */
 "use client";
 
 import type { ProjectContextAttachments, ProjectDocument, SkillDetail } from "@devdigest/shared";
@@ -16,7 +17,7 @@ export function useSkillAgentBudget(
   const agents = skill?.used_by ?? [];
   const linkQueries = useAgentSkillLinksFor(agents.map((a) => a.agent_id));
   const skillsQ = useSkills();
-  if (!skill) return { loading: false, over: null };
+  if (!skill || !skill.enabled) return { loading: false, over: null };
 
   const loading = skillsQ.isLoading || linkQueries.some((q) => q.isLoading);
   for (const [i, agent] of agents.entries()) {

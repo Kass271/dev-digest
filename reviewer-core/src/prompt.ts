@@ -508,7 +508,13 @@ export function describePrompt(
   }
   if (a.memory) add('memory', 'project_context', a.memory, false, { items: { count: parts.memory?.length ?? 0 } });
   if (a.repo_map) add('repo_map', 'repo_intel', a.repo_map, true);
-  if (a.specs) add('specs', 'project_context', a.specs, true, { items: { count: parts.specs?.length ?? 0 } });
+  if (a.specs) {
+    // Count what is sent: bare strings plus the documents that were not skipped.
+    const bare = parts.specs?.filter((s) => typeof s === 'string').length ?? 0;
+    add('specs', 'project_context', a.specs, true, {
+      items: { count: bare + assembled.projectDocs.included.length },
+    });
+  }
   if (a.callers) add('callers', 'repo_intel', a.callers, true);
   const diffText = wrapUntrusted('diff', parts.diff);
   add('diff', 'git_diff', diffText, true, {

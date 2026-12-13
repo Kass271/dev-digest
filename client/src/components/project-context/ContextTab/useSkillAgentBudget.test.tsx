@@ -14,7 +14,7 @@ afterEach(() => {
 const doc = (path: string, chars: number): ProjectDocument => ({ path, chars, source: "docs", used_by_agents: 0 });
 const DOCS = [doc("docs/draft.md", 1000), doc("docs/own.md", 30_000), doc("docs/other.md", 29_001), doc("docs/off.md", 50_000)];
 
-const SKILL = { id: "s1", used_by: [{ agent_id: "a1", name: "security-agent" }] } as SkillDetail;
+const SKILL = { id: "s1", enabled: true, used_by: [{ agent_id: "a1", name: "security-agent" }] } as SkillDetail;
 
 const skillRow = (skill_id: string, paths: string[]) => ({ skill_id, paths, missing_paths: [], chars: 0 });
 const ATTACHMENTS = {
@@ -51,6 +51,11 @@ describe("useSkillAgentBudget", () => {
   it("passes at or under the limit, ignoring disabled skills and the skill's saved paths", async () => {
     const result = await run([]);
     expect(result.current.over).toBeNull();
+  });
+
+  it("checks no agent for a disabled skill, as the server does", async () => {
+    const result = await run(["docs/draft.md"], { ...SKILL, enabled: false });
+    expect(result.current).toEqual({ loading: false, over: null });
   });
 
   it("checks nothing without a skill (agent mode)", async () => {

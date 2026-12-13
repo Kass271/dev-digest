@@ -36,7 +36,8 @@ export function useReindexWait(repoId: string) {
   const start = () => {
     if (waiting) return;
     setWait({ before: updatedAt });
-    resync.mutate();
+    // A failed request will never advance the index: stop waiting at once.
+    resync.mutate(undefined, { onError: () => setWait(null) });
   };
 
   return { waiting, start, updatedAt };

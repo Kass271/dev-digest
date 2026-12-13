@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ChatMessage, LLMProvider, UnifiedDiff } from '@devdigest/shared';
 import {
-  assemblePrompt,
+  assemblePrompt, describePrompt,
   renderProjectDoc,
   resolveProjectDocs,
   type PromptParts,
@@ -134,6 +134,17 @@ describe('resolveProjectDocs — budget (AC-22)', () => {
     ]);
     expect(r.included[0]!.rendered).toContain(docs[0]!.text);
     expect(r.block).toBe(r.included.map((d) => d.rendered).join('\n\n'));
+  });
+
+  it('counts only the sent entries in the specs section metadata', () => {
+    const parts = {
+      system: 's',
+      diff: 'D',
+      specs: ['plain', doc('a.md', 5), doc('big.md', 11), doc('empty.md', 0)],
+      projectContextBudgetChars: 10,
+    };
+    const specs = describePrompt(parts, assemblePrompt(parts)).find((s) => s.name === 'specs');
+    expect(specs?.items).toEqual({ count: 2 });
   });
 
   it('honours the budget override and returns no block when nothing fits', () => {

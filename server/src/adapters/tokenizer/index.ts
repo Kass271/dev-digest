@@ -62,7 +62,8 @@ export class TiktokenTokenizer implements Tokenizer {
       let total = 0;
       for (let start = 0, end = 0; start < text.length; start = end) {
         end = sliceEnd(text, start);
-        total += this.enc.encode(text.slice(start, end)).length;
+        // Text such as `<|endoftext|>` is counted as ordinary text, never rejected.
+        total += this.enc.encode(text.slice(start, end), [], []).length;
       }
       return total;
     } catch {

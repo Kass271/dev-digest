@@ -27,6 +27,7 @@ export const agentContextDocs = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.repoId, t.agentId, t.path] }),
     wsRepoIdx: index('agent_context_docs_ws_repo_idx').on(t.workspaceId, t.repoId),
+    agentIdx: index('agent_context_docs_agent_idx').on(t.agentId),
   }),
 );
 
@@ -48,5 +49,6 @@ export const skillContextDocs = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.repoId, t.skillId, t.path] }),
     wsRepoIdx: index('skill_context_docs_ws_repo_idx').on(t.workspaceId, t.repoId),
+    skillIdx: index('skill_context_docs_skill_idx').on(t.skillId),
   }),
 );

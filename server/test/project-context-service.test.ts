@@ -48,7 +48,9 @@ function setup(opts: Setup = {}) {
     return size === null || size === undefined ? null : 'x'.repeat(size);
   });
   const git = new MockGitClient({ trackedFiles: [...Object.keys(files), 'src/x.ts'] });
-  return { service: new ProjectContextService({ repo, git, read }), repo, read };
+  const cloneExists = vi.fn(async () => true);
+  const service = new ProjectContextService({ repo, git, read, cloneExists });
+  return { service, repo, read, git, cloneExists };
 }
 
 async function failure(promise: Promise<unknown>): Promise<AppError> {
@@ -78,6 +80,14 @@ describe('ProjectContextService documents', () => {
     const { service } = setup({ cloned: false });
     expect((await failure(service.listDocuments(WS, REPO))).code).toBe('repo_not_cloned');
     expect((await failure(service.getDocument(WS, REPO, 'docs/a.md'))).statusCode).toBe(409);
+  });
+
+  it('treats a git failure as "not cloned" only when the clone is missing', async () => {
+    const { service, git, cloneExists } = setup();
+    vi.spyOn(git, 'listFiles').mockRejectedValue(new Error('index file corrupt'));
+    await expect(service.listDocuments(WS, REPO)).rejects.toThrow('index file corrupt');
+    cloneExists.mockResolvedValue(false);
+    expect((await failure(service.listDocuments(WS, REPO))).code).toBe('repo_not_cloned');
   });
 
   it.each([
