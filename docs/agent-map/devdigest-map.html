@@ -1,13 +1,13 @@
-<title>DevDigest: карта агентів</title>
+<title>DevDigest: agent map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap&subset=cyrillic" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: technical explainer for the person building the project
    IDEA a precision instrument panel: wiring map of the project, components light up when a flow runs through them
    PICTURE each tab opens on a live node-and-wire diagram; clicking lights neighbours, cases replay step by step
    COLOUR aluminium ground, black ink, orange pointer for hooks/active wires; blue agents, green skills, violet artefacts
-   TYPE Golos Text (Cyrillic-native) + JetBrains Mono for paths
+   TYPE Golos Text + JetBrains Mono for paths
    LAYOUT laptop: diagram left, explanation panel right; phone: diagram stacked, explanation as bottom sheet */
 :root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#ffffff,#1d1f22);--ink:light-dark(#111214,#eceef0);--mute:light-dark(#585c63,#9ba1a9);--line:light-dark(#c7c9cd,#34373c);--acc:light-dark(#e64600,#ff6a26);--soft:light-dark(#fff1ea,#2c1d16);--agent:light-dark(#2448d8,#8da2ff);--skill:light-dark(#077a4c,#4fd49c);--art:light-dark(#6f3fd0,#b9a0ff);--ok:light-dark(#077a4c,#4fd49c);--bad:light-dark(#c4001a,#ff6b7d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -134,62 +134,62 @@ td code{font-size:12px;overflow-wrap:anywhere}
 </style>
 
 <header><div class="wrap hd">
-  <div class="brand">DevDigest <span>·</span> карта</div>
+  <div class="brand">DevDigest <span>·</span> map</div>
   <nav role="tablist">
-    <button data-tab="aim" role="tab">Мета проєкту</button>
-    <button data-tab="config" role="tab">Агенти, скіли, хуки</button>
-    <button data-tab="cases" role="tab">Сценарії</button>
-    <button data-tab="sim" role="tab">Симуляція</button>
+    <button data-tab="aim" role="tab">Project aim</button>
+    <button data-tab="config" role="tab">Agents, skills, hooks</button>
+    <button data-tab="cases" role="tab">Scenarios</button>
+    <button data-tab="sim" role="tab">Simulation</button>
   </nav>
 </div></header>
 
 <main class="wrap">
 <section id="t-aim">
-  <h1>Локальний AI-рев'юер pull request'ів</h1>
-  <p class="lead">Імпортуєте PR → агенти рев'юють diff → отримуєте <b>обґрунтовані знахідки</b>: кожна посилається на реальний рядок diff, інакше її відкидає grounding gate. Натисніть на будь-який блок схеми.</p>
+  <h1>A local AI reviewer for pull requests</h1>
+  <p class="lead">Import a PR → agents review the diff → you get <b>grounded findings</b>: each one cites a real diff line, or the grounding gate drops it. Click any block in the diagram.</p>
   <div class="facts">
-    <div class="fact"><b>Все локально</b><span>Postgres у Docker, API і студія на вашій машині. Назовні ходять лише GitHub і LLM.</span></div>
-    <div class="fact"><b>Без вигаданих рядків</b><span>Знахідку без цитати з diff відкидає механічний фільтр, а оцінку перераховує код.</span></div>
-    <div class="fact"><b>Контекст репозиторію</b><span>repo-intel індексує символи й імпорти, намір PR іде в кожне рев'ю.</span></div>
+    <div class="fact"><b>Everything local</b><span>Postgres in Docker, the API and the studio on your machine. Only GitHub and the LLM are called from outside.</span></div>
+    <div class="fact"><b>No invented lines</b><span>A finding without a quote from the diff is dropped by a mechanical filter, and the score is recomputed by code.</span></div>
+    <div class="fact"><b>Repository context</b><span>repo-intel indexes symbols and imports; the PR intent goes into every review.</span></div>
   </div>
   <div class="layout">
     <div class="stage"><div class="dia" id="dia-aim"></div>
-      <div class="legend"><span class="k-ext">Зовнішнє</span><span class="k-app">Студія</span><span class="k-input">Контекст рев'ю</span><span class="k-core">Рушій reviewer-core</span><span class="k-out">Результат</span></div>
+      <div class="legend"><span class="k-ext">External</span><span class="k-app">Studio</span><span class="k-input">Review context</span><span class="k-core">reviewer-core engine</span><span class="k-out">Result</span></div>
     </div>
     <aside class="info" id="info-aim"></aside>
   </div>
 </section>
 
 <section id="t-config" hidden>
-  <h1>Як Claude Code розробляє цей проєкт</h1>
-  <p class="lead">Файли контексту, 4 хуки з <code>.claude/settings.json</code>, 7 агентів і 16 скілів. Оберіть елемент, щоб побачити його зв'язки й сценарії, в яких він бере участь.</p>
+  <h1>How Claude Code develops this project</h1>
+  <p class="lead" id="cfg-lead"></p>
   <div class="caption" id="cap"></div>
   <div class="layout">
     <div class="stage"><div class="dia" id="dia-cfg"></div>
-      <div class="legend"><span class="k-ctx">Контекст (.md)</span><span class="k-hook">Хук</span><span class="k-agent">Агент</span><span class="k-skill">Скіл</span><span class="k-art">Артефакт / CI</span></div>
+      <div class="legend"><span class="k-ctx">Context (.md)</span><span class="k-hook">Hook</span><span class="k-agent">Agent</span><span class="k-skill">Skill</span><span class="k-art">Artifact / CI</span></div>
     </div>
     <aside class="info" id="info-cfg"></aside>
   </div>
 </section>
 
 <section id="t-cases" hidden>
-  <h1>Яка задача запускає який ланцюжок</h1>
-  <p class="lead">Оберіть сценарій: побачите кроки по черзі, і які хуки, агенти та скіли спрацюють. Чіпи ведуть на схему конфігурації, а «Зачіпає продукт» веде на першу схему.</p>
+  <h1>Which task starts which chain</h1>
+  <p class="lead">Pick a scenario to see its steps in order and which hooks, agents and skills fire. Chips lead to the configuration diagram; "Touches the product" leads to the first diagram.</p>
   <div class="cases"><div class="clist" id="clist"></div><div class="cdet stage" id="cdet"></div></div>
 </section>
 
 <section id="t-sim" hidden>
-  <h1>Перевірте, що правила справді так працюють</h1>
-  <p class="lead">Нижче — логіка справжніх файлів, перенесена в JavaScript рядок у рядок: регулярні вирази хуків, маршрути з <code>routing.json</code>, правило вердикту <code>report.py</code>. Python тут не запускається, але правила ті самі, тому й результати збігаються.</p>
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="runall">Запустити всі 27 перевірок</button><span id="allsum" class="note" style="margin:0"></span></div>
+  <h1>Check that the rules really work this way</h1>
+  <p class="lead">Below is the logic of the real files, ported to JavaScript line by line: the hook rules, the routes from <code>routing.json</code>, the <code>report.py</code> verdict rule. Python does not run here, but the rules are the same, so the results match.</p>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="runall">Run all checks</button><span id="allsum" class="note" style="margin:0"></span></div>
   <div class="scroll" id="allout" style="margin-top:12px"></div>
 
-  <div class="subh">Конвеєр PR: маршрут → вердикт → гейт</div>
-  <p class="note">Змініть файли або знахідки, натисніть «Фіналізувати», потім запустіть гейт. Якщо змінити список файлів уже після фіналізації, звіт стане застарілим і гейт заблокує PR.</p>
+  <div class="subh">PR pipeline: route → verdict → gate</div>
+  <p class="note">Change the files or findings, click "Finalize", then run the gate. If you change the file list after finalizing, the report becomes stale and the gate blocks the PR.</p>
   <div class="sim">
     <div class="panel">
-      <h3>1. Маршрутизація файлів</h3><span class="src mono">route.py + routing.json</span>
-      <label>Змінені файли гілки, по одному на рядок<textarea id="files">client/src/app/runs/page.tsx
+      <h3>1. File routing</h3><span class="src mono">route.py + routing.json</span>
+      <label>Files changed on the branch, one per line<textarea id="files">client/src/app/runs/page.tsx
 server/src/modules/reviews/run-executor.ts
 server/src/db/schema.ts
 reviewer-core/src/prompt.ts
@@ -197,39 +197,40 @@ TESTING.md</textarea></label>
       <div class="scroll" id="routeout"></div>
     </div>
     <div class="panel">
-      <h3>2. Знахідки → вердикт</h3><span class="src mono">report.py finalize</span>
+      <h3>2. Findings → verdict</h3><span class="src mono">report.py finalize</span>
       <div id="frows" style="display:flex;flex-direction:column;gap:6px"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="addf">Додати знахідку</button><button class="btn pri" id="fin">Фіналізувати</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="addf">Add finding</button><button class="btn pri" id="fin">Finalize</button></div>
       <div id="verdict"></div>
     </div>
     <div class="panel">
-      <h3>3. Хук-гейт перед PR</h3><span class="src mono">.claude/hooks/pr-self-review-gate.py</span>
+      <h3>3. Gate hook before the PR</h3><span class="src mono">.claude/hooks/pr-self-review-gate.py</span>
       <div class="state" id="rstate"></div>
-      <label>Bash-команда, яку хоче виконати Claude<input type="text" id="cmd" value="gh pr create --fill"></label>
-      <label class="ck"><input type="checkbox" id="ovr"> Людина задала <code>PR_SELF_REVIEW_ACCEPT_RISK</code></label>
-      <button class="btn pri" id="rungate">Запустити хук</button>
+      <label>Bash command Claude wants to run<input type="text" id="cmd" value="gh pr create --fill"></label>
+      <label class="ck"><input type="checkbox" id="ovr"> A person set <code>PR_SELF_REVIEW_ACCEPT_RISK</code></label>
+      <button class="btn pri" id="rungate">Run the hook</button>
       <div id="gateout"></div>
     </div>
   </div>
 
-  <div class="subh">Захист Insights.md</div>
-  <p class="note">Хук <code>insights-guard.py</code> спрацьовує перед кожним Write, Edit і Bash. Оберіть приклад або змініть поля самі.</p>
+  <div class="subh">Insights.md protection</div>
+  <p class="note">The <code>insights-guard.py</code> hook runs before every Write, Edit and Bash. Pick an example or edit the fields yourself.</p>
   <div class="guard">
     <div class="panel">
-      <label>Приклад<select id="gp"></select></label>
-      <label>Інструмент<select id="gtool"><option>Write</option><option>Edit</option><option>Bash</option></select></label>
+      <label>Example<select id="gp"></select></label>
+      <label>Tool<select id="gtool"><option>Write</option><option>Edit</option><option>Bash</option></select></label>
       <label id="gpathl">file_path<input type="text" id="gpath"></label>
-      <label id="gcurl">Поточний вміст файлу на диску<textarea id="gcur" style="min-height:80px"></textarea></label>
+      <label id="gcurl">Current file content on disk<textarea id="gcur" style="min-height:80px"></textarea></label>
     </div>
     <div class="panel">
-      <label id="gcontl">content (новий вміст для Write)<textarea id="gcont"></textarea></label>
+      <label id="gcontl">content (new content for Write)<textarea id="gcont"></textarea></label>
       <label id="goldl">old_string<textarea id="gold" style="min-height:60px"></textarea></label>
       <label id="gnewl">new_string<textarea id="gnew" style="min-height:60px"></textarea></label>
       <label id="gcmdl">command<input type="text" id="gcmd"></label>
-      <button class="btn pri" id="rung">Запустити хук</button>
+      <button class="btn pri" id="rung">Run the hook</button>
       <div id="gout"></div>
     </div>
   </div>
+
 </section>
 </main>
 
@@ -237,134 +238,154 @@ TESTING.md</textarea></label>
 {
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KIND={ctx:'Контекст',hook:'Хук',agent:'Агент',skill:'Скіл',art:'Артефакт',ci:'CI',ext:'Зовнішнє',app:'Студія',input:'Контекст рев\'ю',core:'reviewer-core',out:'Результат',user:'Ви'};
+const KIND={ctx:'Context',hook:'Hook',agent:'Agent',skill:'Skill',art:'Artifact',ci:'CI',ext:'External',app:'Studio',input:'Review context',core:'reviewer-core',out:'Result',user:'You'};
 
 const AIM={cols:[
- {t:'Звідки',ids:['dev','gh']},
- {t:'Студія на вашій машині',ids:['client','server','pg','shared']},
- {t:'Контекст рев\'ю',ids:['repointel','intent','reviewers']},
- {t:'Рушій reviewer-core',ids:['prompt','guard','llm','structured','ground']},
- {t:'Результат',ids:['review']}],
+ {t:'Where from',ids:['dev','gh','mcpc']},
+ {t:'Studio on your machine',ids:['client','server','pg','shared']},
+ {t:'Review context',ids:['repointel','intent','reviewers']},
+ {t:'reviewer-core engine',ids:['prompt','guard','llm','structured','ground']},
+ {t:'Result',ids:['review']}],
 N:{
- dev:{k:'ext',t:'Розробник',what:'Додає репозиторій, імпортує PR, обирає агентів і запускає рев\'ю у студії.'},
- gh:{k:'ext',t:'GitHub',f:'PR: diff, коміти, опис, issue',what:'Звідси сервер забирає відкриті PR разом з diff, комітами, описом і пов\'язаною issue. Потрібен GitHub-токен у налаштуваннях.'},
- client:{k:'app',t:'Студія',f:'client/ · Next.js 15 · :3000',what:'Веб-інтерфейс: репозиторії, список PR, diff як на GitHub, агенти (модель + system prompt), запуск рев\'ю і перегляд знахідок.'},
- server:{k:'app',t:'API',f:'server/ · Fastify 5 · :3001',what:'REST-маршрути, DI-контейнер, multi-tenancy через workspaceId. Клонує репо, імпортує PR, запускає рев\'ю через run-executor і зберігає результат.'},
- pg:{k:'app',t:'Postgres 16 + pgvector',f:'Docker · Drizzle',what:'Єдине, що працює в Docker. Схема через Drizzle; застосовані міграції не редагуються, додається нова.'},
- shared:{k:'app',t:'@devdigest/shared',f:'Zod-контракти',what:'Одна схема даних для всіх пакетів. Існує у двох копіях (server і client) — змінювати обидві.'},
- repointel:{k:'input',t:'repo-intel',f:'server/src/modules/repo-intel',what:'Індексує символи і граф імпортів склонованого репо, будує repo map. Звідси бейдж Indexed. Repo map іде в промпт як контекст проєкту.'},
- intent:{k:'input',t:'Намір PR',f:'server/src/modules/intent',what:'Виводить намір PR з опису та посилань і подає його в кожне рев\'ю. Знахідки поза наміром позначаються outside_intent, але це не впливає на оцінку.'},
- reviewers:{k:'input',t:'Агенти-рев\'юери',f:'docs/agent-prompts/',what:'Вбудовані General і Security, плюс ваші власні: модель + system prompt. Це агенти самого продукту, не плутати з агентами Claude Code з другої вкладки.'},
- prompt:{k:'core',t:'assemblePrompt()',f:'reviewer-core/src/prompt.ts',what:'Збирає промпт з diff, system prompt агента, repo map і наміру PR. Порожні слоти просто пропускаються.'},
- guard:{k:'core',t:'Захист від ін\'єкцій',f:'wrapUntrusted() + INJECTION_GUARD',what:'Огортає недовірений вміст (diff, опис PR) у «паркан», щоб текст з PR не міг керувати моделлю.'},
- llm:{k:'core',t:'LLM-провайдер',f:'OpenAI · Anthropic · OpenRouter',what:'Інжектований провайдер. Ключ зберігається в налаштуваннях студії.'},
- structured:{k:'core',t:'Структурована відповідь',f:'llm/structured.ts',what:'Zod-схема → JSON Schema для моделі, розбір з ремонтом невалідного JSON.'},
- ground:{k:'core',t:'Grounding gate',f:'groundFindings() · grounding.ts',what:'Обов\'язковий механічний фільтр: знахідка, що не цитує реальний рядок diff, відкидається. Так рушій не може вигадати місце в коді.'},
- review:{k:'out',t:'Рев\'ю',f:'verdict · score · findings',what:'Вердикт, оцінка і знахідки з severity. Оцінку перераховує код з тих знахідок, що пройшли фільтр, а не бере з відповіді моделі.'}},
-E:[['dev','client','працює в студії'],['client','server','REST /repos /pulls /agents /runs'],['gh','server','імпорт PR'],['server','pg','зберігає'],['shared','client','спільні схеми'],['shared','server','спільні схеми'],['server','repointel','clone + індекс'],['server','intent','виводить намір'],['repointel','prompt','repo map'],['intent','prompt','PR intent'],['reviewers','prompt','system prompt'],['prompt','guard',''],['guard','llm',''],['llm','structured',''],['structured','ground',''],['ground','review','лише обґрунтовані'],['review','client','показує знахідки']]};
+ dev:{k:'ext',t:'Developer',what:'Adds a repository, imports a PR, picks agents and runs the review in the studio.'},
+ gh:{k:'ext',t:'GitHub',f:'PR: diff, commits, description, issue',what:'The server pulls open PRs from here, with their diff, commits, description and linked issue. Needs a GitHub token in the settings.'},
+ mcpc:{k:'ext',t:'MCP client (Claude Code)',f:'mcp/ · devdigest-mcp · stdio',what:'A thin stdio MCP server over the REST API. Five tools: list_agents, run_agent_on_pr (the only write tool), get_findings, get_conventions, get_blast_radius. Lets a coding agent use DevDigest reviews.'},
+ client:{k:'app',t:'Studio',f:'client/ · Next.js 15 · :3000',what:'The web UI: repositories, the PR list, a GitHub-style diff, agents (model + system prompt), running reviews and reading findings.'},
+ server:{k:'app',t:'API',f:'server/ · Fastify 5 · :3001',what:'REST routes, the DI container, multi-tenancy by workspaceId. Clones the repo, imports PRs, runs the review through run-executor and stores the result.'},
+ pg:{k:'app',t:'Postgres 16 + pgvector',f:'Docker · Drizzle',what:'The only thing that runs in Docker. Schema via Drizzle; applied migrations are never edited, a new one is added.'},
+ shared:{k:'app',t:'@devdigest/shared',f:'Zod contracts',what:'One data schema for all packages. It exists in two copies (server and client): change both.'},
+ repointel:{k:'input',t:'repo-intel',f:'server/src/modules/repo-intel',what:'Indexes the symbols and import graph of the cloned repo and builds a repo map. This is where the Indexed badge comes from. The repo map goes into the prompt as project context.'},
+ intent:{k:'input',t:'PR intent',f:'server/src/modules/intent',what:'Derives the PR intent from the description and links and feeds it into every review. Findings outside the intent are marked outside_intent, but that does not change the score.'},
+ reviewers:{k:'input',t:'Reviewer agents',f:'docs/agent-prompts/',what:'Built-in General and Security, plus your own: model + system prompt. These are agents of the product itself, not the Claude Code agents from the second tab.'},
+ prompt:{k:'core',t:'assemblePrompt()',f:'reviewer-core/src/prompt.ts',what:'Builds the prompt from the diff, the agent system prompt, the repo map and the PR intent. Empty slots are simply skipped.'},
+ guard:{k:'core',t:'Injection guard',f:'wrapUntrusted() + INJECTION_GUARD',what:'Wraps untrusted content (diff, PR description) in a fence, so text from the PR cannot steer the model.'},
+ llm:{k:'core',t:'LLM provider',f:'OpenAI · Anthropic · OpenRouter',what:'An injected provider. The key is stored in the studio settings.'},
+ structured:{k:'core',t:'Structured output',f:'llm/structured.ts',what:'Zod schema → JSON Schema for the model, parsing with repair of invalid JSON.'},
+ ground:{k:'core',t:'Grounding gate',f:'groundFindings() · grounding.ts',what:'A mandatory mechanical filter: a finding that does not quote a real diff line is dropped. So the engine cannot invent a place in the code.'},
+ review:{k:'out',t:'Review',f:'verdict · score · findings',what:'Verdict, score and findings with severity. The score is recomputed by code from the findings that passed the filter, not taken from the model answer.'}},
+E:[['dev','client','works in the studio'],['client','server','REST /repos /pulls /agents /runs'],['mcpc','server','REST :3001'],['gh','server','PR import'],['server','pg','stores'],['shared','client','shared schemas'],['shared','server','shared schemas'],['server','repointel','clone + index'],['server','intent','derives intent'],['repointel','prompt','repo map'],['intent','prompt','PR intent'],['reviewers','prompt','system prompt'],['prompt','guard',''],['guard','llm',''],['llm','structured',''],['structured','ground',''],['ground','review','grounded only'],['review','client','shows findings']]};
 
 const CFG={cols:[
- {t:'Контекст і правила',ids:['claude','modmd','insights','docs','workflow']},
- {t:'Хуки · .claude/settings.json',ids:['h_ups','h_guard','h_gate','h_stop']},
- {t:'Агенти · .claude/agents',ids:['brainstorm','researcher','planner','implementer','testwriter','verifier','archrev','secrev','docwriter','refplan','refimpl']},
- {t:'Скіли · .claude/skills',ids:['s_insights','s_selfreview','s_fix','s_demo','s_mermaid','s_domain']},
- {t:'Артефакти і CI',ids:['routing','report','ci']}],
+ {t:'Context and rules',ids:['claude','modmd','insights','docs','workflow']},
+ {t:'Hooks · settings.json + agent frontmatter',ids:['h_ups','h_guard','h_gate','h_stop','h_ro']},
+ {t:'Agents · .claude/agents',ids:['brainstorm','researcher','specreator','planner','implementer','testwriter','verifier','archrev','secrev','docwriter','refplan','refimpl']},
+ {t:'Skills · .claude/skills',ids:['s_spec','s_sdd','s_insights','s_selfreview','s_fix','s_demo','s_mermaid','s_domain']},
+ {t:'Artifacts and CI',ids:['work','routing','report','ci']}],
 N:{
- claude:{k:'ctx',t:'CLAUDE.md кореня',f:'CLAUDE.md · AGENTS.md',when:'Завантажується в кожну сесію автоматично.',what:'Стек, команди, мапа модулів і правила для всіх модулів: дві копії @devdigest/shared, не чіпати застосовані міграції, ніколи docker compose down -v. Розділ «Read when» каже, що читати під конкретну задачу.'},
- modmd:{k:'ctx',t:'CLAUDE.md модулів',f:'server/ · client/ · reviewer-core/ · e2e/',when:'Підвантажується, коли Claude працює з файлами модуля.',what:'Правила, неочевидні з коду. У server: фільтр workspaceId у кожному репозиторії, DI через container.ts, валідація Zod на маршруті, *.it.test.ts потребують Docker. Посилання на README, Docs/, Specs/, Insights.md.'},
- insights:{k:'ctx',t:'Insights.md (×4)',f:'<module>/Insights.md',when:'Читається на початку задачі, дописується після неї.',what:'Журнал уроків модуля: ідеї покращень, потенційні проблеми, суперечності між кодом і документацією. Тільки дописування в кінець, це стереже хук.'},
- docs:{k:'ctx',t:'README · Docs/ · Specs/',f:'<module>/README.md, Docs/, Specs/',what:'Глибока документація: API-мапа, пайплайн рев\'ю, специфікації фіч. Сюди пише doc-writer, звідси читають researcher і feature-demo-pr.'},
- workflow:{k:'ctx',t:'Інженерний процес',f:'ENGINEERING_WORKFLOW.md · _LOG.md',what:'Покроковий процес: кожен блок проходить уточнення, план, ваше схвалення, виконання і запис у лог. Лог потім читає feature-demo-pr.'},
- h_ups:{k:'hook',t:'UserPromptSubmit',f:'settings.json → echo',when:'Після кожного вашого повідомлення.',what:'Додає в контекст нагадування: визначити модуль(і), прочитати їхній Insights.md і одним рядком сказати, які записи застосовуються.'},
- h_guard:{k:'hook',t:'insights-guard.py',f:'PreToolUse · Write|Edit|Bash',when:'Перед кожним Write, Edit і Bash.',what:'Exit 2 (виклик блокується, причина повертається Claude), якщо дія перезапише, обріже чи видалить текст в Insights.md. Дописування в кінець і читання дозволені. Для Bash — шаблони: >, sed -i, rm, tee без -a, git checkout тощо.'},
- h_gate:{k:'hook',t:'pr-self-review-gate.py',f:'PreToolUse · Bash|mcp__*pull_request*',when:'Перед gh pr create / gh pr merge і MCP-створенням PR.',what:'Пропускає лише якщо є звіт self-review для поточного HEAD, його diff_hash збігається з поточним diff, а вердикт pass. Обійти може тільки людина змінною PR_SELF_REVIEW_ACCEPT_RISK, і кожен обхід пишеться в overrides.log.'},
- h_stop:{k:'hook',t:'Stop (prompt-хук)',f:'settings.json → type: prompt',when:'Коли Claude збирається завершити відповідь.',what:'Окрема модель читає останнє повідомлення. Якщо в ньому є суттєвий, підтверджений, ще не записаний інсайт, вона не дає зупинитися і вимагає запустити engineering-insights. При сумніві пропускає.'},
- brainstorm:{k:'agent',t:'brainstorm',f:'opus · Read Grep Glob Web',when:'Перед planner, коли в задачі кілька розумних рішень.',what:'Генерує 3–5 справді різних варіантів (Best-of-N), оцінює їх за відповідністю архітектурі, обсягом, ризиком, вартістю, зворотністю й тестованістю, рекомендує один. Плану не пише, файлів не змінює.'},
- researcher:{k:'agent',t:'researcher',f:'sonnet · Read Grep Glob Bash Web',when:'Питання «як це працює / де це / чому так».',what:'Дослідження репо і зовнішніх джерел, лише читання. Звіт з посиланнями і розділом «Не знайдено»; питає, якщо питання розмите.'},
- planner:{k:'agent',t:'planner',f:'opus · Read Grep Glob',when:'Перед реалізацією фічі чи фіксу.',what:'Задача → Development Plan: кроки, файли, скіли для кожного кроку (з routing.json), команда перевірки. Також Verification ledger (≤ 8 КБ) і Context pack (≤ 3 КБ) для перевіряльників.'},
- implementer:{k:'agent',t:'implementer',f:'sonnet · +Edit Write Bash Skill',when:'Після вашого схвалення плану.',what:'Виконує план дослівно, застосовує названі скіли, запускає тести й typecheck → Implementation report. Не комітить і не відкриває PR.'},
- testwriter:{k:'agent',t:'test-writer',f:'sonnet · редагує лише тести',when:'За потреби після implementer або на прогалини від plan-verifier.',what:'Пише й запускає тести client / server / reviewer-core. Тест, що виявив баг, повертається до implementer.'},
- verifier:{k:'agent',t:'plan-verifier',f:'sonnet · Read Grep Glob Bash',when:'Паралельно з architecture-reviewer, один раз на всю зміну.',what:'Проходить кожен критерій, крок і обмеження плану, перезапускає Verify-команди. Таблиця PASS / PARTIAL / MISSING з file:line.'},
- archrev:{k:'agent',t:'architecture-reviewer',f:'opus · Read Grep Glob',when:'Після реалізації; re-review фіксів — на Sonnet.',what:'Onion-шари, напрям залежностей, чистота reviewer-core, розміщення коду в client. Лише знахідки з доказом file:line, у JSON-схемі.'},
- secrev:{k:'agent',t:'security-reviewer',f:'sonnet · Read Grep Glob',when:'Паралельно з architecture-reviewer, на той самий diff.',what:'Tenancy (workspaceId), недовірений вміст PR → промпт (wrapUntrusted), ін\'єкції, секрети в логах, SSRF, XSS. Кожна знахідка — шлях source → sink з file:line, у JSON-схемі.'},
- docwriter:{k:'agent',t:'doc-writer',f:'sonnet · лише .md',when:'Коли зміна перевірена і потрібна нова документація.',what:'Перетворює план чи звіт на Markdown з Mermaid-діаграмами в Specs/, Docs/ або README модуля.'},
- refplan:{k:'agent',t:'refactor-planner',f:'opus · Read Grep Glob',when:'Код треба зробити безпечним до зміни, не змінюючи поведінки.',what:'Refactor Plan: спершу характеризаційні тести, що фіксують поточну поведінку, потім дрібні кроки без зміни поведінки, кожен з Verify.'},
- refimpl:{k:'agent',t:'refactor-implementer',f:'sonnet · +Edit Write Bash Skill',when:'Після схвалення Refactor Plan.',what:'Тести на наявну поведінку → зелені на незміненому коді → рефакторинг лише під зеленими тестами. Поведінку не змінює, не комітить.'},
- s_insights:{k:'skill',t:'engineering-insights',f:'вмикається автоматично за описом',when:'Знайдено ідею, проблему чи суперечність; або нагадав хук.',what:'До роботи: прочитати Insights.md. Після: записати, лише якщо є доказ і запис зекономить наступному агенту 5+ хвилин. Спершу перевіряє, чи такого ще немає.'},
- s_selfreview:{k:'skill',t:'pr-self-review',f:'/pr-self-review · лише вручну',when:'Перед PR, або коли гейт заблокував gh pr create.',what:'route.py → checks.py (typecheck, тести, міграції, shared, секрети) → паралельні рев\'юери по доменах → перевірка CRITICAL/HIGH → report.py finalize. Block, якщо є CRITICAL у новому коді. Код не редагує.'},
- s_fix:{k:'skill',t:'pr-review-fix',f:'/pr-review-fix · лише на прохання',when:'Self-review заблокував PR.',what:'Пропонує найменші фікси: механічні — пакетом, дизайнові — по одному, з вашого дозволу. Не чіпає baseline.json, routing.json і звіти. Завжди закінчується повним /pr-self-review.'},
- s_demo:{k:'skill',t:'feature-demo-pr',f:'/feature-demo-pr <slug> · вручну',when:'Хочете відео фічі і PR.',what:'Читає лог процесу і Specs/, виводить сценарій користувача, Playwright записує його на ізольованому стеку, потім пуш гілки і PR з описом.'},
- s_mermaid:{k:'skill',t:'mermaid-diagram',f:'Shared',when:'Потрібна діаграма в Markdown.',what:'Flowchart, sequence, ER, state. Ним користується doc-writer.'},
- s_domain:{k:'skill',t:'Доменні скіли (11)',f:'onion · fastify · drizzle · postgres · next · react · frontend-arch · RTL · zod · typescript · security',when:'Автоматично за описом; planner називає їх для кожного кроку; self-review обирає через routing.json.',what:'Знання про те, як писати код саме в цьому проєкті: шари onion, маршрути Fastify, запити Drizzle, межі Server/Client у Next, тести RTL, OWASP.'},
- routing:{k:'art',t:'routing.json',f:'.claude/skills/pr-self-review/',what:'Glob шляхів → домен (ui, backend, db, core, contracts, e2e, ci) → скіли й Insights.md цього домену. security додається до кожного домену. Спробуйте у Симуляції.'},
- report:{k:'art',t:'Звіт self-review',f:'.claude/pr-self-review/<branch>/<sha>.json',what:'Вердикт pass/block, diff_hash, знахідки. Пише лише report.py, не модель, тому модель не може «домовитися» до pass. baseline.json — відомий борг, що не блокує.'},
- ci:{k:'ci',t:'GitHub Actions',f:'.github/workflows/pr-self-review.yml',what:'Детерміновані перевірки на кожен PR, без API-ключа в репо. Правила беруться з базової гілки, тож PR не може послабити правила, що його судять.'}},
-E:[['claude','modmd','мапа модулів'],['claude','insights','читати перед роботою'],['modmd','docs','Read when'],['modmd','s_domain','посилається на onion-architecture'],['h_ups','insights','нагадує прочитати'],['h_ups','s_insights','вмикає'],['h_stop','s_insights','вимагає записати'],['s_insights','insights','дописує в кінець'],['h_guard','insights','захищає від перезапису'],['researcher','docs','читає'],['planner','routing','обирає скіли'],['brainstorm','planner','обраний варіант'],['planner','implementer','схвалений план'],['implementer','secrev','diff'],['archrev','secrev','security hand-off'],['refplan','refimpl','Refactor Plan'],['refimpl','archrev','diff'],['refimpl','s_domain','застосовує'],['planner','verifier','Verification ledger'],['implementer','s_domain','застосовує'],['implementer','testwriter','звіт'],['implementer','verifier','звіт'],['implementer','archrev','diff'],['archrev','s_domain','правила onion'],['testwriter','s_domain','RTL, Vitest'],['docwriter','s_mermaid','діаграми'],['docwriter','docs','пише'],['s_selfreview','routing','маршрут'],['s_selfreview','s_domain','рев\'юер на домен'],['s_selfreview','report','report.py finalize'],['s_selfreview','s_insights','проблеми поза diff'],['s_fix','report','читає знахідки'],['s_fix','s_selfreview','повторний запуск'],['h_gate','report','свіжість і вердикт'],['s_demo','workflow','читає лог'],['s_demo','h_gate','gh pr create'],['ci','routing','правила з base-гілки']]};
+ claude:{k:'ctx',t:'Root CLAUDE.md',f:'CLAUDE.md · AGENTS.md',when:'Loaded into every session automatically.',what:'Stack, commands, module map and rules for all modules: two copies of @devdigest/shared, never touch applied migrations, never docker compose down -v. The "Read when" section says what to read for a given task.'},
+ modmd:{k:'ctx',t:'Module CLAUDE.md',f:'server/ · client/ · reviewer-core/ · e2e/ · mcp/',when:'Loaded when Claude works with the module files.',what:'Rules not obvious from the code. In server: a workspaceId filter in every repository, DI via container.ts, Zod validation on the route, *.it.test.ts need Docker. Links to README, Docs/, Specs/, Insights.md.'},
+ insights:{k:'ctx',t:'Insights.md (×5)',f:'<module>/Insights.md',when:'Read at the start of a task, appended after it.',what:'The module lesson log: improvement ideas, potential problems, contradictions between code and docs. Append-only, guarded by a hook.'},
+ docs:{k:'ctx',t:'README · Docs/ · Specs/',f:'<module>/README.md, Docs/, Specs/ · docs/specs/',what:'Deep documentation: API map, review pipeline, feature specs. specreator writes single-module specs to <module>/Specs/ and cross-module specs to docs/specs/; the implementation-planner plans only from approved ones; doc-writer documents implemented features.'},
+ workflow:{k:'ctx',t:'Engineering process',f:'ENGINEERING_WORKFLOW.md · _LOG.md',what:'A step-by-step process: each block goes through clarification, a plan, your approval, execution and a log entry. feature-demo-pr reads the log later.'},
+ h_ups:{k:'hook',t:'UserPromptSubmit',f:'settings.json → echo',when:'After each of your messages.',what:'Adds a reminder to the context: identify the module(s), read their Insights.md and say in one line which entries apply.'},
+ h_guard:{k:'hook',t:'insights-guard.py',f:'PreToolUse · Write|Edit|Bash',when:'Before every Write, Edit and Bash.',what:'Exit 2 (the call is blocked and the reason goes back to Claude) if the action would overwrite, truncate or delete text in Insights.md. Appending and reading are allowed. For Bash it matches patterns: >, sed -i, rm, tee without -a, git checkout and so on.'},
+ h_gate:{k:'hook',t:'pr-self-review-gate.py',f:'PreToolUse · Bash|mcp__*pull_request*',when:'Before gh pr create / gh pr merge and MCP PR creation.',what:'Lets the call through only if there is a self-review report for the current HEAD, its diff_hash matches the current diff, and the verdict is pass. Only a person can bypass it with PR_SELF_REVIEW_ACCEPT_RISK, and every bypass is written to overrides.log.'},
+ h_stop:{k:'hook',t:'Stop (prompt hook)',f:'settings.json → type: prompt',when:'When Claude is about to finish its answer.',what:'A separate model reads the last message. If it contains a substantial, evidenced insight that is not recorded yet, it blocks the stop and asks for engineering-insights. When in doubt it lets the stop through.'},
+ h_ro:{k:'hook',t:'readonly-bash.py',f:'agent frontmatter · researcher, plan-verifier',when:'Before every Bash call of those two agents.',what:'Fail-closed allowlist: every command segment must be a read-only program (git log/diff/show, gh pr view, cat, grep, the test and typecheck scripts). Redirection to files, heredocs, command substitution, installs and git state changes are blocked.'},
+ brainstorm:{k:'agent',t:'brainstorm',f:'opus · Read Grep Glob Web',when:'Before the implementation-planner, when a task has several reasonable solutions.',what:'Generates 3–5 genuinely different options (Best-of-N), scores them on architecture fit, size, risk, cost, reversibility and testability, and recommends one. Writes no plan and changes no files.'},
+ researcher:{k:'agent',t:'researcher',f:'sonnet · Read Grep Glob Bash Web',when:'Questions like "how does this work / where is it / why is it so".',what:'Repo and external research, read-only (Bash limited by readonly-bash). A report with references and a "Not found" section; asks if the question is vague.'},
+ specreator:{k:'agent',t:'specreator',f:'opus · Read Grep Glob Write Edit Web',when:'Before the implementation-planner, when a feature needs a specification.',what:'Analyses the requirements, the design sources you provide (text, Figma exports, existing code, repositories) and the current code: gaps, edge cases, inconsistencies, module interaction, non-functional requirements, UX. Research requests (run by parallel researchers via the main session) and blocking questions come first; nothing is written until they are answered. Then one spec per feature: <module>/Specs/ for one module, docs/specs/ for cross-module, with non-blocking questions, assumptions and proposals inline, every requirement traced to its source and goal with a verification method, and a mandatory final self-check. Reads only the touched modules\' Insights.md. Write limits are prompt rules: only its own spec files, never status approved, never code.'},
+ planner:{k:'agent',t:'implementation-planner',f:'opus · Read Grep Glob',when:'Feasibility mode while you review an in-review spec; then after the spec is approved, or for a small spec-less fix.',what:'Feasibility mode: only challenges and Spec feedback on an in-review spec, so buildability problems reach specreator before approval. Round 1: reviews the spec and code, asks clarifying questions, gives recommendations, flags challenges, and asks Multi-Agent or Single-Agent unless you already said. Round 2 (a resume of the same planner): a Development Plan for that mode with targeted Verify commands per step and up to 3 written-out skill rules, a Verification ledger with a Spec coverage map (every FR, NFR, EC, AC, V) and a Context pack. The main session saves them to .claude/work/<feature>/. Never writes specs.'},
+ implementer:{k:'agent',t:'implementer',f:'sonnet · +Edit Write Bash Skill',when:'Run by /implement after you approve the plan (also in a new chat, from the .claude/work paths); again for the Fix list.',what:'Executes one phase (Single-Agent) or one task (Multi-Agent), and writes the tests too while test-writer is paused. Uses the recorded baseline, runs only typecheck + vitest related per step and --changed per task, applies the plan’s distilled rules instead of loading whole skills. One-line evidence per command → Implementation report. Does not commit or open PRs.'},
+ testwriter:{k:'agent',t:'test-writer (paused)',f:'sonnet · edits tests only',when:'Paused in /implement to save tokens; only when you call it by name.',what:'Writes and runs client / server / reviewer-core / mcp tests, running only its own test files and related tests. While paused, the implementer writes the tests in both modes and fixes missing-test gaps from the Fix list.'},
+ verifier:{k:'agent',t:'plan-verifier',f:'sonnet · Read Grep Glob Bash',when:'Twice: completeness gate right after the build (before the reviewers), and closure after the fix round.',what:'Completeness: walks every criterion, step and constraint of the ledger and is the one agent that runs the whole-change suites (incl. integration tests); MISSING items go back to the build before any Opus review. Closure: only the rows the Fix list touched, plus a Spec coverage table; all-PASS lets you set the spec implemented. Bash limited by readonly-bash. PASS / PARTIAL / MISSING with file:line.'},
+ archrev:{k:'agent',t:'architecture-reviewer',f:'sonnet · Read Grep Glob',when:'Full tier of /implement, after the completeness gate, in parallel with security-reviewer.',what:'Onion layers, dependency direction, reviewer-core purity, code placement in client, from the per-module diffs and the Context pack. Only findings with file:line evidence, in a JSON schema, each re-read in a verify pass. Re-review takes the fix diff and the Fix list. /pr-self-review can reuse its findings when the diff_hash is unchanged.'},
+ secrev:{k:'agent',t:'security-reviewer',f:'sonnet · Read Grep Glob',when:'In parallel with architecture-reviewer, on the same diff. Skippable only when no trust boundary is touched.',what:'Tenancy (workspaceId), untrusted PR content → prompt (wrapUntrusted), injection, secrets in logs, SSRF, XSS. Each finding is a source → sink path with file:line, in a JSON schema. Uses the Context pack instead of whole Insights.md files.'},
+ docwriter:{k:'agent',t:'doc-writer',f:'sonnet · .md only',when:'When the change is verified and new documentation is needed.',what:'Turns a plan or report into Markdown with Mermaid diagrams in the module Docs/ or README. Specs are written by specreator.'},
+ refplan:{k:'agent',t:'refactor-planner',f:'opus · Read Grep Glob',when:'Code must be made safe to change without changing behaviour.',what:'A Refactor Plan: first characterization tests that pin the current behaviour, then small behaviour-preserving steps, each with Verify.'},
+ refimpl:{k:'agent',t:'refactor-implementer',f:'sonnet · +Edit Write Bash Skill',when:'After the Refactor Plan is approved.',what:'Tests on existing behaviour → green on the unchanged code → refactoring only under green tests. Changes no behaviour, does not commit.'},
+ s_spec:{k:'skill',t:'spec-writing',f:'.claude/skills/spec-writing/',when:'Every specreator run; also when reviewing a spec.',what:'Placement, frontmatter and the status lifecycle (draft → in-review → approved → implemented, the last set by you from plan-verifier’s all-PASS Spec coverage), the template (user stories P1–P3, EARS requirements, contracts, UX states, Given/When/Then criteria, NFRs with thresholds, verification methods, a sources register and traceability matrix), the inline markers ([OPEN Q-n], [ASSUMPTION A-n], [PROPOSAL P-n]), the analysis checklist, the input-needed format (research requests + blocking questions) and the mandatory final self-check.'},
+ s_sdd:{k:'skill',t:'/implement',f:'.claude/skills/implement/ · manual only',when:'You approved a Development Plan and type /implement <feature>. specreator and implementation-planner are never run by it.',what:'Saves the plan, ledger and context pack to .claude/work/<feature>/, records the test baseline once, picks the lean or full tier, runs the implementer(s), the plan-verifier completeness gate, (full tier) architecture + security review in parallel, the Fix list round and the closure check, then hands over to /pr-self-review. Everything it runs is Sonnet. Also the reference the agents cite: test ownership, test commands, artifacts, Fix list.'},
+ s_insights:{k:'skill',t:'engineering-insights',f:'triggers automatically by description',when:'An idea, problem or contradiction was found; or a hook reminded.',what:'Before work: read Insights.md. After: record only with evidence and only if the entry saves the next agent 5+ minutes. Checks for duplicates first.'},
+ s_selfreview:{k:'skill',t:'pr-self-review',f:'/pr-self-review · manual only',when:'Before a PR, or when the gate blocked the PR command.',what:'route.py → checks.py (typecheck, tests, migrations, shared, secrets) → parallel reviewers per domain → CRITICAL/HIGH verification → report.py finalize. Block if there is a CRITICAL in new code. Reuse mode: when the SDD review round has the same diff_hash, it takes the architecture/security findings and reviews only the other skills. Does not edit code.'},
+ s_fix:{k:'skill',t:'pr-review-fix',f:'/pr-review-fix · on request only',when:'The self-review blocked the PR.',what:'Proposes the smallest fixes: mechanical ones as a batch, design ones one at a time, with your permission. Does not touch baseline.json, routing.json or reports. Always ends with a full /pr-self-review.'},
+ s_demo:{k:'skill',t:'feature-demo-pr',f:'/feature-demo-pr <slug> · manual',when:'You want a feature video and a PR.',what:'Reads the process log and Specs/, derives the user scenario, Playwright records it on an isolated stack, then pushes the branch and opens a PR with a description.'},
+ s_mermaid:{k:'skill',t:'mermaid-diagram',f:'Shared',when:'A diagram is needed in Markdown.',what:'Flowchart, sequence, ER, state. Used by doc-writer and specreator.'},
+ s_domain:{k:'skill',t:'Domain skills (11)',f:'onion · fastify · drizzle · postgres · next · react · frontend-arch · RTL · zod · typescript · security',when:'Automatically by description; the implementation-planner names them per step; self-review picks them via routing.json.',what:'How code is written in this project: onion layers, Fastify routes, Drizzle queries, Server/Client boundaries in Next, RTL tests, OWASP.'},
+ work:{k:'art',t:'.claude/work/<feature>/',f:'plan.md · ledger.md · context-pack.md · reports/ · diffs/',what:'Durable hand-offs, so the build can start in a new chat: the plan, Verification ledger and Context pack (tracked), plus the baseline, implementation and test reports, verifier and reviewer outputs, Fix list, scope.json with diff_hash, and per-module diffs (git-ignored). Written by the main session; the read-only agents only return text.'},
+ routing:{k:'art',t:'routing.json',f:'.claude/skills/pr-self-review/',what:'Path globs → domain (ui, backend, db, core, contracts, e2e, ci) → that domain’s skills and Insights.md. security is added to every domain. Try it in the Simulation.'},
+ report:{k:'art',t:'Self-review report',f:'.claude/pr-self-review/<branch>/<sha>.json',what:'Verdict pass/block, diff_hash, findings. Only report.py writes it, not the model, so the model cannot talk its way to a pass. baseline.json is known debt that does not block.'},
+ ci:{k:'ci',t:'GitHub Actions',f:'.github/workflows/pr-self-review.yml',what:'Deterministic checks on every PR, with no API key in the repo. Rules are taken from the base branch, so a PR cannot weaken the rules that judge it.'}},
+E:[['claude','modmd','module map'],['claude','insights','read before work'],['modmd','docs','Read when'],['modmd','s_domain','points to onion-architecture'],['h_ups','insights','reminds to read'],['h_ups','s_insights','triggers'],['h_stop','s_insights','demands a record'],['s_insights','insights','appends'],['h_guard','insights','protects from overwrite'],['h_ro','researcher','read-only Bash'],['specreator','researcher','research requests (via main session)'],['h_ro','verifier','read-only Bash'],['researcher','docs','reads'],['specreator','s_spec','template + checklist'],['specreator','docs','writes one spec per feature'],['specreator','s_mermaid','flow diagrams'],['specreator','planner','approved spec'],['docs','planner','reads approved spec'],['planner','routing','picks skills'],['brainstorm','planner','chosen option'],['archrev','secrev','security hand-off'],['refplan','refimpl','Refactor Plan'],['refimpl','archrev','diff'],['refimpl','s_domain','applies'],['implementer','s_domain','applies'],['archrev','s_domain','onion rules'],['testwriter','s_domain','RTL, Vitest'],['docwriter','s_mermaid','diagrams'],['docwriter','docs','writes'],['s_selfreview','routing','route'],['s_selfreview','s_domain','reviewer per domain'],['s_selfreview','report','report.py finalize'],['s_selfreview','s_insights','problems outside the diff'],['s_fix','report','reads findings'],['s_fix','s_selfreview','re-run'],['h_gate','report','freshness and verdict'],['s_demo','workflow','reads the log'],['s_demo','h_gate','gh pr create'],['ci','routing','rules from the base branch'],['planner','work','plan + ledger + context pack'],['work','implementer','plan task, baseline, context pack'],['implementer','work','Implementation report'],['work','verifier','ledger + reports'],['verifier','archrev','gate C passed'],['verifier','secrev','gate C passed'],['archrev','work','findings → Fix list'],['secrev','work','findings → Fix list'],['planner','specreator','Spec feedback (feasibility)'],['s_sdd','work','writes plan, baseline, Fix list'],['s_sdd','implementer','runs per phase / task'],['s_sdd','archrev','full tier'],['s_sdd','secrev','full tier'],['s_sdd','verifier','completeness + closure'],['s_selfreview','work','reuse mode (same diff_hash)']]};
 
-const W={hook:'Хук',agent:'Агент',skill:'Скіл',user:'Ви',ctx:'Контекст',ci:'CI'};
+const W={hook:'Hook',agent:'Agent',skill:'Skill',user:'You',ctx:'Context',ci:'CI'};
 const CASES=[
- {id:'feature',t:'Нова фіча: від задачі до PR',s:'Повний цикл з .claude/agents/README.md',aim:['server','client','prompt'],steps:[
-  ['hook','Ви описуєте задачу. UserPromptSubmit додає нагадування: прочитати Insights.md потрібного модуля і назвати, що застосовується.',['h_ups','insights','claude']],
-  ['agent','За потреби brainstorm (Opus) пропонує кілька варіантів рішення, ви обираєте один.',['brainstorm']],
-  ['agent','planner (Opus, лише читання) складає Development Plan: кроки, файли, скіли з routing.json, команди перевірки.',['planner','routing','modmd']],
-  ['user','Ви схвалюєте план. Без цього implementer не стартує.',['planner']],
-  ['agent','implementer виконує план, застосовує скіли, запускає тести і typecheck. Кожен Write/Edit/Bash проходить через insights-guard.',['implementer','s_domain','h_guard']],
-  ['agent','test-writer за потреби дописує тести. Тест, що знайшов баг, повертається до implementer.',['testwriter','s_domain']],
-  ['agent','Паралельно: plan-verifier звіряє кожен пункт плану, architecture-reviewer перевіряє шари, security-reviewer — довірчі межі (source → sink).',['verifier','archrev','secrev','s_domain']],
-  ['agent','Знахідки → фікси implementer → повторне рев\'ю лише фіксів (re-review на Sonnet).',['implementer','archrev','secrev']],
-  ['agent','doc-writer пише нову документацію з Mermaid у Specs/ чи Docs/.',['docwriter','s_mermaid','docs']],
-  ['skill','/pr-self-review: маршрут файлів, детерміновані перевірки, рев\'юери за скілами, вердикт від report.py.',['s_selfreview','routing','report']],
-  ['hook','gh pr create перехоплює гейт: пропускає лише свіжий звіт з pass.',['h_gate','report']],
-  ['ci','На GitHub — детерміновані перевірки з правилами з базової гілки.',['ci','routing']],
-  ['hook','Перед завершенням Stop-хук перевіряє, чи не лишився незаписаний інсайт.',['h_stop','s_insights','insights']]]},
- {id:'pr',t:'Відкрити PR для готових змін',s:'Що відбувається між «готово» і посиланням',aim:[],steps:[
-  ['skill','route.py: кожен змінений файл → домен → скіли. Якщо змінено лише документацію, доменне рев\'ю пропускається.',['s_selfreview','routing']],
-  ['skill','checks.py: typecheck і тести кожного зачепленого пакета, змінені застосовані міграції, одностороння зміна @devdigest/shared, секрети.',['s_selfreview','claude']],
-  ['agent','Паралельні рев\'юери-субагенти, по одному на домен: кожен бачить лише свої файли, скіли і Insights.md.',['s_selfreview','s_domain','insights']],
-  ['skill','Головна сесія перевіряє кожну CRITICAL і HIGH на реальному коді; report.py рахує вердикт.',['s_selfreview','report']],
-  ['hook','gh pr create → гейт порівнює diff_hash і вердикт.',['h_gate','report']],
-  ['ci','CI повторює детерміновану частину; AI-частина лишається локальною.',['ci']]]},
- {id:'blocked',t:'Гейт заблокував PR',s:'Як вийти з block, не обходячи правила',aim:[],steps:[
-  ['hook','gh pr create → exit 2: «self-review BLOCKED … Fix them (/pr-review-fix) and re-run /pr-self-review».',['h_gate','report']],
-  ['user','Ви запускаєте /pr-review-fix. Сам він не стартує.',['s_fix']],
-  ['skill','Читає свіжий звіт, групує фікси: механічні пакетом, дизайнові по одному, з вашого дозволу.',['s_fix','report']],
-  ['skill','Застосовує лише схвалене за правилами CLAUDE.md і запускає тести.',['s_fix','claude','s_domain','h_guard']],
-  ['skill','Завжди повний повторний /pr-self-review. Лише новий pass розблоковує гейт.',['s_selfreview','report']],
-  ['hook','gh pr create проходить.',['h_gate']]]},
- {id:'research',t:'Зрозуміти, як щось працює',s:'Питання про код без змін',aim:['repointel','server'],steps:[
-  ['hook','UserPromptSubmit: прочитати Insights.md модуля, про який питають.',['h_ups','insights']],
-  ['ctx','«Read when» у CLAUDE.md підказує, який README чи Docs/ відкрити.',['claude','modmd','docs']],
-  ['agent','researcher шукає в репо і зовнішніх джерелах, повертає звіт з посиланнями і розділом «Не знайдено».',['researcher','docs']],
-  ['hook','Stop-хук: якщо під час дослідження знайдено суперечність, її треба записати.',['h_stop','s_insights']]]},
- {id:'insight',t:'Знайдено суперечність у документації',s:'Код каже одне, README — інше',aim:[],steps:[
-  ['skill','engineering-insights вмикається сам: категорія, доказ file:line, тест «зекономить 5+ хвилин».',['s_insights']],
-  ['ctx','Спершу читає наявний Insights.md, щоб не дублювати.',['insights']],
-  ['hook','Дописує в кінець. insights-guard пропускає дописування, але блокує перезапис, вставку в середину, sed -i, rm, git checkout.',['h_guard','insights']],
-  ['hook','Якщо забув, Stop-хук не дасть завершити й попросить записати.',['h_stop','s_insights']]]},
- {id:'demo',t:'Записати демо-відео фічі',s:'Відео користувацького флоу + PR',aim:['client'],steps:[
-  ['user','/feature-demo-pr run-cost — лише за вашою командою.',['s_demo']],
-  ['ctx','Читає ENGINEERING_WORKFLOW_LOG.md і Specs/<slug>.md, виводить сценарій користувача.',['s_demo','workflow','docs']],
-  ['skill','Playwright записує реальний флоу в UI на ізольованому стеку.',['s_demo']],
-  ['hook','Пуш і gh pr create — той самий гейт self-review.',['h_gate','report']]]},
- {id:'docs',t:'Задокументувати готову фічу',s:'Нова сторінка в Specs/ або Docs/',aim:[],steps:[
-  ['agent','doc-writer читає план, звіт реалізації чи інші матеріали.',['docwriter']],
-  ['skill','mermaid-diagram — для діаграм потоку і даних.',['s_mermaid','docwriter']],
-  ['ctx','Файл іде в правильне місце: Specs/, Docs/ або розділ README модуля.',['docs','modmd']],
-  ['hook','Агент технічно редагує лише .md; Insights.md і тут лише дописується.',['h_guard']]]},
- {id:'migration',t:'Змінити схему БД',s:'Нова колонка чи таблиця',aim:['pg','server'],steps:[
-  ['ctx','CLAUDE.md: застосовані міграції не редагувати, лише нова через pnpm db:generate.',['claude','modmd']],
-  ['agent','planner називає drizzle-orm-patterns і postgresql-table-design.',['planner','routing','s_domain']],
-  ['agent','implementer змінює схему і генерує міграцію.',['implementer','s_domain']],
-  ['skill','self-review: домен db + детермінована перевірка змінених застосованих міграцій.',['s_selfreview','routing','report']],
-  ['ci','Та сама перевірка в CI, навіть якщо локальне рев\'ю обійшли.',['ci']]]},
- {id:'core',t:'Змінити промпт рушія рев\'ю',s:'reviewer-core, prompt.ts',aim:['prompt','guard','ground'],steps:[
-  ['ctx','reviewer-core/CLAUDE.md: чистий рушій без БД; npm, не pnpm. Плюс його Insights.md.',['modmd','insights']],
-  ['agent','planner і implementer: домен core → onion-architecture, typescript-expert, zod.',['planner','implementer','s_domain','routing']],
-  ['agent','architecture-reviewer стежить за чистотою reviewer-core і напрямом залежностей.',['archrev']],
-  ['skill','self-review з доменом core.',['s_selfreview','report']]]}];
+ {id:'feature',t:'New feature: from task to PR',s:'specreator and planner by hand, then /implement',aim:['server','client','prompt'],steps:[
+  ['hook','You describe the task. UserPromptSubmit adds a reminder: read the Insights.md of the module and name what applies.',['h_ups','insights','claude']],
+  ['agent','You run specreator by hand. Blocking questions come first; after your answers it writes the spec with the rest inline (draft → in-review).',['specreator','s_spec','docs']],
+  ['agent','Optional, while you review: the implementation-planner in feasibility mode sends Spec feedback to specreator before approval.',['planner','specreator','docs']],
+  ['user','You set status: approved by hand. The agent cannot do this.',['docs']],
+  ['agent','If needed, brainstorm proposes several solution options and you pick one.',['brainstorm']],
+  ['agent','You run the implementation-planner by hand: round 1 questions and the Multi-Agent / Single-Agent choice (skipped if you already said), round 2 (resumed) the Development Plan, Verification ledger and Context pack.',['planner','docs','modmd','routing']],
+  ['user','You approve the plan and type /implement <feature>. It saves the plan to .claude/work/<feature>/, records the baseline once and picks the lean or full tier.',['s_sdd','work']],
+  ['agent','Build: an implementer per phase (Single-Agent) or per task in waves (Multi-Agent). Implementers also write the tests (test-writer is paused) and run only typecheck + related tests. Every Write/Edit/Bash goes through insights-guard.',['s_sdd','implementer','work','s_domain','h_guard']],
+  ['agent','Completeness gate: plan-verifier checks every ledger item and runs the one whole-change test pass. MISSING items are fixed before any review.',['s_sdd','verifier','work','h_ro']],
+  ['agent','Full tier only: architecture-reviewer and security-reviewer in parallel, both on Sonnet. The lean tier skips them because /pr-self-review reviews the same skills.',['s_sdd','archrev','secrev','work','s_domain']],
+  ['agent','Fix list → implementer fix round → re-review only for CRITICAL/HIGH → plan-verifier closure with Spec coverage.',['s_sdd','work','implementer','archrev','secrev','verifier']],
+  ['agent','Optional doc-writer for new documentation with Mermaid.',['docwriter','s_mermaid','docs']],
+  ['skill','You run /pr-self-review: reuse mode takes the architecture/security findings when diff_hash matches; checks.py and report.py still decide the verdict.',['s_selfreview','routing','report','work']],
+  ['hook','gh pr create is intercepted by the gate: only a fresh report with pass gets through.',['h_gate','report']],
+  ['ci','On GitHub: deterministic checks with rules from the base branch.',['ci','routing']],
+  ['hook','Before finishing, the Stop hook checks for an unrecorded insight.',['h_stop','s_insights','insights']]]},
+ {id:'sdd',t:'Write a spec (SDD)',s:'From requirements and design sources to an approved spec',aim:['client','server'],steps:[
+  ['user','You give specreator the feature request, criteria and design sources: text, Figma exports, existing code, repositories.',['specreator']],
+  ['ctx','It reads the spec-writing skill, CLAUDE.md, and the AGENTS.md and Insights.md of the touched modules only, plus existing specs of the area.',['s_spec','claude','modmd','insights','docs']],
+  ['agent','Round 1: current state with path:line, design vs code, the analysis checklist. Each finding is sorted: blocking, non-blocking, or improvement.',['specreator','s_spec']],
+  ['agent','If anything is blocking or needs research, it returns only the Input needed block: research requests RQ-n and blocking questions. It writes nothing yet.',['specreator']],
+  ['agent','A subagent cannot start subagents, so the main session runs one researcher per RQ-n in parallel and relays the questions. You answer; the main session resumes the same specreator with answers and reports.',['researcher','specreator']],
+  ['agent','It writes one spec: <module>/Specs/ for one module, docs/specs/ for cross-module. Sources SRC-n, goals G-n, NFRs with thresholds, a verification method for every requirement and a traceability matrix. Non-blocking items go inline as [OPEN Q-n], [ASSUMPTION A-n], [PROPOSAL P-n].',['specreator','docs','s_mermaid']],
+  ['agent','Mandatory final self-check: completeness, traceability, consistency, quality. Only a passing spec moves to in-review; the Spec report shows the result.',['specreator','s_spec']],
+  ['user','You review the inline items; meanwhile the implementation-planner can check the in-review spec in feasibility mode and send Spec feedback. No blocking questions left → you set status: approved. After closure, an all-PASS Spec coverage lets you set implemented.',['docs','planner','verifier']]]},
+ {id:'pr',t:'Open a PR for finished changes',s:'What happens between "done" and the link',aim:[],steps:[
+  ['skill','route.py: each changed file → domain → skills. If only documentation changed, the domain review is skipped.',['s_selfreview','routing']],
+  ['skill','checks.py: typecheck and tests of every touched package, changed applied migrations, a one-sided @devdigest/shared change, secrets.',['s_selfreview','claude']],
+  ['agent','Parallel reviewer subagents, one per domain: each sees only its own files, skills and Insights.md. Reuse mode: after the SDD review round on the same diff_hash, the architecture and security findings are taken over and those skills are dropped from the domain reviewers.',['s_selfreview','s_domain','insights','work']],
+  ['skill','The main session verifies each CRITICAL and HIGH against the real code; report.py computes the verdict.',['s_selfreview','report']],
+  ['hook','gh pr create → the gate compares diff_hash and verdict.',['h_gate','report']],
+  ['ci','CI repeats the deterministic part; the AI part stays local.',['ci']]]},
+ {id:'blocked',t:'The gate blocked the PR',s:'How to get out of block without bypassing the rules',aim:[],steps:[
+  ['hook','gh pr create → exit 2: "self-review BLOCKED … Fix them (/pr-review-fix) and re-run /pr-self-review".',['h_gate','report']],
+  ['user','You run /pr-review-fix. It never starts by itself.',['s_fix']],
+  ['skill','Reads the fresh report and groups fixes: mechanical ones as a batch, design ones one at a time, with your permission.',['s_fix','report']],
+  ['skill','Applies only what was approved, following CLAUDE.md, and runs the tests.',['s_fix','claude','s_domain','h_guard']],
+  ['skill','Always a full /pr-self-review again. Only a new pass unblocks the gate.',['s_selfreview','report']],
+  ['hook','gh pr create goes through.',['h_gate']]]},
+ {id:'research',t:'Understand how something works',s:'A question about code, no changes',aim:['repointel','server'],steps:[
+  ['hook','UserPromptSubmit: read the Insights.md of the module in question.',['h_ups','insights']],
+  ['ctx','"Read when" in CLAUDE.md says which README or Docs/ to open.',['claude','modmd','docs']],
+  ['agent','researcher searches the repo and external sources and returns a report with references and a "Not found" section. Its Bash is limited by readonly-bash.',['researcher','h_ro','docs']],
+  ['hook','Stop hook: if the research found a contradiction, it must be recorded.',['h_stop','s_insights']]]},
+ {id:'insight',t:'A contradiction in the docs',s:'The code says one thing, the README another',aim:[],steps:[
+  ['skill','engineering-insights triggers by itself: category, file:line evidence, the "saves 5+ minutes" test.',['s_insights']],
+  ['ctx','It reads the existing Insights.md first to avoid duplicates.',['insights']],
+  ['hook','Appends at the end. insights-guard lets appends through but blocks overwrites, inserts in the middle, sed -i, rm, git checkout.',['h_guard','insights']],
+  ['hook','If it forgot, the Stop hook will not let it finish and asks for the record.',['h_stop','s_insights']]]},
+ {id:'demo',t:'Record a feature demo video',s:'A video of the user flow + a PR',aim:['client'],steps:[
+  ['user','/feature-demo-pr run-cost, only on your command.',['s_demo']],
+  ['ctx','Reads ENGINEERING_WORKFLOW_LOG.md and Specs/<slug>.md and derives the user scenario.',['s_demo','workflow','docs']],
+  ['skill','Playwright records the real UI flow on an isolated stack.',['s_demo']],
+  ['hook','Push and gh pr create: the same self-review gate.',['h_gate','report']]]},
+ {id:'docs',t:'Document a finished feature',s:'A new page in Docs/ or a README section',aim:[],steps:[
+  ['agent','doc-writer reads the plan, the implementation report or other materials.',['docwriter']],
+  ['skill','mermaid-diagram for flow and data diagrams.',['s_mermaid','docwriter']],
+  ['ctx','The file goes to the right place: the module Docs/ or a README section. Specs are not its job.',['docs','modmd']],
+  ['hook','The agent technically edits only .md; Insights.md is append-only here too.',['h_guard']]]},
+ {id:'migration',t:'Change the DB schema',s:'A new column or table',aim:['pg','server'],steps:[
+  ['ctx','CLAUDE.md: applied migrations are never edited, only a new one via pnpm db:generate.',['claude','modmd']],
+  ['agent','The implementation-planner names drizzle-orm-patterns and postgresql-table-design, and puts the schema step in the first wave (Multi-Agent) or before the first checkpoint (Single-Agent).',['planner','routing','s_domain']],
+  ['agent','implementer changes the schema and generates the migration; applying it is left to you.',['implementer','s_domain']],
+  ['skill','self-review: the db domain + a deterministic check for changed applied migrations.',['s_selfreview','routing','report']],
+  ['ci','The same check in CI, even if the local review was bypassed.',['ci']]]},
+ {id:'core',t:'Change the review engine prompt',s:'reviewer-core, prompt.ts',aim:['prompt','guard','ground'],steps:[
+  ['ctx','reviewer-core/CLAUDE.md: a pure engine without a DB; npm, not pnpm. Plus its Insights.md.',['modmd','insights']],
+  ['agent','implementation-planner and implementer: the core domain → onion-architecture, typescript-expert, zod.',['planner','implementer','s_domain','routing']],
+  ['agent','architecture-reviewer watches reviewer-core purity and dependency direction.',['archrev']],
+  ['skill','self-review with the core domain.',['s_selfreview','report']]]}];
 
 const M={aim:AIM,cfg:CFG};
 const HL={aim:{sel:null,set:null},cfg:{sel:null,set:null}};
+const cnt=k=>Object.values(CFG.N).filter(n=>n.k===k).length;
+$('#cfg-lead').innerHTML=`Context files, ${cnt('hook')} hooks (4 in <code>.claude/settings.json</code>, 1 wired into single agents), ${cnt('agent')} agents and the skills. Pick an element to see its links and the scenarios it takes part in.`;
 
 function mount(key){
  const m=M[key],root=$('#dia-'+key);
@@ -420,14 +441,14 @@ function select(key,id){
  const m=M[key],n=m.N[id];
  const links=m.E.filter(([a,b])=>a===id||b===id).map(([a,b,l])=>{const o=a===id?b:a;return `<button class="lk" data-go="${key}:${o}"><i>${a===id?'→':'←'}</i><span>${esc(m.N[o].t)}${l?` <small>${esc(l)}</small>`:''}</span></button>`}).join('');
  const cs=casesFor(key,id).map(c=>`<button class="chip" data-case="${c.id}">${esc(c.t)}</button>`).join('');
- box.innerHTML=`<button class="btn close" data-close>Закрити</button><span class="tag k-${n.k}">${KIND[n.k]}</span><h2>${esc(n.t)}</h2>${n.f?`<code class="path">${esc(n.f)}</code>`:''}${n.when?`<h4>Коли спрацьовує</h4><p>${esc(n.when)}</p>`:''}<h4>Що робить</h4><p>${esc(n.what)}</p>${links?`<h4>Зв'язки</h4><div class="links">${links}</div>`:''}<h4>${key==='aim'?'Сценарії розробки, що це зачіпають':'Бере участь у сценаріях'}</h4>${cs?`<div class="chips">${cs}</div>`:`<p class="empty">${key==='aim'?'Окремого сценарію немає.':'—'}</p>`}${key==='aim'?`<h4>Хто це розробляє</h4><p><button class="chip k-hook" data-tab-go="config">Агенти, скіли і хуки Claude Code</button></p>`:''}`;
+ box.innerHTML=`<button class="btn close" data-close>Close</button><span class="tag k-${n.k}">${KIND[n.k]}</span><h2>${esc(n.t)}</h2>${n.f?`<code class="path">${esc(n.f)}</code>`:''}${n.when?`<h4>When it runs</h4><p>${esc(n.when)}</p>`:''}<h4>What it does</h4><p>${esc(n.what)}</p>${links?`<h4>Links</h4><div class="links">${links}</div>`:''}<h4>${key==='aim'?'Development scenarios that touch it':'Takes part in scenarios'}</h4>${cs?`<div class="chips">${cs}</div>`:`<p class="empty">${key==='aim'?'No dedicated scenario.':'—'}</p>`}${key==='aim'?`<h4>Who develops it</h4><p><button class="chip k-hook" data-tab-go="config">Claude Code agents, skills and hooks</button></p>`:''}`;
  box.classList.add('open');
 }
 function placeholder(key){
  const box=$('#info-'+key);box.classList.remove('open');
  box.innerHTML=key==='aim'
- ?`<h2>Натисніть на блок</h2><p class="empty">Підсвітяться його сусіди, а тут з'явиться пояснення і сценарії розробки, які його зачіпають.</p><h4>Шлях одного рев'ю</h4><ul><li>GitHub → API: імпорт PR</li><li>repo-intel і намір PR дають контекст</li><li>reviewer-core: промпт → LLM → фільтр</li><li>Рев'ю повертається в студію</li></ul>`
- :`<h2>Натисніть на елемент</h2><p class="empty">Побачите, коли він спрацьовує, що робить, з чим пов'язаний і в яких сценаріях бере участь.</p><h4>Чотири шари</h4><ul><li><b>Контекст</b> завжди в пам'яті моделі</li><li><b>Хуки</b> виконує сам Claude Code, модель їх не обійде</li><li><b>Агенти</b> отримують окремі задачі з власним набором інструментів</li><li><b>Скіли</b> підвантажуються на вимогу</li></ul>`;
+ ?`<h2>Click a block</h2><p class="empty">Its neighbours light up, and the explanation and the development scenarios that touch it appear here.</p><h4>The path of one review</h4><ul><li>GitHub → API: PR import</li><li>repo-intel and the PR intent give context</li><li>reviewer-core: prompt → LLM → filter</li><li>The review goes back to the studio</li></ul>`
+ :`<h2>Click an element</h2><p class="empty">You will see when it runs, what it does, what it links to and which scenarios it takes part in.</p><h4>Four layers</h4><ul><li><b>Context</b> is always in the model memory</li><li><b>Hooks</b> are run by Claude Code itself; the model cannot bypass them</li><li><b>Agents</b> get separate tasks with their own tool set</li><li><b>Skills</b> load on demand</li></ul>`;
 }
 
 // tabs
@@ -457,19 +478,19 @@ $('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if
 function showCase(id){
  curCase=id;const c=CASES.find(x=>x.id===id);
  document.querySelectorAll('#clist [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===id));
- const aim=c.aim.length?c.aim.map(a=>chip('aim',a)).join(''):'<span class="empty">Лише процес розробки, продукт не змінюється</span>';
- $('#cdet').innerHTML=`<h2>${esc(c.t)}</h2><p class="lead" style="margin:0">${esc(c.s)}</p><div class="acts"><button class="btn pri" data-play="${id}">Програти покроково на схемі</button><button class="btn" data-showcase="${id}">Показати весь ланцюжок</button></div><p style="font-size:14px;color:var(--mute);margin:10px 0 4px">Зачіпає продукт:</p><div class="chips">${aim}</div><ol class="steps">${c.steps.map(([w,t,ns],i)=>`<li class="k-${w==='user'?'user':w==='ctx'?'ctx':w}"><span class="num">${i+1}</span><div><span class="who">${W[w]}</span><p>${esc(t)}</p><div class="chips">${ns.map(n=>chip('cfg',n)).join('')}</div></div></li>`).join('')}</ol>`;
+ const aim=c.aim.length?c.aim.map(a=>chip('aim',a)).join(''):'<span class="empty">Development process only; the product does not change</span>';
+ $('#cdet').innerHTML=`<h2>${esc(c.t)}</h2><p class="lead" style="margin:0">${esc(c.s)}</p><div class="acts"><button class="btn pri" data-play="${id}">Play step by step on the diagram</button><button class="btn" data-showcase="${id}">Show the whole chain</button></div><p style="font-size:14px;color:var(--mute);margin:10px 0 4px">Touches the product:</p><div class="chips">${aim}</div><ol class="steps">${c.steps.map(([w,t,ns],i)=>`<li class="k-${w==='user'?'user':w==='ctx'?'ctx':w}"><span class="num">${i+1}</span><div><span class="who">${W[w]}</span><p>${esc(t)}</p><div class="chips">${ns.map(n=>chip('cfg',n)).join('')}</div></div></li>`).join('')}</ol>`;
 }
 function caseSet(c){const s=new Set();c.steps.forEach(st=>st[2].forEach(n=>s.add(n)));return s}
 function showOnMap(id){
  stopPlay(false);const c=CASES.find(x=>x.id===id);go('config');
  HL.cfg={sel:null,set:caseSet(c)};applyHL('cfg');pulse('cfg');
- $('#cap').innerHTML=`<p>Сценарій <b>${esc(c.t)}</b>: задіяно ${HL.cfg.set.size} елементів з ${Object.keys(CFG.N).length}.</p><button class="btn pri" data-play="${id}">Програти</button><button class="btn" data-case="${id}">До сценарію</button>`;
+ $('#cap').innerHTML=`<p>Scenario <b>${esc(c.t)}</b>: ${HL.cfg.set.size} of ${Object.keys(CFG.N).length} elements involved.</p><button class="btn pri" data-play="${id}">Play</button><button class="btn" data-case="${id}">To the scenario</button>`;
  $('#cap').classList.add('show');caseInfo(c,-1);
 }
 function caseInfo(c,i){
  const box=$('#info-cfg');
- box.innerHTML=`<button class="btn close" data-close>Закрити</button><span class="tag k-hook">Сценарій</span><h2>${esc(c.t)}</h2><ol style="padding-left:20px;font-size:14px;margin:8px 0 0">${c.steps.map((s,j)=>`<li style="margin-bottom:6px;${j===i?'color:var(--acc);font-weight:600':i>=0&&j>i?'opacity:.45':''}">${esc(s[1])}</li>`).join('')}</ol>`;
+ box.innerHTML=`<button class="btn close" data-close>Close</button><span class="tag k-hook">Scenario</span><h2>${esc(c.t)}</h2><ol style="padding-left:20px;font-size:14px;margin:8px 0 0">${c.steps.map((s,j)=>`<li style="margin-bottom:6px;${j===i?'color:var(--acc);font-weight:600':i>=0&&j>i?'opacity:.45':''}">${esc(s[1])}</li>`).join('')}</ol>`;
  box.classList.add('open');
 }
 let P=null;
@@ -484,7 +505,7 @@ function step(d){
 }
 function renderCap(){
  const s=P.c.steps[P.i],last=P.i===P.c.steps.length-1;
- $('#cap').innerHTML=`<p><b>Крок ${P.i+1} з ${P.c.steps.length} · ${W[s[0]]}.</b> ${esc(s[1])}</p><button class="btn" id="pprev" ${P.i?'':'disabled'}>Назад</button><button class="btn" id="pnext" ${last?'disabled':''}>Далі</button><button class="btn" id="pstop">${last&&!P.timer?'Готово':'Стоп'}</button>`;
+ $('#cap').innerHTML=`<p><b>Step ${P.i+1} of ${P.c.steps.length} · ${W[s[0]]}.</b> ${esc(s[1])}</p><button class="btn" id="pprev" ${P.i?'':'disabled'}>Back</button><button class="btn" id="pnext" ${last?'disabled':''}>Next</button><button class="btn" id="pstop">${last&&!P.timer?'Done':'Stop'}</button>`;
  $('#cap').classList.add('show');
  $('#pprev').onclick=()=>{pauseP();step(-1)};$('#pnext').onclick=()=>{pauseP();step(1)};$('#pstop').onclick=()=>{const c=P.c;stopPlay(true);showOnMap(c.id)};
 }
@@ -516,13 +537,13 @@ function guard(tool,ti,current){
 }
 const GH_PR=/(?:^|[;&|(\s])gh\b[^;&|\n]*?\bpr\s+(create|merge)\b/;
 function gate(cmd,state,override){
- const m=GH_PR.exec(cmd);if(!m)return{code:0,msg:'',ua:'Це не gh pr create / merge — хук одразу виходить з кодом 0.'};
+ const m=GH_PR.exec(cmd);if(!m)return{code:0,msg:'',ua:'Not gh pr create / merge: the hook exits with code 0 right away.'};
  const a=m[1],tg='the current branch';
- if(state==='pass')return{code:0,msg:'',ua:'Свіжий звіт з вердиктом pass — команду пропущено.'};
- if(override)return{code:0,msg:`pr-self-review-gate: override accepted for ${tg} (${typeof state==='object'?'block':state}): ${override}`,ua:'Людина свідомо прийняла ризик. Рядок дописано в overrides.log.'};
- if(state==='missing')return{code:2,msg:`pr-self-review-gate: no self-review for ${tg}. Run /pr-self-review before \`gh pr ${a}\`.`,ua:'Звіту немає — спершу /pr-self-review.'};
- if(state==='stale')return{code:2,msg:`pr-self-review-gate: the self-review for ${tg} is stale: files changed after it was written. Re-run /pr-self-review.`,ua:'Файли змінилися після рев\'ю, старий вердикт не рахується.'};
- return{code:2,msg:`pr-self-review-gate: self-review BLOCKED ${tg}: ${state.n} critical finding(s) (${state.ids}). Fix them (/pr-review-fix) and re-run /pr-self-review.`,ua:'Є CRITICAL у новому коді — /pr-review-fix, потім нове рев\'ю.'};
+ if(state==='pass')return{code:0,msg:'',ua:'A fresh report with a pass verdict: the command goes through.'};
+ if(override)return{code:0,msg:`pr-self-review-gate: override accepted for ${tg} (${typeof state==='object'?'block':state}): ${override}`,ua:'A person knowingly accepted the risk. A line was appended to overrides.log.'};
+ if(state==='missing')return{code:2,msg:`pr-self-review-gate: no self-review for ${tg}. Run /pr-self-review before \`gh pr ${a}\`.`,ua:'No report: run /pr-self-review first.'};
+ if(state==='stale')return{code:2,msg:`pr-self-review-gate: the self-review for ${tg} is stale: files changed after it was written. Re-run /pr-self-review.`,ua:'Files changed after the review, so the old verdict does not count.'};
+ return{code:2,msg:`pr-self-review-gate: self-review BLOCKED ${tg}: ${state.n} critical finding(s) (${state.ids}). Fix them (/pr-review-fix) and re-run /pr-self-review.`,ua:'A CRITICAL in new code: /pr-review-fix, then a new review.'};
 }
 const ROUTING={rules:[
  {domain:'ui',paths:['client/src/**/*.{ts,tsx}','client/messages/**/*.json'],skills:['frontend-architecture','react-best-practices','next-best-practices','typescript-expert']},
@@ -563,53 +584,53 @@ function hash(t){let h=2166136261;const s=t.split('\n').map(x=>x.trim()).filter(
 const paths=()=>$('#files').value.split('\n').map(s=>s.trim()).filter(Boolean);
 function renderRoute(){
  const r=route(paths());
- $('#routeout').innerHTML=`<table><thead><tr><th>Домен</th><th>Скіли рев'юера</th><th>Insights</th></tr></thead><tbody>${Object.entries(r.doms).map(([d,v])=>`<tr><td><b>${esc(d)}</b><br><small style="color:var(--mute)">${v.files.size} файл(и)</small></td><td>${[...v.skills].map(s=>`<code>${esc(s)}</code>`).join(', ')}</td><td><code>${esc(ROUTING.insights[d]||'—')}</code></td></tr>`).join('')}</tbody></table><p style="font-size:13px;margin:8px 0 0;color:var(--mute)">docs_only: <b>${r.docsOnly}</b>${r.docsOnly?' — доменне рев\'ю пропускається, детерміновані перевірки лишаються':''}</p>`;
+ $('#routeout').innerHTML=`<table><thead><tr><th>Domain</th><th>Reviewer skills</th><th>Insights</th></tr></thead><tbody>${Object.entries(r.doms).map(([d,v])=>`<tr><td><b>${esc(d)}</b><br><small style="color:var(--mute)">${v.files.size} file(s)</small></td><td>${[...v.skills].map(s=>`<code>${esc(s)}</code>`).join(', ')}</td><td><code>${esc(ROUTING.insights[d]||'—')}</code></td></tr>`).join('')}</tbody></table><p style="font-size:13px;margin:8px 0 0;color:var(--mute)">docs_only: <b>${r.docsOnly}</b>${r.docsOnly?' — the domain review is skipped, the deterministic checks stay':''}</p>`;
  renderState();
 }
-let F=[{id:'F-1',sev:'CRITICAL',isNew:true,ver:true,t:'немає фільтра workspaceId у репозиторії'},{id:'F-2',sev:'HIGH',isNew:true,ver:true,t:'логіка в маршруті замість сервісу'},{id:'F-3',sev:'CRITICAL',isNew:false,ver:true,t:'старий борг з baseline'}];
+let F=[{id:'F-1',sev:'CRITICAL',isNew:true,ver:true,t:'no workspaceId filter in a repository'},{id:'F-2',sev:'HIGH',isNew:true,ver:true,t:'logic in the route instead of the service'},{id:'F-3',sev:'CRITICAL',isNew:false,ver:true,t:'old debt from the baseline'}];
 function renderF(){
- $('#frows').innerHTML=F.map((f,i)=>`<div class="frow"><span><b>${f.id}</b> <small style="color:var(--mute)">${esc(f.t)}</small></span><select data-i="${i}" data-k="sev">${['CRITICAL','HIGH','MEDIUM','LOW'].map(s=>`<option ${s===f.sev?'selected':''}>${s}</option>`).join('')}</select><label class="ck" title="у новому коді"><input type="checkbox" data-i="${i}" data-k="isNew" ${f.isNew?'checked':''}>нов.</label><label class="ck" title="підтверджено головною сесією"><input type="checkbox" data-i="${i}" data-k="ver" ${f.ver?'checked':''}>підтв.</label></div>`).join('');
+ $('#frows').innerHTML=F.map((f,i)=>`<div class="frow"><span><b>${f.id}</b> <small style="color:var(--mute)">${esc(f.t)}</small></span><select data-i="${i}" data-k="sev">${['CRITICAL','HIGH','MEDIUM','LOW'].map(s=>`<option ${s===f.sev?'selected':''}>${s}</option>`).join('')}</select><label class="ck" title="in new code"><input type="checkbox" data-i="${i}" data-k="isNew" ${f.isNew?'checked':''}>new</label><label class="ck" title="verified by the main session"><input type="checkbox" data-i="${i}" data-k="ver" ${f.ver?'checked':''}>verified</label></div>`).join('');
 }
 $('#frows').addEventListener('change',e=>{const el=e.target,i=+el.dataset.i,k=el.dataset.k;if(k)F[i][k]=el.type==='checkbox'?el.checked:el.value});
-$('#addf').onclick=()=>{F.push({id:'F-'+(F.length+1),sev:'MEDIUM',isNew:true,ver:true,t:'нова знахідка'});renderF()};
+$('#addf').onclick=()=>{F.push({id:'F-'+(F.length+1),sev:'MEDIUM',isNew:true,ver:true,t:'new finding'});renderF()};
 let REPORT=null;
 $('#fin').onclick=()=>{
  const v=verdict(F);REPORT={hash:hash($('#files').value),v:v.v,ids:v.ids};
  const c=F.filter(f=>f.sev==='CRITICAL'&&f.isNew&&f.ver).length;
- $('#verdict').innerHTML=`<div class="out ${v.v==='pass'?'ok':'bad'}"><b class="c">verdict: ${v.v}</b><span class="ua">${v.v==='pass'?'Немає підтвердженої CRITICAL у новому коді.':`Блокують: ${v.ids.join(', ')} (${c} CRITICAL у новому коді).`} Збережено звіт з diff_hash <code>${REPORT.hash}</code>.</span></div>`;
+ $('#verdict').innerHTML=`<div class="out ${v.v==='pass'?'ok':'bad'}"><b class="c">verdict: ${v.v}</b><span class="ua">${v.v==='pass'?'No verified CRITICAL in new code.':`Blocking: ${v.ids.join(', ')} (${c} CRITICAL in new code).`} Report saved with diff_hash <code>${REPORT.hash}</code>.</span></div>`;
  renderState();
 };
 function curState(){if(!REPORT)return'missing';if(REPORT.hash!==hash($('#files').value))return'stale';return REPORT.v==='pass'?'pass':{n:REPORT.ids.length,ids:REPORT.ids.join(', ')}}
 function renderState(){
- const s=curState();const lbl=s==='missing'?'немає':s==='stale'?'застарілий (diff змінився)':s==='pass'?'свіжий, pass':'свіжий, block';
- $('#rstate').innerHTML=`Звіт для HEAD: <b>${lbl}</b>${REPORT?` · diff_hash звіту ${REPORT.hash}, зараз ${hash($('#files').value)}`:''}`;
+ const s=curState();const lbl=s==='missing'?'none':s==='stale'?'stale (the diff changed)':s==='pass'?'fresh, pass':'fresh, block';
+ $('#rstate').innerHTML=`Report for HEAD: <b>${lbl}</b>${REPORT?` · report diff_hash ${REPORT.hash}, now ${hash($('#files').value)}`:''}`;
 }
 $('#files').addEventListener('input',renderRoute);
 $('#rungate').onclick=()=>{
  const r=gate($('#cmd').value,curState(),$('#ovr').checked?'demo: accepted by a person':'');
- $('#gateout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'виклик заблоковано':'дозволено'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}<span class="ua">${esc(r.ua)}</span></div>`;
+ $('#gateout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'call blocked':'allowed'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}<span class="ua">${esc(r.ua)}</span></div>`;
 };
 
-// guard UI
+// insights guard UI
 const CUR='# server insights\n\n## 2026-11-20 · DI\nContainer overrides only in tests.\n';
 const GP=[
- ['Write: дописати новий запис у кінець','Write',{file_path:'server/Insights.md',content:CUR+'\n## 2026-12-05 · Intent\nNew entry.\n'},CUR],
- ['Write: переписати файл заново','Write',{file_path:'server/Insights.md',content:'# server insights\n\nClean slate.\n'},CUR],
- ['Edit: додати після останнього рядка','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Container overrides only in tests.\n\n## 2026-12-05 · New\nText.'},CUR],
- ['Edit: змінити старий запис','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Overrides everywhere.'},CUR],
- ['Edit: вставити в середину','Edit',{file_path:'server/Insights.md',old_string:'## 2026-11-20 · DI',new_string:'## 2026-11-20 · DI\nextra line'},CUR],
- ['Bash: дописати через >>','Bash',{command:'echo "## new" >> server/Insights.md'},null],
- ['Bash: перезаписати через >','Bash',{command:'echo "## new" > server/Insights.md'},null],
+ ['Write: append a new entry at the end','Write',{file_path:'server/Insights.md',content:CUR+'\n## 2026-12-05 · Intent\nNew entry.\n'},CUR],
+ ['Write: rewrite the file from scratch','Write',{file_path:'server/Insights.md',content:'# server insights\n\nClean slate.\n'},CUR],
+ ['Edit: add after the last line','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Container overrides only in tests.\n\n## 2026-12-05 · New\nText.'},CUR],
+ ['Edit: change an old entry','Edit',{file_path:'server/Insights.md',old_string:'Container overrides only in tests.',new_string:'Overrides everywhere.'},CUR],
+ ['Edit: insert in the middle','Edit',{file_path:'server/Insights.md',old_string:'## 2026-11-20 · DI',new_string:'## 2026-11-20 · DI\nextra line'},CUR],
+ ['Bash: append with >>','Bash',{command:'echo "## new" >> server/Insights.md'},null],
+ ['Bash: overwrite with >','Bash',{command:'echo "## new" > server/Insights.md'},null],
  ['Bash: sed -i','Bash',{command:"sed -i '' 's/DI/IoC/' server/Insights.md"},null],
- ['Bash: git checkout файлу','Bash',{command:'git checkout -- client/Insights.md'},null],
- ['Write: звичайний файл (не Insights)','Write',{file_path:'server/README.md',content:'anything'},'old readme']];
+ ['Bash: git checkout of the file','Bash',{command:'git checkout -- client/Insights.md'},null],
+ ['Write: an ordinary file (not Insights)','Write',{file_path:'server/README.md',content:'anything'},'old readme']];
 $('#gp').innerHTML=GP.map((g,i)=>`<option value="${i}">${esc(g[0])}</option>`).join('');
 function gTool(){const t=$('#gtool').value;$('#gpathl').hidden=t==='Bash';$('#gcurl').hidden=t==='Bash';$('#gcontl').hidden=t!=='Write';$('#goldl').hidden=t!=='Edit';$('#gnewl').hidden=t!=='Edit';$('#gcmdl').hidden=t!=='Bash'}
 function loadGP(i){const[,t,ti,cur]=GP[i];$('#gtool').value=t;$('#gpath').value=ti.file_path||'';$('#gcur').value=cur||'';$('#gcont').value=ti.content||'';$('#gold').value=ti.old_string||'';$('#gnew').value=ti.new_string||'';$('#gcmd').value=ti.command||'';gTool();$('#gout').innerHTML=''}
 $('#gp').onchange=e=>loadGP(+e.target.value);$('#gtool').onchange=gTool;
 $('#rung').onclick=()=>{
  const t=$('#gtool').value;const r=guard(t,{file_path:$('#gpath').value,content:$('#gcont').value,old_string:$('#gold').value,new_string:$('#gnew').value,command:$('#gcmd').value},$('#gcur').value===''?null:$('#gcur').value);
- $('#gout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'виклик заблоковано, причина повертається Claude':'дозволено'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}</div>`;
+ $('#gout').innerHTML=`<div class="out ${r.code?'bad':'ok'}"><b class="c">exit ${r.code} · ${r.code?'call blocked, the reason goes back to Claude':'allowed'}</b>${r.msg?`<pre>${esc(r.msg)}</pre>`:''}</div>`;
 };
 
 // all checks
@@ -617,15 +638,15 @@ $('#runall').onclick=()=>{
  const T=[];
  GP.forEach(([d,t,ti,cur],i)=>T.push(['insights-guard',d,[0,2,0,2,2,0,2,2,2,0][i],guard(t,ti,cur).code,'exit ']));
  const BL={n:1,ids:'F-1'};
- [['git status','missing',0],['gh pr create --fill','missing',2],['gh pr create --fill','pass',0],['gh pr create','stale',2],['gh pr create','block',2],['git add . && gh pr merge 12 --squash','block',2]].forEach(([c,s,e])=>T.push(['pr-gate',`${c} · звіт: ${s}`,e,gate(c,s==='block'?BL:s,'').code,'exit ']));
+ [['git status','missing',0],['gh pr create --fill','missing',2],['gh pr create --fill','pass',0],['gh pr create','stale',2],['gh pr create','block',2],['git add . && gh pr merge 12 --squash','block',2]].forEach(([c,s,e])=>T.push(['pr-gate',`${c} · report: ${s}`,e,gate(c,s==='block'?BL:s,'').code,'exit ']));
  T.push(['pr-gate','gh pr create · block + PR_SELF_REVIEW_ACCEPT_RISK',0,gate('gh pr create',BL,'reason').code,'exit ']);
  const dm=p=>Object.keys(route([p]).doms).join(',');
- [['client/src/app/page.tsx','ui'],['server/src/db/schema.ts','db'],['reviewer-core/src/prompt.ts','core'],['.claude/settings.json','ci'],['README.md','other']].forEach(([p,e])=>T.push(['route.py',p,e,dm(p),'домен ']));
- T.push(['route.py','лише README.md + server/Specs/x.md → docs_only',true,route(['README.md','server/Specs/x.md']).docsOnly,'']);
- [['CRITICAL у новому коді',[{sev:'CRITICAL',isNew:true,ver:true,id:'a'}],'block'],['CRITICAL лише в старому коді',[{sev:'CRITICAL',isNew:false,ver:true,id:'a'}],'pass'],['CRITICAL, але не підтверджена',[{sev:'CRITICAL',isNew:true,ver:false,id:'a'}],'pass'],['тільки HIGH',[{sev:'HIGH',isNew:true,ver:true,id:'a'}],'pass']].forEach(([d,f,e])=>T.push(['report.py',d,e,verdict(f).v,'']));
+ [['client/src/app/page.tsx','ui'],['server/src/db/schema.ts','db'],['reviewer-core/src/prompt.ts','core'],['.claude/settings.json','ci'],['README.md','other']].forEach(([p,e])=>T.push(['route.py',p,e,dm(p),'domain ']));
+ T.push(['route.py','only README.md + server/Specs/x.md → docs_only',true,route(['README.md','server/Specs/x.md']).docsOnly,'']);
+ [['CRITICAL in new code',[{sev:'CRITICAL',isNew:true,ver:true,id:'a'}],'block'],['CRITICAL only in old code',[{sev:'CRITICAL',isNew:false,ver:true,id:'a'}],'pass'],['CRITICAL, but not verified',[{sev:'CRITICAL',isNew:true,ver:false,id:'a'}],'pass'],['HIGH only',[{sev:'HIGH',isNew:true,ver:true,id:'a'}],'pass']].forEach(([d,f,e])=>T.push(['report.py',d,e,verdict(f).v,'']));
  const ok=T.filter(t=>String(t[2])===String(t[3])).length;
- $('#allsum').innerHTML=`<span class="${ok===T.length?'pass':'fail'}">${ok} з ${T.length} збіглися з очікуванням</span>`;
- $('#allout').innerHTML=`<table><thead><tr><th>Компонент</th><th>Вхід</th><th>Очікувано</th><th>Отримано</th><th></th></tr></thead><tbody>${T.map(t=>{const p=String(t[2])===String(t[3]);return `<tr><td><code>${t[0]}</code></td><td>${esc(t[1])}</td><td><code>${t[4]}${esc(t[2])}</code></td><td><code>${t[4]}${esc(t[3])}</code></td><td class="${p?'pass':'fail'}">${p?'✓':'✗'}</td></tr>`}).join('')}</tbody></table>`;
+ $('#allsum').innerHTML=`<span class="${ok===T.length?'pass':'fail'}">${ok} of ${T.length} matched the expected result</span>`;
+ $('#allout').innerHTML=`<table><thead><tr><th>Component</th><th>Input</th><th>Expected</th><th>Got</th><th></th></tr></thead><tbody>${T.map(t=>{const p=String(t[2])===String(t[3]);return `<tr><td><code>${t[0]}</code></td><td>${esc(t[1])}</td><td><code>${t[4]}${esc(t[2])}</code></td><td><code>${t[4]}${esc(t[3])}</code></td><td class="${p?'pass':'fail'}">${p?'✓':'✗'}</td></tr>`}).join('')}</tbody></table>`;
 };
 
 mount('aim');mount('cfg');placeholder('aim');placeholder('cfg');showCase(curCase);

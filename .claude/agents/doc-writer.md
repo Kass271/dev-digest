@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Documents implemented DevDigest features — turns a Development Plan, implementation report or other material into structured Markdown docs with Mermaid diagrams, placed in the right module Specs/, Docs/ or README section. Edits Markdown only; never code, commits or PRs.
+description: Documents implemented DevDigest features — turns a Development Plan, implementation report or other material into structured Markdown docs with Mermaid diagrams, placed in the right module Docs/ or README section. Never writes specs (that is specreator's job). Edits Markdown only; never code, commits or PRs.
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Skill
 maxTurns: 50
@@ -48,7 +48,7 @@ Diátaxis types, docs kept in git next to the code:
 
 | Doc type | Location |
 |---|---|
-| Spec or plan | `<module>/Specs/<feature>.md` with a `Status:` header; link backend and UI specs to each other |
+| Spec | Not written by doc-writer: specs are created by `specreator` (`<module>/Specs/YYYY-MM-DD-<feature>.md` or `docs/specs/YYYY-MM-DD-<feature>.md`). After implementation, report deviations from the spec in the Doc report; the user or specreator records them in the spec's "Deviations — as implemented" section |
 | Explanation | `<module>/Docs/architecture.md` or `<module>/Docs/<topic>.md` |
 | Reference | a section of `<module>/README.md` |
 | Agent prompts | `docs/agent-prompts/` plus its `README.md` index (pushing to the DB is the user's step) |

@@ -33,6 +33,13 @@ This runs the static checks (edited applied migration, one-sided `@devdigest/sha
 ### 3. Domain review (parallel subagents)
 For each domain in `route.py` output, and each of its `chunks`, start one read-only subagent with `reviewer-prompt.md` filled in: domain, files, base, skills, insights file. Start them **all in one message** so they run in parallel. Domain `other` with only `security` and no code files (configs, skill docs) can be reviewed inline by you instead.
 
+**Reuse mode (SDD workflow).** When this branch went through the `/implement` review stage (full tier), `.claude/work/<feature>/reports/scope.json` records the `diff_hash` of the last architecture-reviewer / security-reviewer round. If that hash equals the `diff_hash` from step 1:
+- take the findings JSON of the latest `arch-<n>.md` and `sec-<n>.md` (full review plus re-review results; drop findings re-review confirmed fixed and Fix list rows marked `wontfix` with a reason — list those under `notes`), set each one's `domain` from `routing.json`, and use them as already-reviewed findings in step 4;
+- still start the domain subagents, but remove from each domain's skill list the skills those reviewers covered: `onion-architecture`, `frontend-architecture` and `security`. A domain left with no skills is skipped. The remaining skills (e.g. `react-best-practices`, `next-best-practices`, `fastify-best-practices`, `drizzle-orm-patterns`, `zod`) are not covered by any SDD reviewer, so they are still reviewed here.
+- say "reuse mode: arch/sec findings from <paths>" in `notes`.
+
+If the hashes differ, or any file is missing, run the normal review. Reuse never skips step 2 (`checks.py`), step 4 (verify) or step 5: `report.py` still recomputes `new_code`, applies the baseline and decides the verdict.
+
 ### 4. Verify (you, not the subagents)
 Merge the subagents' JSON. For every CRITICAL and HIGH: open the file at the line and confirm the claim against the actual code. Read `rubric.md` again.
 - Confirmed → `"verified": true`.

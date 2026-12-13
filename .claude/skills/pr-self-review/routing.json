@@ -26,7 +26,9 @@
     "feature-demo-pr",
     "mermaid-diagram",
     "pr-self-review",
-    "pr-review-fix"
+    "pr-review-fix",
+    "implement",
+    "spec-writing"
   ],
   "chunk_lines": 800,
   "large_diff_lines": 1500
