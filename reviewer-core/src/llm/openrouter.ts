@@ -64,9 +64,11 @@ export class OpenRouterProvider implements LLMProvider {
     let tokensOut = 0;
     let costFromApi: number | null = null;
     let lastRaw = '';
+    // One deadline for the whole call: transport retries and repair attempts included.
+    const signal = req.timeoutMs === undefined ? undefined : AbortSignal.timeout(req.timeoutMs);
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
-      const res = await this.client.chat.completions.create({
+      const pending = this.client.chat.completions.create({
         model: req.model,
         messages,
         temperature: req.temperature ?? 0,
@@ -78,10 +80,13 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter session grouping — extra body field (spread is exempt from
         // excess-property checks). Only sent when talking to OpenRouter.
         ...(this.id === 'openrouter' && req.sessionId ? { session_id: req.sessionId } : {}),
+        // A reasoning model can otherwise spend all of max_tokens before answering.
+        ...(this.id === 'openrouter' && req.reasoning === 'off' ? { reasoning: { enabled: false } } : {}),
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
-      });
+      }, signal ? { timeout: req.timeoutMs, signal } : undefined);
+      const res = signal ? await abortable(pending, signal) : await pending;
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
       // error / moderation / free-tier limit in the body) — surface it.
@@ -161,4 +166,17 @@ export class OpenRouterProvider implements LLMProvider {
   async embed(_texts: string[]): Promise<number[][]> {
     throw new Error(NOT_SUPPORTED);
   }
+}
+
+/**
+ * Settles with `pending`, or rejects as soon as `signal` aborts. The SDK sleeps
+ * between retries without watching the signal (up to a `retry-after` of 60s).
+ */
+function abortable<T>(pending: PromiseLike<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    pending.then(resolve, reject);
+  });
 }

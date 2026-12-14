@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { SKILL_LIMITS, type ChatMessage, type PromptAssembly } from '@devdigest/shared';
+import {
+  PROJECT_CONTEXT_LIMITS,
+  SKILL_LIMITS,
+  type ChatMessage,
+  type PromptAssembly,
+} from '@devdigest/shared';
 
 /**
  * Prompt assembly + prompt-injection hardening.
@@ -138,6 +143,59 @@ export function resolveSkills(
   return { included, skipped, block: blocks.length > 0 ? blocks.join('\n\n') : undefined };
 }
 
+/** A project document as the engine receives it; the text is untrusted. */
+export interface ProjectDocInput {
+  path: string;
+  text: string;
+}
+
+export interface ResolvedProjectDocs {
+  /** Documents that fit the budget, in the given order. */
+  included: { path: string; chars: number; rendered: string }[];
+  /** Documents skipped whole. */
+  skipped: { path: string; reason: 'empty' | 'over_budget' }[];
+  /** The rendered documents joined, or undefined when none. */
+  block: string | undefined;
+}
+
+// One character class, no quantifier: linear on any path.
+function sanitizeDocLabel(path: string): string {
+  return path.replace(/[^A-Za-z0-9._\/-]/g, '_');
+}
+
+/** One document under its path heading, wrapped as untrusted data. */
+export function renderProjectDoc(doc: ProjectDocInput): string {
+  const label = sanitizeDocLabel(doc.path);
+  return `### ${label}\n${wrapUntrusted(`project-doc:${label}`, doc.text)}`;
+}
+
+/**
+ * Budget and render the project documents. Each is taken in order and skipped
+ * WHOLE (never truncated) when empty or when its text would exceed what is left
+ * of `budgetChars`; later, smaller documents may still fit.
+ */
+export function resolveProjectDocs(
+  docs: ProjectDocInput[] | undefined,
+  budgetChars: number = PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL,
+): ResolvedProjectDocs {
+  const included: ResolvedProjectDocs['included'] = [];
+  const skipped: ResolvedProjectDocs['skipped'] = [];
+  let used = 0;
+  for (const doc of docs ?? []) {
+    const chars = doc.text.length;
+    if (doc.text.trim() === '') {
+      skipped.push({ path: doc.path, reason: 'empty' });
+    } else if (used + chars > budgetChars) {
+      skipped.push({ path: doc.path, reason: 'over_budget' });
+    } else {
+      used += chars;
+      included.push({ path: doc.path, chars, rendered: renderProjectDoc(doc) });
+    }
+  }
+  const block = included.length > 0 ? included.map((d) => d.rendered).join('\n\n') : undefined;
+  return { included, skipped, block };
+}
+
 /** Cap the rendered intent block so a verbose derivation can't blow the token budget. */
 export const MAX_INTENT_CHARS = 2000;
 
@@ -193,8 +251,14 @@ export interface PromptParts {
   skillsBudgetChars?: number;
   /** Relevant memory items (trusted, curated). */
   memory?: string[];
-  /** Project-context spec chunks (untrusted content). */
-  specs?: string[];
+  /**
+   * Project context (untrusted content). Documents get a path heading and are
+   * budgeted by `resolveProjectDocs`; bare strings are wrapped as `spec-<i>`
+   * with no heading and no budget.
+   */
+  specs?: Array<ProjectDocInput | string>;
+  /** Override the documents budget (chars). Default PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL. */
+  projectContextBudgetChars?: number;
   /**
    * Repo skeleton / map (T3): top-ranked symbols by signature, token-budgeted.
    * Untrusted (derived from repo code) — delimiter-wrapped. Rendered before
@@ -233,6 +297,8 @@ export interface AssembledPrompt {
   assembly: PromptAssembly;
   /** Skills included / skipped by the budget (for events + the run trace). */
   skills: { included: SkillInput[]; skipped: string[] };
+  /** Project documents included / skipped by the budget. */
+  projectDocs: Pick<ResolvedProjectDocs, 'included' | 'skipped'>;
 }
 
 /**
@@ -253,10 +319,16 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
       : undefined;
-  const specsBlock =
-    parts.specs && parts.specs.length > 0
-      ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
-      : undefined;
+  const specs = parts.specs ?? [];
+  const bareSpecs = specs.flatMap((s, i) =>
+    typeof s === 'string' ? [wrapUntrusted(`spec-${i}`, s)] : [],
+  );
+  const docs = resolveProjectDocs(
+    specs.filter((s): s is ProjectDocInput => typeof s !== 'string'),
+    parts.projectContextBudgetChars,
+  );
+  const specsParts = docs.block ? [...bareSpecs, docs.block] : bareSpecs;
+  const specsBlock = specsParts.length > 0 ? specsParts.join('\n\n') : undefined;
 
   const prDescription =
     parts.prDescription && parts.prDescription.trim().length > 0
@@ -307,6 +379,7 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     messages,
     assembly,
     skills: { included: resolved.included, skipped: resolved.skipped },
+    projectDocs: { included: docs.included, skipped: docs.skipped },
   };
 }
 
@@ -435,7 +508,13 @@ export function describePrompt(
   }
   if (a.memory) add('memory', 'project_context', a.memory, false, { items: { count: parts.memory?.length ?? 0 } });
   if (a.repo_map) add('repo_map', 'repo_intel', a.repo_map, true);
-  if (a.specs) add('specs', 'project_context', a.specs, true, { items: { count: parts.specs?.length ?? 0 } });
+  if (a.specs) {
+    // Count what is sent: bare strings plus the documents that were not skipped.
+    const bare = parts.specs?.filter((s) => typeof s === 'string').length ?? 0;
+    add('specs', 'project_context', a.specs, true, {
+      items: { count: bare + assembled.projectDocs.included.length },
+    });
+  }
   if (a.callers) add('callers', 'repo_intel', a.callers, true);
   const diffText = wrapUntrusted('diff', parts.diff);
   add('diff', 'git_diff', diffText, true, {

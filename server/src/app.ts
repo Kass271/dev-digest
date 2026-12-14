@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { loadConfig, type AppConfig } from './platform/config.js';
 import { createDb, type Db } from './db/client.js';
 import { Container, type ContainerOverrides } from './platform/container.js';
-import { AppError } from './platform/errors.js';
+import { AppError, ExternalServiceError } from './platform/errors.js';
 import { isAllowedHost, isAllowedOrigin } from './platform/local-only.js';
 import { modules } from './modules/index.js';
 import { ReviewService } from './modules/reviews/service.js';
@@ -33,6 +33,8 @@ export interface BuildAppOptions {
   overrides?: ContainerOverrides;
   /** Test hook: send pino output here (e.g. to capture log records). */
   logStream?: NodeJS.WritableStream;
+  /** Test hook: register the rate limiter even under NODE_ENV=test. */
+  rateLimit?: boolean;
 }
 
 /**
@@ -133,9 +135,9 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   await app.register(cors, { origin: config.allowedOrigins, credentials: true });
   await app.register(FastifySSEPlugin);
 
-  // Global rate limit. Disabled under test so integration suites can hammer
+  // Global rate limit. Disabled by default under test so integration suites can hammer
   // endpoints via inject(); per-route overrides live on the routes themselves.
-  if (config.nodeEnv !== 'test') {
+  if (opts.rateLimit ?? config.nodeEnv !== 'test') {
     await app.register(rateLimit, { max: 120, timeWindow: '1 minute' });
   }
 
@@ -194,6 +196,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
       return;
     }
     if (err instanceof AppError) {
+      if (err instanceof ExternalServiceError && err.cause) app.log.error({ err }, err.message);
       reply.status(err.statusCode).send({
         error: { code: err.code, message: err.message, details: err.details },
       });

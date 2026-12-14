@@ -11,6 +11,6 @@ export const IMPORT_EXTENSIONS = [".md", ".txt"] as const;
 export const MAX_IMPORT_BYTES = 1_000_000;
 
 /** Skill editor tabs, in display order (`?tab=`). */
-export const SKILL_TABS = ["config", "preview", "stats", "versions"] as const;
+export const SKILL_TABS = ["config", "context", "preview", "stats", "versions"] as const;
 export type SkillTab = (typeof SKILL_TABS)[number];
 export const DEFAULT_SKILL_TAB: SkillTab = "config";

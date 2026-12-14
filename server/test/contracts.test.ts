@@ -6,11 +6,16 @@ import {
   BlastRadius,
   Risks,
   PrHistory,
+  BRIEF_LIMITS,
+  PrBrief,
+  PrBriefResponse,
   SmartDiff,
   SmartDiffRole,
   SmartDiffResponse,
   Conformance,
-  Onboarding,
+  ONBOARDING_LIMITS,
+  OnboardingTour,
+  OnboardingTourResponse,
   EvalRun,
   MemoryItem,
   RunTrace,
@@ -179,18 +184,13 @@ describe('AI contracts parse fixtures', () => {
     expect(r.groups[0]!.files[0]!.pseudocode_summary).toBeNull();
   });
 
-  it('Conformance / Onboarding / EvalRun / MemoryItem', () => {
+  it('Conformance / EvalRun / MemoryItem', () => {
     expect(() =>
       Conformance.parse({
         spec_id: 's1',
         spec_title: 'Spec',
         items: [{ requirement: 'r', status: 'implemented' }],
         completeness_pct: 80,
-      }),
-    ).not.toThrow();
-    expect(() =>
-      Onboarding.parse({
-        sections: [{ kind: 'architecture', title: 'T', body: 'b', links: [] }],
       }),
     ).not.toThrow();
     expect(() =>
@@ -304,5 +304,153 @@ describe('intent layer contracts (server/Specs/intent-layer.md)', () => {
   it('registry default for review_intent is the cheap OpenRouter model', () => {
     const d = FEATURE_MODELS.find((m) => m.id === 'review_intent');
     expect([d?.defaultProvider, d?.defaultModel]).toEqual(['openrouter', 'deepseek/deepseek-v4-flash']);
+  });
+});
+
+describe('Onboarding Tour contract', () => {
+  const L = ONBOARDING_LIMITS;
+  // A 3-byte BMP character: one code unit for Zod, three bytes on the wire.
+  const text = (length: number) => '\u4e2d'.repeat(length);
+  const list = <T>(length: number, item: T) => Array.from({ length }, () => item);
+
+  const maxTour = (): OnboardingTour => ({
+    repo_id: '00000000-0000-0000-0000-000000000000',
+    generated_at: '2026-12-13T12:00:00.000Z',
+    files_indexed: 1_000_000,
+    provider: 'openrouter',
+    model: 'anthropic/claude-sonnet',
+    indexed_sha: 'a'.repeat(40),
+    architecture_overview: {
+      body: text(L.ARCH_BODY_MAX_CHARS),
+      diagram: text(L.DIAGRAM_MAX_CHARS),
+    },
+    critical_paths: {
+      files: list(L.CRITICAL_FILES_MAX, {
+        path: text(L.PATH_MAX_CHARS),
+        note: text(L.FILE_NOTE_MAX_CHARS),
+      }),
+    },
+    how_to_run: { steps: list(L.MAX_RUN_STEPS, text(L.RUN_STEP_MAX_CHARS)) },
+    guided_reading: {
+      files: list(L.READING_PATH_SIZE, {
+        path: text(L.PATH_MAX_CHARS),
+        why: text(L.FILE_NOTE_MAX_CHARS),
+        rank_percentile: 100,
+      }),
+    },
+    first_tasks: {
+      tasks: list(L.MAX_FIRST_TASKS, {
+        title: text(L.TASK_TITLE_MAX_CHARS),
+        scope: text(L.PATH_MAX_CHARS),
+        complexity: 'medium' as const,
+      }),
+    },
+  });
+
+  it('accepts a tour with every list full and every text at its limit', () => {
+    expect(OnboardingTour.safeParse(maxTour()).success).toBe(true);
+  });
+
+  it.each<[string, (tour: OnboardingTour) => void]>([
+    ['architecture body', (t) => (t.architecture_overview.body += 'x')],
+    ['diagram', (t) => (t.architecture_overview.diagram += 'x')],
+    ['critical files count', (t) => t.critical_paths.files.push({ path: 'a', note: null })],
+    ['run step length', (t) => (t.how_to_run.steps[0] += 'x')],
+    ['run step count', (t) => t.how_to_run.steps.push('x')],
+    ['reading why', (t) => (t.guided_reading.files[0] = { path: 'a', why: text(L.FILE_NOTE_MAX_CHARS + 1), rank_percentile: 1 })],
+    ['rank percentile', (t) => (t.guided_reading.files[0] = { path: 'a', why: null, rank_percentile: 101 })],
+    ['task scope', (t) => (t.first_tasks.tasks[0] = { title: 'a', scope: text(L.PATH_MAX_CHARS + 1), complexity: 'low' })],
+  ])('rejects an over-limit %s', (_name, breakIt) => {
+    const tour = maxTour();
+    breakIt(tour);
+    expect(OnboardingTour.safeParse(tour).success).toBe(false);
+  });
+
+  it('rejects the legacy generic shape', () => {
+    const legacy = { sections: [{ kind: 'overview', title: 'x', body: 'y', links: [] }] };
+    expect(OnboardingTour.safeParse(legacy).success).toBe(false);
+  });
+
+  it('keeps the largest response within 64 KB', () => {
+    const response = OnboardingTourResponse.parse({
+      tour: maxTour(),
+      generating: false,
+      index_changed: false,
+    });
+    expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThanOrEqual(65_536);
+  });
+});
+
+describe('PR Why + Risk Brief contract', () => {
+  const L = BRIEF_LIMITS;
+  const text = (length: number) => 'x'.repeat(length);
+  const list = <T>(length: number, item: T) => Array.from({ length }, () => item);
+  const risk = {
+    kind: 'security',
+    title: text(L.RISK_TITLE_MAX_CHARS),
+    explanation: text(L.RISK_EXPLANATION_MAX_CHARS),
+    severity: 'high' as const,
+    file_refs: list(L.FILE_REFS_MAX, 'a.ts'),
+  };
+
+  const maxBrief = (): PrBrief => ({
+    intent: { intent: 'x', in_scope: ['a'], out_of_scope: ['b'] },
+    blast: { changed_symbols: [], downstream: [], summary: 's' },
+    risks: { risks: list(L.RISKS_MAX, risk) },
+    history: { history: [] },
+    summary: text(L.SUMMARY_MAX_CHARS),
+    review_focus: list(L.FOCUS_MAX, {
+      file: text(L.PATH_MAX_CHARS),
+      line: 1,
+      reason: text(L.FOCUS_REASON_MAX_CHARS),
+    }),
+    head_sha: 'a'.repeat(40),
+    generated_at: '2026-12-14T12:00:00.000Z',
+    provider: 'openrouter',
+    model: 'm',
+    tokens_in: L.INPUT_MAX_TOKENS,
+    tokens_out: L.OUTPUT_MAX_TOKENS,
+    cost_usd: 0.01,
+    missing_inputs: ['intent', 'blast', 'description', 'linked_issue', 'specs'],
+    inputs: {
+      input_tokens: L.INPUT_MAX_TOKENS,
+      files_total: 120,
+      files_stored: 100,
+      files_listed: 40,
+      linked_issue: 7,
+      specs: [{ path: 'docs/a.md', status: 'truncated', tokens: L.SPEC_MIN_TOKENS }],
+      dropped: { risks: 0, review_focus: 0, file_refs: 0 },
+    },
+  });
+
+  it('accepts a response with no intent, no blast and empty history; rejects it without summary', () => {
+    const brief = { ...maxBrief(), intent: null, blast: null, history: { history: [] } };
+    const response = { brief, stale: false, generating: false };
+    expect(PrBriefResponse.safeParse(response).success).toBe(true);
+    const { summary: _summary, ...rest } = brief;
+    expect(PrBriefResponse.safeParse({ ...response, brief: rest }).success).toBe(false);
+  });
+
+  it('accepts a brief with every list full and every text at its limit', () => {
+    expect(PrBrief.safeParse(maxBrief()).success).toBe(true);
+  });
+
+  it.each<[string, (brief: PrBrief) => void]>([
+    ['risk count', (b) => b.risks.risks.push(risk)],
+    ['file ref count', (b) => (b.risks.risks[0] = { ...risk, file_refs: list(L.FILE_REFS_MAX + 1, 'a.ts') })],
+    ['empty file refs', (b) => (b.risks.risks[0] = { ...risk, file_refs: [] })],
+    ['summary length', (b) => (b.summary += 'x')],
+    ['focus count', (b) => b.review_focus.push({ file: 'a', line: 1, reason: 'r' })],
+    ['focus reason length', (b) => (b.review_focus[0] = { file: 'a', line: 1, reason: text(L.FOCUS_REASON_MAX_CHARS + 1) })],
+    ['focus line', (b) => (b.review_focus[0] = { file: 'a', line: 0, reason: 'r' })],
+  ])('rejects an invalid %s', (_name, breakIt) => {
+    const brief = maxBrief();
+    breakIt(brief);
+    expect(PrBrief.safeParse(brief).success).toBe(false);
+  });
+
+  it('section caps sum to the input budget', () => {
+    const sum = Object.values(L.SECTION_TOKENS).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(L.INPUT_MAX_TOKENS);
   });
 });

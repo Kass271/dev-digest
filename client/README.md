@@ -27,18 +27,48 @@ flowchart TD
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff (smart order) · findings)"]
 
-  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
-  SKILLS["/skills<br/>card grid"] --> SKILL["/skills/:id<br/>editor (config · preview · stats · versions)"]
+  AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills · context)"]
+  SKILLS["/skills<br/>card grid"] --> SKILL["/skills/:id<br/>editor (config · context · preview · stats · versions)"]
+  CTX["/repos/:repoId/context<br/>Project Context: documents, preview, Re-index"]
   CONV["/repos/:repoId/conventions<br/>extract → accept as Skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
+  TOUR["/repos/:repoId/onboarding-tour<br/>Onboarding Tour: generate, read, share"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"Overview PR Brief: GET · POST /pulls/:id/brief"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
   CONV -->|"GET · POST /repos/:id/conventions(/extract)<br/>PATCH · DELETE /conventions/:id · POST /conventions/:id/accept"| API
   SETTINGS -->|"/settings · /providers"| API
+  CTX -->|"GET /repos/:repoId/context/documents(/content)<br/>POST /repos/:id/resync · GET /repos/:id/index-state"| API
+  AGENT -->|"Context tab: documents · attachments (GET, PUT)"| API
+  SKILL -->|"Context tab: documents · attachments (GET, PUT)"| API
+  TOUR -->|"GET /repos/:id/onboarding<br/>POST /repos/:id/onboarding/generate"| API
 ```
+
+`/onboarding` is the add-repository form; the Onboarding Tour is the separate,
+per-repository route above, linked from the sidebar's WORKSPACE group.
+
+The Overview tab of a PR starts with **PR Brief**
+(`pulls/[number]/_components/PrBrief`, data via `src/lib/hooks/brief.ts`).
+Nothing is generated until the user clicks "Generate brief"; a stored brief shows
+on load and can be regenerated. It shows the summary (inside the verdict banner
+when a review exists), risk areas, review focus and the missing inputs, with the
+Intent and Blast radius panels side by side; without a brief those two panels
+stay visible.
+
+A risk or focus item opens `?tab=diff&file=<path>&line=<n>`: Files changed
+expands and marks that file, and scrolls to the new-side line when it is in the
+diff (otherwise to the file). `line` is optional and must be a positive integer;
+an unknown `file` targets nothing, and switching tabs by hand drops both
+parameters. An item whose file is not in the PR's diff does not navigate; it
+shows "File not in this PR's diff".
+
+Both editors open the Context tab with `?tab=context`. It is one shared component
+(`src/components/project-context/ContextTab`); the editor owns the unsaved
+selection (`useContextDraft`). The run trace drawer on the PR page lists the sent
+documents under "Project Context Attached Specs".
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

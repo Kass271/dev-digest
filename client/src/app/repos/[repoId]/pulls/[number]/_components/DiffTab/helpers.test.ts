@@ -1,20 +1,9 @@
 import { describe, it, expect } from "vitest";
-import type { FindingRecord, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
-import { diffTotals, groupFilesByRole, latestReview, sortBySeverity } from "./helpers";
+import type { FindingRecord, PrFile, SmartDiff } from "@devdigest/shared";
+import { diffTotals, groupFilesByRole, sortBySeverity } from "./helpers";
 
 const file = (path: string, additions = 1, deletions = 0) => ({ path, additions, deletions, patch: "" }) as unknown as PrFile;
-const review = (id: string, kind: "summary" | "review") => ({ id, kind, findings: [] }) as unknown as ReviewRecord;
 const finding = (id: string, severity: string) => ({ id, severity }) as unknown as FindingRecord;
-
-describe("latestReview", () => {
-  it("skips summaries and older reviews", () => {
-    expect(latestReview([review("s", "summary"), review("new", "review"), review("old", "review")])?.id).toBe("new");
-  });
-  it("undefined without a review", () => {
-    expect(latestReview([review("s", "summary")])).toBeUndefined();
-    expect(latestReview(undefined)).toBeUndefined();
-  });
-});
 
 describe("sortBySeverity", () => {
   it("most severe first, input untouched", () => {

@@ -11,6 +11,7 @@ import type {
 } from '@devdigest/shared';
 import { IntentDerivation } from '@devdigest/shared';
 import { AppError, ConfigError, ExternalServiceError, NotFoundError } from '../../platform/errors.js';
+import { classifyLlmFailure, type LlmFailureReason } from '../../platform/llm-failure.js';
 import { INTENT_BUDGET_MS, INTENT_TIMEOUT_MS, MAX_DOC_RAW_BYTES, MAX_UNRESOLVED } from './constants.js';
 import {
   collectRefs,
@@ -98,11 +99,11 @@ export function reasonOf(err: unknown): IntentFailureReason {
   return 'llm_error';
 }
 
-const isTimeout = (err: unknown) =>
-  /time(d)?\s?out|abort/i.test(`${(err as Error)?.name ?? ''} ${(err as Error)?.message ?? ''}`);
-const isSchema = (err: unknown) =>
-  (err as Error)?.name === 'ZodError' ||
-  /schema|valid(ation|ate)|parse|json/i.test((err as Error)?.message ?? '');
+const LLM_REASON: Record<LlmFailureReason, IntentFailureReason> = {
+  timeout: 'timeout',
+  invalid_output: 'schema_error',
+  llm_error: 'llm_error',
+};
 
 export class IntentService {
   private readonly now: () => Date;
@@ -276,9 +277,7 @@ export class IntentService {
         sessionId,
       });
     } catch (err) {
-      throw new IntentError(isTimeout(err) ? 'timeout' : isSchema(err) ? 'schema_error' : 'llm_error', {
-        cause: err,
-      });
+      throw new IntentError(LLM_REASON[classifyLlmFailure(err)], { cause: err });
     }
 
     const fin = finalizeIntent(result.data, normalized);

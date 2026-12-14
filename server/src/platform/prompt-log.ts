@@ -7,7 +7,7 @@ import type { PromptSectionInfo } from '@devdigest/reviewer-core';
  * Pino only: never SSE, never the run trace.
  */
 
-export type PromptFeature = 'review' | 'intent' | 'conventions';
+export type PromptFeature = 'review' | 'intent' | 'conventions' | 'onboarding' | 'risk_brief';
 
 /** Minimal pino-compatible sink (a request logger or a RunLogger adapter). */
 export interface PromptLogSink {

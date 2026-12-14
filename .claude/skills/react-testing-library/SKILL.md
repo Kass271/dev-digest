@@ -7,6 +7,19 @@ description: "General-purpose React Testing Library guide with Vitest. Use when 
 
 General-purpose guide for testing React components and hooks with React Testing Library (RTL) and Vitest. Project-agnostic — works with any Vite + React setup.
 
+## DevDigest overrides (read first; they win over the rest of this skill)
+
+In this repo (`client/`) the general guidance below differs from what is installed. Follow these:
+
+| The skill says | In DevDigest |
+|---|---|
+| `userEvent` | `fireEvent` — `@testing-library/user-event` is not installed |
+| MSW for API mocking | `renderWithProviders` and `mockFetch` from `client/src/test/render.tsx` — MSW is not installed |
+| import anything from shared code | only `import type` from `@devdigest/shared` in client code; a runtime value import breaks every page |
+| router mocking of your choice | `vi.mock('next/navigation', …)` at the top level of the file |
+
+The Vitest version is 2.1.9; check an API against the installed types, not memory.
+
 ## Philosophy: Fewer Tests, Real Scenarios
 
 > "Write tests. Not too many. Mostly integration." — Kent C. Dodds

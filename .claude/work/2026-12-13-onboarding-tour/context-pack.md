@@ -1,0 +1,27 @@
+## Context pack (≤ 3 KB)
+- **Insights:**
+  - server: tokenizer quadratic (2026-12-13); single call ≠ one request (2026-12-13); empty POST body is null (2026-12-04); resolveFeatureModel for system-LLM features (2026-12-03, 2026-12-05); pino redact keys and `level` (2026-12-05); 5xx leaks (2026-12-01); shared copies drift (2026-11-27); buildApp warn count (2026-12-08).
+  - client: value import from shared 500s (2026-12-02); silentError meta (2026-12-02); fireEvent only (2026-11-27); epoch updatedAt (2026-12-13); activeKeyFor (2026-12-13); restart next dev after new route folder (2026-12-05).
+- **Constraints:**
+  - C1 both shared copies identical (`CLAUDE.md`)
+  - C2 no migration edits (`server/AGENTS.md`)
+  - C3 Zod on routes, `.nullish()` optional body (`server/AGENTS.md`)
+  - C4 workspaceId on repository methods, join repos (`server/AGENTS.md`)
+  - C5 repo-intel only via container (`server/AGENTS.md`)
+  - C6 module in `modules/index.ts` (`server/AGENTS.md`)
+  - C7 hooks/api, i18n, vendor/ui, colocated `_components` (`client/AGENTS.md`)
+  - C8 type-only shared imports in the client (client/Insights)
+  - C9 it tests need Docker (`TESTING.md`)
+  - C10 vitest `--silent 2>&1 | grep -E "Test Files|Tests |FAIL|Error"` (implement §6)
+- **Skills:**
+  - server → onion-architecture (service owns use case and tenancy; repository persists; pure helpers), fastify-best-practices (route Zod schemas, `config.rateLimit`, generic 5xx), typescript-expert, zod (single schema, nullable over optional)
+  - db → drizzle-orm-patterns, postgresql-table-design (one-statement upsert; no schema change)
+  - client → frontend-architecture (hooks in `src/lib/hooks` with key factory; colocated components), react-best-practices (native controls, derived state), next-best-practices (ICU and `useFormatter`, `t.rich`), react-testing-library (role and name queries, fireEvent)
+  - contracts → zod, typescript-expert
+- **Known debt touching these files:**
+  - `server/src/app.ts` "5xx leaks raw error messages"
+  - `server/src/modules/**` "Services take the whole Container"
+  - `server/src/modules/*/routes.ts` "No route declares a response schema"
+  - `client/src/**` "Screens bypass i18n"
+  - `client/src/lib/hooks/**` "Hand-typed query keys"
+  - None is to be copied or fixed here.

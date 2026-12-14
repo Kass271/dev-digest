@@ -10,8 +10,10 @@ import { Review as ReviewSchema } from '@devdigest/shared';
 import {
   assemblePrompt,
   describePrompt,
+  type ProjectDocInput,
   type PromptIntent,
   type PromptSectionInfo,
+  type ResolvedProjectDocs,
   type SkillInput,
 } from '../prompt.js';
 import { groundFindings, groundingSummary } from '../grounding.js';
@@ -75,8 +77,13 @@ export interface ReviewInput {
   skillsBudgetChars?: number;
   /** Curated memory items. */
   memory?: string[];
-  /** Project-context spec chunks (untrusted; delimiter-wrapped downstream). */
-  specs?: string[];
+  /**
+   * Project context (untrusted; delimiter-wrapped downstream). Documents
+   * `{ path, text }` are budgeted whole; bare strings are passed through.
+   */
+  specs?: Array<ProjectDocInput | string>;
+  /** Override the per-call documents budget (chars). */
+  projectContextBudgetChars?: number;
   /**
    * Optional callers-of-changed-symbols digest (T1.3). Untrusted; rendered
    * before the diff section. Empty/undefined → section omitted.
@@ -149,6 +156,11 @@ export interface ReviewOutcome {
   /** Skills that made it into the prompt (after the budget) and those skipped. */
   skillsIncluded: SkillInput[];
   skillsSkipped: string[];
+  /** Project documents that made it into the prompt and those skipped. */
+  projectContext: {
+    included: { path: string; chars: number }[];
+    skipped: ResolvedProjectDocs['skipped'];
+  };
 }
 
 function selectMode(strategy: ReviewStrategy, diff: UnifiedDiff, threshold: number): ReviewMode {
@@ -172,6 +184,9 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     ...(input.skillsBudgetChars !== undefined ? { skillsBudgetChars: input.skillsBudgetChars } : {}),
     memory: input.memory,
     specs: input.specs,
+    ...(input.projectContextBudgetChars !== undefined
+      ? { projectContextBudgetChars: input.projectContextBudgetChars }
+      : {}),
     callers: input.callers,
     repoMap: input.repoMap,
     prDescription: input.prDescription,
@@ -322,5 +337,9 @@ export async function reviewPullRequest(input: ReviewInput): Promise<ReviewOutco
     raw: raws.join('\n---\n'),
     skillsIncluded,
     skillsSkipped,
+    projectContext: {
+      included: whole.projectDocs.included.map(({ path, chars }) => ({ path, chars })),
+      skipped: whole.projectDocs.skipped,
+    },
   };
 }

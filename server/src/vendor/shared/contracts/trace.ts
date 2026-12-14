@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { IntentTraceSnapshot } from './intent.js';
+import { ProjectContextTrace } from './project-context.js';
 
 /**
  * Run trace. The ENTIRE trace of one run is persisted as a SINGLE
@@ -103,6 +104,8 @@ export const RunTrace = z.object({
       }),
     )
     .nullish(),
+  /** Project documents sent and skipped; absent when none were attached. */
+  project_context: ProjectContextTrace.nullish(),
 });
 export type RunTrace = z.infer<typeof RunTrace>;
 

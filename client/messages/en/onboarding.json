@@ -1,15 +1,53 @@
 {
   "title": "Onboarding Tour",
-  "sections": "Sections",
-  "sectionCount": "{count} sections",
-  "regenerate": "Regenerate",
-  "regenerating": "Regenerating…",
-  "unknownError": "Unknown error",
+  "header": {
+    "title": "Onboarding for {repo}",
+    "metaWithFiles": "Generated from index of {files, number} files · last refreshed {relative}",
+    "metaRefreshed": "last refreshed {relative}"
+  },
   "generate": {
     "title": "Generate onboarding tour",
-    "body": "DevDigest indexes the repo and specs, then writes a 5-section guided tour: overview, architecture, key modules, getting started, and conventions & gotchas.",
+    "body": "DevDigest reads the repository index and writes a guided tour: architecture, critical paths, how to run, a reading order, and first tasks. Takes about a minute and up to ~{tokens, number} tokens.",
     "cta": "Generate onboarding tour",
-    "generating": "Generating…"
+    "generating": "Generating…",
+    "progress": "Generating… this can take up to a minute"
+  },
+  "actions": {
+    "regenerate": "Regenerate",
+    "regenerating": "Regenerating…",
+    "shareLink": "Share link",
+    "linkCopied": "Link copied",
+    "open": "Open",
+    "openFile": "Open {path}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyStep": "Copy step {n}"
+  },
+  "toc": "On this page",
+  "sections": {
+    "architecture_overview": "Architecture overview",
+    "critical_paths": "Critical paths",
+    "how_to_run": "How to run locally",
+    "guided_reading": "Guided reading path",
+    "first_tasks": "First tasks"
+  },
+  "empty": {
+    "critical_paths": "No dependency chains were found in the index.",
+    "how_to_run": "No run commands were found in the README or manifests.",
+    "guided_reading": "No ranked files were found.",
+    "first_tasks": "No starter tasks were suggested."
+  },
+  "complexity": "{level, select, low {Low} medium {Medium} other {High}} complexity",
+  "indexChanged": {
+    "message": "The index changed since this tour was generated.",
+    "action": "Regenerate"
+  },
+  "errors": {
+    "notFound": "This repository was not found.",
+    "notIndexed": "This repository is not indexed yet. Wait for indexing to finish, then try again.",
+    "rateLimited": "Too many generations. Try again in a minute.",
+    "generationFailed": "Couldn't generate the tour. Your previous tour is unchanged. Try again.",
+    "missingKey": "No API key for the selected model. Add one in <link>Settings → API Keys</link>."
   },
   "loadError": {
     "title": "Couldn’t load the onboarding tour"

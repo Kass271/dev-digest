@@ -4,12 +4,8 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../../../../../../messages/en/prReview.json";
 import { OverviewTab } from "./OverviewTab";
 
-vi.mock("../BlastRadiusPanel", () => ({
-  BlastRadiusPanel: ({ prId }: { prId: string }) => <div data-testid="blast-panel">{prId}</div>,
-}));
-
-vi.mock("../IntentPanel", () => ({
-  IntentPanel: ({ prId }: { prId: string }) => <div data-testid="intent-panel">{prId}</div>,
+vi.mock("../PrBrief", () => ({
+  PrBrief: ({ prId }: { prId: string }) => <div data-testid="pr-brief">{prId}</div>,
 }));
 
 afterEach(cleanup);
@@ -17,23 +13,35 @@ afterEach(cleanup);
 function renderTab(prBody: string | null) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      <OverviewTab prId="p1" prBody={prBody} repoFullName="o/r" headSha="abc" />
+      <OverviewTab
+        prId="p1"
+        repoId="r1"
+        number={482}
+        diffPaths={[]}
+        reviews={[]}
+        onNavigate={() => {}}
+        prBody={prBody}
+        repoFullName="o/r"
+        headSha="abc"
+      />
     </NextIntlClientProvider>,
   );
 }
 
 describe("OverviewTab", () => {
-  it("renders the intent panel above the description", () => {
+  it("renders the PR brief above the description", () => {
     renderTab("Adds a limiter.");
-    expect(screen.getByTestId("intent-panel")).toHaveTextContent("p1");
-    expect(screen.getByTestId("blast-panel")).toHaveTextContent("p1");
-    expect(screen.getByText("Description")).toBeInTheDocument();
+    const brief = screen.getByTestId("pr-brief");
+    expect(brief).toHaveTextContent("p1");
+    expect(
+      brief.compareDocumentPosition(screen.getByText("Description")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByText("Adds a limiter.")).toBeInTheDocument();
   });
 
-  it("omits the description section when the PR has no body, keeps the panel", () => {
+  it("omits the description section when the PR has no body, keeps the brief", () => {
     renderTab(null);
-    expect(screen.getByTestId("intent-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("pr-brief")).toBeInTheDocument();
     expect(screen.queryByText("Description")).not.toBeInTheDocument();
   });
 });

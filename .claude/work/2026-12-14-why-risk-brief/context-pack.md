@@ -1,0 +1,20 @@
+## Context pack (≤ 3 KB)
+- **Insights:**
+  - server: single call ≠ one request, and reasoning eats the output (2026-12-13); tokenizer quadratic (2026-12-13); null POST body (2026-12-04); resolveFeatureModel (2026-12-03, 2026-12-05); pino redact keys and `level` (2026-12-05); 5xx leaks (2026-12-01); shared drift and never edit migrations (2026-11-27); 100-file cap (2026-12-06); blast callers cap (2026-12-08); buildApp warn count (2026-12-08); detail refresh head SHA (2026-12-14).
+  - client: shared value import 500s (2026-12-02); silentError (2026-12-02); fireEvent (2026-11-27); Checkbox ariaLabel (2026-12-02); order-only change ignored (2026-12-14); restart next dev and clear `.next` (2026-12-05).
+- **Constraints:**
+  - C1 both shared copies identical (`CLAUDE.md`)
+  - C2 new migration only; `pnpm db:generate`; applying left to the user (`server/AGENTS.md`)
+  - C3 Zod on routes, `.nullish()` body (`server/AGENTS.md`)
+  - C4 workspaceId; `pr_brief` joins `pull_requests` (`server/AGENTS.md`)
+  - C5 `modules/index.ts` (`server/AGENTS.md`)
+  - C6 repo-intel via container (`server/AGENTS.md`)
+  - C7 hooks/api, i18n, vendor/ui, colocated `_components` (`client/AGENTS.md`)
+  - C8 type-only shared imports (client/Insights)
+  - C9 Docker for it tests
+  - C10 vitest `--silent 2>&1 | grep -E "Test Files|Tests |FAIL|Error"` (implement §6)
+- **Skills** (mapping not re-checked against routing.json):
+  - server → onion-architecture (pure helpers, service owns tenancy), fastify-best-practices (route schemas, `config.rateLimit`, generic 5xx), zod (single schema, nullable), typescript-expert (contract only)
+  - db → drizzle-orm-patterns, postgresql-table-design (backfill before NOT NULL, ordered reads, one-statement upsert)
+  - client → frontend-architecture (hooks with key factory, colocation), react-best-practices (derived state, native controls), next-best-practices (`t.rich`, ICU), react-testing-library (role and name queries, fireEvent)
+- **Known debt touching these files** (from the Onboarding plan's pack; ids not re-checked): `server/src/modules/pulls/routes.ts` Drizzle in routes; `server/src/app.ts` 5xx leaks; services take the whole Container; routes without response schemas; `client/src/**` screens bypass i18n; hand-typed query keys. None is to be copied or fixed here.

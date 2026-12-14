@@ -18,6 +18,20 @@ export const s = {
     padding: "10px 12px",
     cursor: "pointer",
   } satisfies CSSProperties,
+  /** The file named by the navigation target (`?file=`). */
+  fileCardTarget: {
+    border: "1px solid var(--accent)",
+    boxShadow: "0 0 0 1px var(--accent)",
+    borderRadius: 7,
+    overflow: "hidden",
+    background: "var(--bg-elevated)",
+    // Keeps the card header clear of the sticky PR header when scrolled into view.
+    scrollMarginTop: 160,
+  } satisfies CSSProperties,
+  targetLine: {
+    background: "var(--accent-bg)",
+    boxShadow: "inset 3px 0 0 var(--accent)",
+  } satisfies CSSProperties,
   fileIcon: { color: "var(--text-muted)" } satisfies CSSProperties,
   filePath: {
     fontSize: 13,

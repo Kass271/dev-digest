@@ -1,0 +1,2 @@
+CREATE INDEX "agent_context_docs_agent_idx" ON "agent_context_docs" USING btree ("agent_id");--> statement-breakpoint
+CREATE INDEX "skill_context_docs_skill_idx" ON "skill_context_docs" USING btree ("skill_id");
