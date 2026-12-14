@@ -161,3 +161,9 @@
 - **Where:** `client/src/components/app-shell/helpers.ts:29`
 - **Evidence:** It returns `onboarding-tour` for any pathname containing `/onboarding`, which includes the add-repository route `/onboarding`.
 - **Suggestion:** Match the tour route exactly when the tour page is added.
+
+### 2026-12-14 - The Context tab treats a change of document order as no change
+- **Category:** Problem
+- **Where:** `client/src/components/project-context/helpers.ts:80-83`
+- **Evidence:** reported by the Project Context spec revision: the unsaved-change check compares the attached paths as sets.
+- **Suggestion:** compare as ordered lists once the user can reorder, or a pure reorder cannot be saved.

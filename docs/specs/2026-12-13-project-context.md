@@ -5,11 +5,11 @@ created: 2026-12-13
 scope: cross-module
 modules: [server, client, reviewer-core]
 status: approved
-revision: 2
+revision: 3
 author: specreator
-design: ["SRC-1 text: user requirements (2026-12-13)", "SRC-5 design: DevDigest Design (standalone).html — N6 Project Context, context_docs (Agent/Skill editor Context tabs), data_context, Agent editor, Skill editor, run trace drawer", "SRC-4 code: DevDigest code paths cited in §4"]
+design: ["SRC-1 text: user requirements (2026-12-13)", "SRC-5 design: DevDigest Design (standalone).html — N6 Project Context, context_docs (Agent/Skill editor Context tabs), data_context, Agent editor, Skill editor, run trace drawer", "SRC-4 code: DevDigest code paths cited in §4", "SRC-6 text: tutor feedback on PR #6 (.claude/work/2026-12-14-why-risk-brief/assignment.md, section 'Tutor feedback on PR #6')"]
 related: [server/Specs/skills.md, client/Specs/skills.md, server/Specs/prompt-logging.md]
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # Project Context
@@ -23,12 +23,13 @@ updated: 2026-12-13
 | SRC-1 | request (text) | The user's feature request "Project Context", with 5 functional requirements: §1 Document Discovery, §2 Project Context Management, §3 Token Count Estimation, §4 Prompt Integration, §5 Prompt Assembly Transparency | 2026-12-13 |
 | ~~SRC-2~~ | ~~request (design gap)~~ | ~~SRC-1 §2 refers to "the corresponding tabs shown in the provided design", but no design was provided~~. Retired in revision 2: the design was found and is SRC-5 | 2026-12-13 |
 | SRC-3 | user decision | The user's answers: Q-1 to Q-4; decisions on editing, missing documents, coverage, versioning and simplicity; the token estimate, the "Tokens Total" label and the confirmed limits; "do with recommendations" for every non-blocking item (§16 D-1 to D-13); revision-2 decisions D-14 to D-21 | 2026-12-13 |
-| SRC-4 | code | The DevDigest repository at branch `feat/lab05-sdd`; paths cited in §4 | 2026-12-13 |
+| SRC-4 | code | The DevDigest repository at branch `feat/lab05-sdd`; paths cited in §4. Revision 3 re-read the implemented feature at branch `feat/onboarding-generator` (§4 "Revision 3") | 2026-12-13; 2026-12-14 |
 | SRC-5 | design | `DevDigest Design (standalone).html` (Lesson 06 / Lab 06 bundle), module sources extracted as text. Cited with these short names: **N6** = `f47fabcb-…txt` (screen N6 "Project Context", lines 82-140); **CD** = `dd2f95b8-…txt` (`context_docs.jsx`, shared attach UI); **DC** = `fd7405fc-…txt` (`data_context.jsx`, sample documents); **AE** = `69d494bb-…txt` (Agent editor); **SE** = `18ba9c00-…txt` (Skill editor); **TR** = `70f3f32c-…txt` (run trace drawer); **TD** = `78cfb7b8-…txt` (sample trace data) | 2026-12-13 |
+| SRC-6 | request (review feedback) | Tutor feedback on PR #6, items 2 and 3 (`.claude/work/2026-12-14-why-risk-brief/assignment.md:163-165`): "The ContextTab lacks drag-and-drop document reordering and search functionality. Documents are currently sorted by file path, whereas users should be able to determine the order in which documents appear in the prompt." and "implement drag-and-drop reordering and ensure that Specs Read displays documents in the same order in which they are included in the assembled prompt." Item 1 (the PR Brief) is out of scope here | 2026-12-14 |
 
 ## 1. Context
 
-Review agents judge a PR only against the diff, the PR text and the repo skeleton. A project's own specifications, ADRs and guidelines (Markdown files in the repo) never reach the prompt. reviewer-core already has a "Project context" prompt slot, but nothing feeds it (§4). Users have no way to choose which documents ground which agent, what that costs in tokens, or what was actually sent. This feature lets a user browse a repository's Markdown documents, attach them to agents and skills in a "Context" tab of each editor, and see their cost. The full text of those documents goes into every review of that repository, and the run trace shows exactly what was sent.
+Review agents judge a PR only against the diff, the PR text and the repo skeleton. A project's own specifications, ADRs and guidelines (Markdown files in the repo) never reach the prompt. reviewer-core already has a "Project context" prompt slot, but nothing feeds it (§4). Users have no way to choose which documents ground which agent, what that costs in tokens, or what was actually sent. This feature lets a user browse a repository's Markdown documents, attach them to agents and skills in a "Context" tab of each editor, put them in the order the model should read them, and see their cost. The full text of those documents goes into every review of that repository, and the run trace shows exactly what was sent.
 
 ## 2. Goals / Non-goals
 
@@ -44,7 +45,10 @@ Review agents judge a PR only against the diff, the PR text and the repo skeleto
 - Non-goal: Versioning of attachments. Attachment changes do not create agent or skill versions (D-8).
 - Non-goal: A coverage score. The design's COVERAGE ring (N6:128) is not built; only agent counts are shown (D-7, D-17).
 - Non-goal: Usage statistics beyond "Used by N agents" (D-7).
-- Non-goal: User-set document order (the design's drag handles and attach order, CD:27, CD:83-85, CD:97). Documents are ordered by path; user ordering is `[PROPOSAL P-5]`, deferred (D-20).
+- ~~Non-goal: User-set document order (the design's drag handles and attach order, CD:27, CD:83-85, CD:97).~~ Overturned in revision 3 by the tutor feedback (SRC-6, D-22): the user's order is in scope (US-5, FR-042–FR-052).
+- Non-goal: Reordering on the Project Context page. The page stays view-only and lists by path (D-14); order is set only in the Context tabs (D-22).
+- Non-goal: A merged, editable order across an agent and its skills. Each target keeps its own order; they combine by a fixed rule (§3, D-23). A read-only view of the combined order in the Agent Context tab is `[PROPOSAL P-7]`.
+- Non-goal: Searching document text. The Context tabs and the page already search documents by path (FR-010, §4 "Revision 3"); full-text search is not added `[OPEN Q-18]`.
 - Non-goal: The Skill editor's "Serializes as" preview grouped by folder (CD:125-131, CD:160-162). It conflicts with the design's own trace sample (TD:51); the trace shows what was sent instead (D-21).
 - Non-goal: Project context for the external CI runner and new `mcp/` tools. Their existing behaviour is unchanged (`[ASSUMPTION A-3]`).
 - Non-goal: Semantic chunking, embeddings or retrieval. The whole document text is included (SRC-1 §4). The unused `code_chunks.source='spec'` path is not used.
@@ -61,8 +65,10 @@ Review agents judge a PR only against the diff, the PR text and the repo skeleto
 | **Context tab** | The "Context" tab of the Agent editor or of the Skill editor: the only place where documents are attached and detached (D-14) |
 | **Project Context page** | The repository-scoped page `/repos/:repoId/context` for discovering, browsing and reading documents; view-only (D-14) |
 | **Attachment** | The fact that the document at `path` in repository R is attached to one target. It is keyed by repo, target and path, and holds no copy of the text |
-| **Effective skills** | The agent's linked skills that are enabled, as today (`server/src/modules/skills/repository.ts:197-215`). Whether the skills budget later drops a skill does not matter here |
-| **Effective project context** of an agent in repository R | The union of the documents attached in R to the agent and to each of its effective skills, de-duplicated by path and ordered by path ascending (code-point order) (D-13, D-20) |
+| **Effective skills** | The agent's linked skills that are enabled, in the agent's skill order (the Skills tab order), as today (`server/src/modules/skills/repository.ts:193-215`). Whether the skills budget later drops a skill does not matter here |
+| **Attachment order** | The user-set order of one target's attachments in one repository, first position first. A newly attached document goes last; a detached one leaves the order (D-24). Each target in each repository has its own order. In a Context tab, the unsaved order of the checked documents is the **selection order**; Save makes it the attachment order |
+| **Effective project context** of an agent in repository R | The documents attached in R to the agent and to each of its effective skills, de-duplicated by path, in **effective order**: first the agent's own documents in their attachment order, then, skill by skill in the effective-skills order, each skill's documents in that skill's attachment order. A path that occurs more than once keeps only its first position (D-23). Revision 2's path order is retired (D-22) |
+| **Prompt order** | The order of the documents included under `## Project context` in a run's prompt: the effective order minus skipped documents (FR-025, FR-044) |
 | **Used by N agents** (of a document) | The number of workspace agents whose effective project context in the document's repository contains the document's path (D-14) |
 | **Source label** | `specs`, `docs` or `insights`: the lowercased name of the deepest parent folder of the document whose name, case-insensitively, is one of those three words; no label otherwise. Display only, no configuration (D-19) |
 | **Document size** | The length of the document's text in characters (UTF-16 code units, as JavaScript `length` measures it), without the prompt wrapper |
@@ -93,6 +99,15 @@ Review agents judge a PR only against the diff, the PR text and the repo skeleto
 - **Leftovers of an earlier, unbuilt Project Context page**: `client/messages/en/context.json:1-24` (`.devdigest/specs/` at line 13, "chunks" at line 3, "Re-index" at line 4, "edit" at line 17), and a comment naming a non-existent `ProjectContextView` (`client/src/lib/hooks/repo-intel.ts:28`). "Chunks" is replaced by "Tokens Total" (FR-033, D-11). The other keys are `[PROPOSAL P-3]`.
 - **`mcp/` reads none of these contracts.** It only lists agents (`mcp/src/api/client.ts:95`).
 
+### Revision 3: the implemented feature, verified 2026-12-14
+
+- **Attachments are stored without an order.** Two tables keyed by (repository, target, path) with no position, created by the applied migration `server/src/db/migrations/0013_third_clea.sql:1-26` and indexed by the applied `0014_flowery_preak.sql:1-2` (`server/src/db/schema/project-context.ts:12-54`). Saving deletes and re-inserts the target's set (`server/src/modules/project-context/repository.ts:115-173`).
+- **The server sorts by path in two places.** Each target's paths on read (`server/src/modules/project-context/service.ts:414-423`, so IF-3 `paths` come back in path order, `service.ts:133-151`) and the run's effective set (`service.ts:224`). The effective set already holds the agent's own documents and the skills' (`helpers.ts:60-84`); the run receives the effective skills in link order (`skills/repository.ts:214`, `run-executor.ts:452-457`).
+- **The engine and the trace already keep the given order.** `resolveProjectDocs` walks the documents in the order given, skipping a whole document that does not fit and continuing with the next (`reviewer-core/src/prompt.ts:177-197`). The trace's `included` follows the engine's order and `specs_read` is `included` mapped to paths (`run-executor.ts:460-473,389,617`). "Specs read" renders the array as is (`TraceBody.tsx:61-72`). So the prompt, `project_context.included` and "Specs read" all follow whatever order the server passes; today that is path order. `skipped` lists the server's `missing`/`not_cloned` skips before the engine's skips (`run-executor.ts:474`).
+- **The Context tab has no reorder.** Rows: saved attachments first, then by path (`client/src/components/project-context/helpers.ts:22-34`); hint "Documents are added to the ## Project context block in path order." (`client/messages/en/context.json:40`, `ContextTab.tsx:154`). The unsaved-change check compares sets, so an order-only change would not count (`helpers.ts:80-83`).
+- **Precedent: the Agent editor's Skills tab reorders.** Attached rows are draggable (native drag and drop) and have "Move {name} up" / "Move {name} down" buttons, disabled at the ends; checked rows are listed first in the current order; the order is sent on Save (`client/src/app/agents/[id]/_components/AgentEditor/_components/SkillsTab/SkillsTab.tsx:1-3,31-40,110-171`, `SkillsTab/helpers.ts:10-43`). Copy: "Order matters — earlier skills appear earlier in the assembled prompt. Drag or use the arrows to reorder; tick to attach.", "Drag to reorder" (`client/messages/en/agents.json:95-100`). The link order is an integer stored on each link (`server/src/db/schema/agents.ts:60`). Reorder stays available while the filter is active (`SkillsTab.tsx:76,114-171`).
+- **Search exists as a path filter.** Both Context tabs have a text input labelled "Filter documents", placeholder "Filter by path…" (`ContextTab.tsx:139-146`, `context.json:15-19`), and so does the Project Context page (`client/src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.tsx:59,76`). It keeps documents whose path contains the query, case-insensitively (`client/src/components/project-context/helpers.ts:11-14`), as FR-010 and AC-9 specify. Not searchable: the document text. Unlike the Skills tab (`SkillsTab.tsx:100`), the input has no search icon. So the feedback's "search" is met by FR-010 for paths. What is really missing is text search (`[OPEN Q-18]`) and a visual search cue (`FR-053 (P-6 accepted, D-28)`).
+
 ### Corrections to the brief or design
 
 | Input says | Code or decision says | Consequence |
@@ -102,7 +117,8 @@ Review agents judge a PR only against the diff, the PR text and the repo skeleto
 | COVERAGE score (N6:128) | The user wants only agent counts (D-7) | No score; "Used by N agents" only (D-17) |
 | Footer "Indexed: 12 files · 1,240 chunks · last 5m ago" (N6:120) | "Chunks" is removed (D-11) | "Indexed: N files · ~T tokens total · last indexed <time>" (FR-034) |
 | `CONTEXT_TOKEN_CAP` = 4,000 tokens, a soft cap (CD:11, CD:107) | The user confirmed 60,000 chars (≈15,000 tokens) per model call (D-12, D-16) | The user's value applies; it is a hard limit (§9.3) |
-| "Order matters", drag to reorder, attach order (CD:27, CD:83-85, CD:97) | Effective order is by path (D-13) | Path order; user order is deferred `[PROPOSAL P-5]` (D-20) |
+| "Order matters", drag to reorder, attach order (CD:27, CD:83-85, CD:97) | ~~Effective order is by path (D-13)~~ Revision 3: the user's order (SRC-6, D-22) | Drag and drop plus Move up / Move down in the Context tabs; effective order per §3 (FR-042–FR-052) |
+| "The ContextTab lacks … search functionality" (SRC-6) | A path filter exists in both Context tabs and on the page (FR-010; `ContextTab.tsx:139-146`) | No new search requirement; text search `[OPEN Q-18]`, search icon `FR-053 (P-6 accepted, D-28)` |
 | Trace label "Project context — attached specs (untrusted)" (TR:73) | The user's label is "Project Context Attached Specs" (SRC-1 §5) | The user's label is used (D-18) |
 | "discover all … Markdown documents" (SRC-1 §1) | Repositories can hold thousands of files (no listing exists, `walk.ts:7`) | The listing is capped at `MAX_LISTED_DOCUMENTS` (§9.3) with a `truncated` flag |
 | "full textual content must be incorporated" (SRC-1 §4) | The per-file prompt multiplies the cost (`run.ts:250`). Context windows are finite | Full text per document, never truncated. Whole documents are skipped over the per-call limit (D-4, D-16) |
@@ -121,9 +137,9 @@ Verdict: cost **L**, touching git, GitHub and security. Following D-9 (simplicit
 
 | Module | Owns in this feature | Consumes | FRs |
 |---|---|---|---|
-| server | Document discovery and reading from the clone, with the source label and the "used by" count. The attachments store and its API, with budget validation at save time. Run-time resolution of the effective project context (missing or not-cloned skips). Trace `project_context`, `specs_read`, run log events | git clone (working tree), reviewer-core `reviewPullRequest`, existing resync (IF-9) | FR-001–FR-005, FR-016–FR-019, FR-021–FR-023, FR-028, FR-032, FR-039, FR-041 |
+| server | Document discovery and reading from the clone, with the source label and the "used by" count. The attachments store and its API, with budget validation at save time, and the attachment order (stored through a new migration, D-25). Run-time resolution of the effective project context in effective order (missing or not-cloned skips). Trace `project_context`, `specs_read` in prompt order, run log events | git clone (working tree), reviewer-core `reviewPullRequest`, existing resync (IF-9), existing skill links (order) | FR-001–FR-005, FR-016–FR-019, FR-021–FR-023, FR-028, FR-032, FR-039, FR-041–FR-044, FR-051 |
 | reviewer-core | Serialising each document under its path heading, wrapped and escaped as untrusted data. Whole-document budgeting (per-call limit, `empty` skip). The structured outcome of included and skipped documents. Byte-identical prompt with no documents | — (pure) | FR-024–FR-027 |
-| client | Sidebar entry and the view-only Project Context page (document list, footer, viewer, Re-index). The Context tabs in the Agent and Skill editors (repository picker, document list, filter, token estimate, budget footer, preview drawer, missing badge, Save). The "Project Context Attached Specs" section in the trace | IF-1–IF-5, IF-7, IF-9 | FR-006, FR-008–FR-015, FR-029–FR-031, FR-033–FR-038, FR-040 |
+| client | Sidebar entry and the view-only Project Context page (document list, footer, viewer, Re-index). The Context tabs in the Agent and Skill editors (repository picker, document list, filter, token estimate, budget footer, preview drawer, missing badge, drag-and-drop and keyboard reorder, Save). The "Project Context Attached Specs" section and "Specs read" in the trace, in stored order | IF-1–IF-5, IF-7, IF-9 | FR-006, FR-008–FR-015, FR-029–FR-031, FR-033–FR-038, FR-040, FR-045–FR-050, FR-052, FR-053 |
 | `@devdigest/shared` (both copies) | `PROJECT_CONTEXT_LIMITS`, the attachment and document DTOs, `RunTrace.project_context` | — | contracts in §9 |
 
 ```mermaid
@@ -139,22 +155,24 @@ sequenceDiagram
   S->>G: list tracked *.md, sizes
   S-->>C: documents (source label, used_by_agents) + commit_sha
   C->>S: IF-3 GET attachments
-  U->>C: check documents, Save
-  C->>S: IF-4 PUT agent attachments
+  U->>C: check documents, drag or Move up/down to order them, Save
+  C->>S: IF-4 PUT agent attachments (paths in attachment order)
   S-->>C: 200 row or 422 context_budget_exceeded
   Note over U,S: browsing: /repos/:repoId/context (IF-1, IF-2), Re-index → IF-9 resync
   Note over U,S: later, a review of a PR in this repo
-  S->>S: resolve effective project context (agent + effective skills, dedupe)
+  S->>S: resolve effective project context in effective order (agent's own, then skills in skill order; first occurrence wins)
   S->>G: read each document (missing → skip)
   S->>R: IF-6 reviewPullRequest(specs: documents)
   R->>R: heading per path, wrap untrusted, budget whole documents
   R->>L: prompt with ## Project context
   R-->>S: outcome + projectContext included/skipped
-  S->>S: persist trace (IF-7 project_context)
-  U->>C: open trace → "Project Context Attached Specs"
+  S->>S: persist trace (IF-7 project_context, specs_read in prompt order)
+  U->>C: open trace → "Specs read" and "Project Context Attached Specs" in prompt order
 ```
 
 **Rollout order and compatibility:** shared contracts (both copies) → reviewer-core (backward-compatible input) → server (new storage via a new migration, endpoints, executor) → client. Every new trace field is optional, so old traces stay valid. With no attachments, the prompt is byte-identical to today's (FR-026). No seed changes are required. `mcp/` and `e2e/` consumers are unaffected (§9.4).
+
+**Revision 3 rollout:** server (a **new** migration gives every attachment a position and fills it for existing rows in path order, FR-051; the applied `0013_third_clea.sql` and `0014_flowery_preak.sql` are never edited, `server/Insights.md` 2026-11-27; save and read keep the order; the run resolves the effective order) → client (reorder UI, order-aware unsaved state). No shared contract shape changes: `paths: string[]` already carries an order; only its meaning changes (IF-3–IF-5). reviewer-core is unchanged (it already keeps the given order, §4 "Revision 3").
 
 ## 5. User stories
 
@@ -163,7 +181,7 @@ As a reviewer, I want to attach a repository's Markdown specs to an agent in its
 - **Goal:** G-1, G-3 · **Source:** SRC-1 §1, §2, §4, §5, SRC-5 AE:56-57, CD:76-112
 - **Why P1:** it is the smallest slice that delivers value end to end: discover → attach → prompt → audit.
 - **Independent test:** in a seeded repo with `docs/a.md` and `docs/b.md`, open the agent's Context tab, check both and Save, then run a review with the LLM stubbed. The trace shows "Project Context Attached Specs" with both documents, and expanding one shows its full text (V-7).
-- **Scenarios:** AC-1, AC-3, AC-4, AC-5, AC-6, AC-7, AC-9, AC-15, AC-19, AC-20, AC-21, AC-23, AC-24, AC-25, AC-26, AC-27, AC-28, AC-35, AC-37
+- **Scenarios:** AC-1, AC-3, AC-4, AC-5, AC-6, AC-7, AC-9, AC-15, AC-19, AC-20, AC-21, AC-23, AC-24, AC-25, AC-26, AC-27, AC-28, AC-35, AC-37, AC-47
 
 ### US-2 Know the token cost before running (P2)
 As a reviewer, I want to see the estimated tokens the attached documents add to each prompt, and be stopped before exceeding the budget, so that I can control cost and avoid oversized prompts.
@@ -186,6 +204,13 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 - **Independent test:** open Project Context for the repo, select `docs/a.md` and read its text with no edit control and "Used by 1 agent". Delete `docs/old.md` upstream and click Re-index: the agent's Context tab shows "Missing" on that attachment (AC-17, AC-33, AC-34).
 - **Scenarios:** AC-2, AC-16, AC-17, AC-30, AC-31, AC-32, AC-33, AC-34, AC-36
 
+### US-5 Decide the order of documents in the prompt (P2)
+As a reviewer, I want to put an agent's or a skill's attached documents in the order the model should read them, by dragging them or with the keyboard, so that the most important document comes first, and the trace's "Specs read" shows exactly that order.
+- **Goal:** G-1, G-3 · **Source:** SRC-6, D-22, SRC-5 CD:27, CD:83-85, CD:97
+- **Why P2:** US-1 works in path order; the order adds control on top. It is required by the tutor feedback (SRC-6).
+- **Independent test:** agent A has `docs/a.md`, `docs/b.md` attached in R. In its Context tab, drag `docs/b.md` above `docs/a.md` and Save; run a review with the LLM stubbed. The prompt's `## Project context` has `docs/b.md` before `docs/a.md`, and the trace's "Specs read" reads `docs/b.md`, `docs/a.md` (V-9).
+- **Scenarios:** AC-39, AC-40, AC-41, AC-42, AC-43, AC-44, AC-45, AC-46
+
 ## 6. Functional requirements
 
 | ID | Requirement (EARS) | Module | Story / goal | Source | Verified by |
@@ -197,7 +222,7 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 | FR-005 | IF a requested or submitted path is absolute, contains `..` or NUL, does not end in `.md`, is not a tracked file, or resolves outside the clone THEN THE SYSTEM SHALL reject it without reading any file (`422 invalid_path` or `404 document_not_found`) | server | US-1 | derived: FR-004 | AC-5 |
 | FR-006 | THE sidebar SHALL show a "Project Context" entry in the WORKSPACE group that opens `/repos/:repoId/context` for the active repository | client | US-1 | SRC-1 §2, D-2, SRC-5 N6:104-106 | AC-6 |
 | ~~FR-007~~ | ~~THE Project Context page SHALL offer two tabs, "Agents" and "Skills"~~. Retired in revision 2: attaching moved to the editors' Context tabs (D-14); see FR-037 | — | — | ~~D-1~~ | — |
-| FR-008 | WHEN a Context tab shows a repository THE tab SHALL list that repository's documents with one checkbox per document, checked for the documents attached to the editor's agent or skill in that repository, attached documents first and then by path (row content per §11) | client | US-1 | SRC-1 §2, D-14, SRC-5 CD:76-103 | AC-7 |
+| FR-008 | WHEN a Context tab shows a repository THE tab SHALL list that repository's documents with one checkbox per document, checked for the documents attached to the editor's agent or skill in that repository, the checked documents first in the current selection order (FR-047) and then the others by path (row content per §11; revision 3: was "attached first, then by path") | client | US-1, US-5 | SRC-1 §2, D-14, D-22, SRC-5 CD:76-103 | AC-7, AC-41 |
 | FR-009 | THE Skill editor's Context tab SHALL show the note "Any agent using this skill inherits these documents." and the number of agents using the skill ("Used by N agents"), and no other usage metric | client | US-3 | D-7, SRC-5 CD:151-152, SE:144 | AC-8 |
 | FR-010 | WHEN the user types in the document filter of a Context tab or of the Project Context page THE list SHALL show only documents whose path contains the query, case-insensitively | client | US-1 | SRC-5 CD:62-68, CD:82, derived: FR-002 | AC-9 |
 | FR-011 | THE Context tabs SHALL show the token estimate of every listed document, attached or not, and the "Tokens Total" and context size of the current selection | client | US-2 | SRC-1 §3, D-10 | AC-10 |
@@ -214,7 +239,7 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 | FR-022 | WHEN the effective project context is resolved THE SYSTEM SHALL read each document's full text from the clone at the sync commit and record that commit's SHA `[PROPOSAL P-1]` | server | US-1 | SRC-1 §4, D-3 | AC-19 |
 | FR-023 | IF an attached document is missing or unreadable (including over the read cap), or the repository has no clone, THEN THE SYSTEM SHALL skip that document with reason `missing` or `not_cloned`, record it in the trace and the run log, and continue the run | server | US-4 | D-6 | AC-20 |
 | FR-024 | THE engine SHALL include each provided document under `## Project context` in the order given, as a heading line `### <label>` followed by its full text wrapped as untrusted data with source `project-doc:<label>`, where `<label>` is the path with every character outside `[A-Za-z0-9._/-]` replaced by `_`, with fence and skill tags neutralised `[PROPOSAL P-4]` | reviewer-core | US-1 | SRC-1 §4, D-18, SRC-5 TD:51, `[ASSUMPTION A-2]` | AC-21 |
-| FR-025 | IF a document is empty (whitespace only) or would push the per-call context size over `MAX_CONTEXT_CHARS_PER_CALL` THEN THE engine SHALL skip that whole document with reason `empty` or `over_budget`, never truncate one, continue with the next, and report included and skipped documents in its outcome | reviewer-core | US-2 | D-4, D-16 | AC-22 |
+| FR-025 | IF a document is empty (whitespace only) or would push the per-call context size over `MAX_CONTEXT_CHARS_PER_CALL` THEN THE engine SHALL skip that whole document with reason `empty` or `over_budget`, never truncate one, continue with the next, and report included and skipped documents in its outcome | reviewer-core | US-2 | D-4, D-16 | AC-22, AC-46 |
 | FR-026 | WHERE no documents are provided THE engine SHALL produce a prompt byte-identical to today's and SHALL still accept the bare-string `specs` form | reviewer-core | G-1 | derived: FR-024 | AC-23 |
 | FR-027 | WHILE a review runs in map-reduce mode THE engine SHALL include the same Project context block in every per-file call | reviewer-core | US-2 | SRC-1 §4 | AC-24 |
 | FR-028 | WHEN a run finishes or fails after context resolution THE SYSTEM SHALL store in the trace a `project_context` record (commit SHA, included documents with path, chars, tokens per call, `via_agent`, `via_skills` and the exact text sent; skipped documents with path and reason), and set `specs_read` to the included paths | server | US-1 | SRC-1 §5, D-3, D-6 | AC-19, AC-20 |
@@ -231,6 +256,18 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 | FR-039 | WHEN documents are listed THE SYSTEM SHALL set each document's `source` to its source label as defined in §3, or null | server | US-4 | D-19, SRC-5 CD:5-9, DC:1 | AC-36 |
 | FR-040 | WHEN the user opens a document's Preview from a Context tab THE tab SHALL show a read-only drawer with the path, source label, "~N tokens", "Used by N agents", the text (FR-014) and an "Attach" / "Attached" toggle that changes only the unsaved selection | client | US-1 | SRC-5 CD:43-60 | AC-37 |
 | FR-041 | WHEN documents are listed THE SYSTEM SHALL set each document's `used_by_agents` to the number of workspace agents whose effective project context in that repository contains its path | server | US-4 | D-14, D-17, SRC-5 N6:127, CD:53 | AC-32 |
+| FR-042 | WHEN a target's attachments are saved THE SYSTEM SHALL store the submitted `paths` in the submitted order as the target's attachment order in that repository, and SHALL return `paths` and `missing_paths` in that order in IF-3, IF-4 and IF-5 | server | US-5 | SRC-6, D-22, D-24 | AC-39 |
+| FR-043 | WHEN the effective project context is resolved for a run THE SYSTEM SHALL pass the documents to the engine in effective order (§3): the agent's own in attachment order, then each effective skill's in the agent's skill order, each path at its first occurrence | server | US-5 | SRC-6, D-23 | AC-40, AC-46 |
+| FR-044 | WHEN a run's trace is stored THE SYSTEM SHALL list `project_context.included` and `specs_read` in prompt order (the order of the blocks under `## Project context`) | server | US-5 | SRC-6 | AC-40 |
+| FR-045 | WHILE a Context tab shows two or more checked documents THE tab SHALL let the user move a checked document by dragging its row by a drag handle and dropping it on another checked row, which puts it at that row's position in the selection order, in both the Agent and the Skill editor's Context tab `[ASSUMPTION A-5]` | client | US-5 | SRC-6, D-22, SRC-5 CD:27, CD:83-85, `SkillsTab.tsx:118-136` | AC-41 |
+| FR-046 | THE Context tab SHALL show on every checked row a "Move up" and a "Move down" button, with accessible names "Move <path> up" / "Move <path> down", disabled at the first and last position, that move the document by one position and keep keyboard focus on the pressed button | client | US-5 | D-27, NFR-009, `SkillsTab.tsx:151-171` | AC-43 |
+| FR-047 | WHEN the user checks a document (checkbox or "Attach" in the preview drawer) THE tab SHALL add it at the end of the selection order, and WHEN the user unchecks it THE tab SHALL remove it from the order | client | US-5 | D-24 | AC-41 |
+| FR-048 | WHEN the selection order differs from the saved attachment order, even with the same documents, THE Context tab SHALL treat it as an unsaved change (Save and Cancel enabled, discard confirm on repository switch, unload confirm); Cancel SHALL restore the saved order, and Save SHALL send `paths` in the selection order | client | US-5 | derived: FR-042, D-15 | AC-41, AC-43 |
+| FR-049 | THE Context tabs SHALL replace the path-order hint with "Order matters — documents appear in the ## Project context block in this order. Drag or use the arrows to reorder; tick to attach.", and THE Skill editor's Context tab SHALL add the note "Agents get these documents after their own, in the order of their skills." | client | US-5 | D-22, D-23, `agents.json:95` | AC-44 |
+| FR-050 | WHEN a trace with `project_context` is shown THE trace view SHALL show "Specs read" and the "Project Context Attached Specs" rows in the stored array order, never re-sorted | client | US-5 | SRC-6 | AC-42 |
+| FR-051 | WHEN the revision-3 storage change is applied to a database with attachments THE SYSTEM SHALL give each target's existing attachments in each repository the path-ascending order, without dropping or adding any attachment | server | US-5 | D-25 | AC-45 |
+| FR-052 | WHILE the document filter of a Context tab is not empty THE tab SHALL disable dragging and the Move buttons and show "Clear the filter to reorder." `[OPEN Q-19]` | client | US-5 | derived: FR-045, FR-010 | AC-41 |
+| FR-053 | THE document filter of each Context tab and of the Project Context page SHALL show a search icon inside the input, as the Skills tab's filter does, with its label and behaviour unchanged (FR-010) | client | US-1 | D-28, SRC-6, `SkillsTab.tsx:100` | AC-47 |
 
 ## 7. Non-functional requirements
 
@@ -243,8 +280,8 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 | NFR-005 | LLM cost & tokens | Document context per model call stays within the single limit; the trace reports per-call tokens | ≤ 60,000 chars per call; page estimate within ±25% of trace tokens | Test: AC-22; Measurement: V-3 | D-4, D-16 · G-2 |
 | NFR-006 | Performance | The document listing (with source labels and "used by" counts) answers quickly | p95 ≤ 3 s for 1,000 tracked `.md` files totalling 10 MB and 50 agents | Measurement: V-1 | derived: FR-001, FR-041 · G-1 |
 | NFR-007 | Performance / reliability | Context resolution adds little to a run and never fails it | p95 ≤ 500 ms added for 20 documents totalling 60,000 chars; 0 runs failed by missing documents | Measurement: V-2; Test: AC-20 | D-6 · G-1 |
-| NFR-008 | Compatibility | No attachments → identical prompt; old traces render; bare-string `specs` still accepted; both shared copies identical; `mcp/` and `e2e/` unchanged | byte-identical prompt; old-trace render test passes; `git diff --no-index` of the two copies' changed files is empty | Test: AC-23, AC-26; Inspection: V-6 | derived: FR-026 · G-1 |
-| NFR-009 | Accessibility | In the Context tabs and on the page: repository pick, filter, attach, detach, preview, Attach toggle, document selection, Re-index, expand and Save are all usable by keyboard; every checkbox and expand control has an accessible name containing the document path | 100% of new controls labelled and reachable by Tab | Test: AC-30; Inspection: V-4 | `client/Insights.md` 2026-12-02 (unlabelled checkboxes) · G-1 |
+| NFR-008 | Compatibility | No attachments → identical prompt; old traces render; bare-string `specs` still accepted; both shared copies identical; `mcp/` and `e2e/` unchanged; existing attachments survive the revision-3 storage change in path order, and applied migrations stay unedited | byte-identical prompt; old-trace render test passes; `git diff --no-index` of the two copies' changed files is empty; 0 attachments lost or added by the upgrade; 0 changed lines in applied migration files | Test: AC-23, AC-26, AC-45; Inspection: V-6 | derived: FR-026, D-25 · G-1 |
+| NFR-009 | Accessibility | In the Context tabs and on the page: repository pick, filter, attach, detach, reorder (Move up / Move down), preview, Attach toggle, document selection, Re-index, expand and Save are all usable by keyboard; every checkbox, Move button and expand control has an accessible name containing the document path. Drag and drop has a keyboard equivalent (FR-046) and is not the only way to reorder | 100% of new controls labelled and reachable by Tab | Test: AC-30, AC-43; Inspection: V-4 | `client/Insights.md` 2026-12-02 (unlabelled checkboxes), D-27 · G-1 |
 | NFR-010 | i18n | All new copy is in `client/messages/en/*.json`; counts use ICU plurals; numbers use en-US grouping | 0 inline English strings in new UI | Inspection: V-5 | `client/AGENTS.md` · G-1 |
 | NFR-011 | Observability | A run's trace and log tell which documents were sent or skipped, why, and at which commit | every attached document appears as included or skipped | Test: AC-19, AC-20 | D-3, D-6 · G-3 |
 | NFR-012 | Data retention | Attachments are removed when their repository, agent or skill is deleted; traces keep their copy of the text as long as the trace exists | 0 orphan attachments after deletion | Test, integration: AC-29 | derived: §8 · G-1 |
@@ -257,10 +294,12 @@ As a reviewer, I want to browse and read a repository's documents, see which age
 
 | Entity | Represents | Key attributes | Relations |
 |---|---|---|---|
-| Project context attachment | One document attached to one target in one repository `[ASSUMPTION A-1]` | workspace (required), repository (required), target type `agent` \| `skill` (required), target id (required), path (string, required), created at (timestamp) | Belongs to one repository and one agent or skill. A path is unique per (repository, target) |
+| Project context attachment | One document attached to one target in one repository `[ASSUMPTION A-1]` | workspace (required), repository (required), target type `agent` \| `skill` (required), target id (required), path (string, required), position in the target's attachment order (integer, required; revision 3), created at (timestamp) | Belongs to one repository and one agent or skill. A path is unique per (repository, target); so is a position |
 | Trace project-context record | What a run sent and skipped | see IF-7 | Belongs to one run trace |
 
 Lifecycle: no backfill; existing agents and skills start with no attachments. An attachment keeps no text. Text is read at run time (D-3) and copied only into the run trace. Deleting a repository, agent or skill deletes its attachments (NFR-012). A document that disappears upstream does not delete the attachment (FR-015, D-13). Attachments are not part of agent or skill versions or snapshots (D-8). The source label and "used by" count are derived on read, not stored. How this is stored is left to the implementation-planner.
+
+Revision 3 (D-25): the attachment order is stored with the attachments, so it survives restarts and is the same for every reader. It arrives through a **new** migration; the applied migrations `0013_third_clea.sql` and `0014_flowery_preak.sql` are not edited (CLAUDE.md, `server/Insights.md` 2026-11-27). Existing attachments get positions in path-ascending order per (repository, target) (FR-051), so the order each tab shows after the upgrade is the order it showed before. A save replaces the whole set together with its order (FR-016, FR-042). Order changes create no agent or skill version (D-8).
 
 ## 9. Contracts & module interaction
 
@@ -272,11 +311,11 @@ All server endpoints are workspace-scoped (NFR-001). Types are in `@devdigest/sh
 |---|---|---|---|---|---|
 | IF-1 | client → server | `GET /repos/:repoId/context/documents` | — | `200 { commit_sha: string, truncated: boolean, documents: { path: string, chars: number \| null, source: 'specs' \| 'docs' \| 'insights' \| null, used_by_agents: number }[] }`. `chars` null = over `MAX_CHECKOUT_FILE_BYTES` or unreadable | shared contract |
 | IF-2 | client → server | `GET /repos/:repoId/context/documents/content?path=<repo-relative path>` | `path` required | `200 { path: string, commit_sha: string, chars: number, text: string }` | shared contract |
-| IF-3 | client → server | `GET /repos/:repoId/context/attachments` | — | `200 { commit_sha: string \| null, agents: { agent_id: string, paths: string[], missing_paths: string[], effective_chars: number, effective_count: number }[], skills: { skill_id: string, paths: string[], missing_paths: string[], chars: number }[] }`. Only targets with ≥ 1 attachment in this repo. Sizes count current documents only | shared contract |
-| IF-4 | client → server | `PUT /repos/:repoId/context/attachments/agents/:agentId` | `{ paths: string[] }` (0 to n; `[]` detaches all) | `200` the agent row of IF-3 (with zeros when empty) | shared contract |
-| IF-5 | client → server | `PUT /repos/:repoId/context/attachments/skills/:skillId` | `{ paths: string[] }` | `200` the skill row of IF-3 | shared contract |
-| IF-6 | server → reviewer-core | `reviewPullRequest({ …, specs?: Array<ProjectDocInput \| string>, projectContextBudgetChars?: number })`, with `ProjectDocInput = { path: string; text: string }` | documents in effective order | outcome adds `projectContext: { included: { path: string, chars: number }[], skipped: { path: string, reason: 'empty' \| 'over_budget' }[] }`. A bare string `i` is treated as label `spec-<i>` with no heading (compatible) | reviewer-core |
-| IF-7 | server → client (trace) | `RunTrace.project_context` (optional, nullable) on `GET /runs/:id/trace` | — | `{ commit_sha: string \| null, budget_chars: number, included: { path: string, chars: number, tokens: number, via_agent: boolean, via_skills: string[], sent_text: string }[], skipped: { path: string, reason: 'missing' \| 'not_cloned' \| 'empty' \| 'over_budget' }[] }`. `tokens` = the document's heading and wrapped block counted with the server tokenizer, per model call. `sent_text` = that heading and block. `specs_read` = included paths. `sent_text` is stored, never logged `[ASSUMPTION A-4]` | shared contract |
+| IF-3 | client → server | `GET /repos/:repoId/context/attachments` | — | `200 { commit_sha: string \| null, agents: { agent_id: string, paths: string[], missing_paths: string[], effective_chars: number, effective_count: number }[], skills: { skill_id: string, paths: string[], missing_paths: string[], chars: number }[] }`. Only targets with ≥ 1 attachment in this repo. Sizes count current documents only. Revision 3: `paths` and `missing_paths` are in the target's attachment order (FR-042), no longer in path order | shared contract |
+| IF-4 | client → server | `PUT /repos/:repoId/context/attachments/agents/:agentId` | `{ paths: string[] }` (0 to n; `[]` detaches all). Revision 3: the array order is the attachment order, `paths[0]` first (FR-042). The shape is unchanged | `200` the agent row of IF-3 (with zeros when empty), `paths` in the submitted order | shared contract |
+| IF-5 | client → server | `PUT /repos/:repoId/context/attachments/skills/:skillId` | `{ paths: string[] }`, ordered as IF-4 | `200` the skill row of IF-3, `paths` in the submitted order | shared contract |
+| IF-6 | server → reviewer-core | `reviewPullRequest({ …, specs?: Array<ProjectDocInput \| string>, projectContextBudgetChars?: number })`, with `ProjectDocInput = { path: string; text: string }` | documents in effective order (§3, FR-043); the engine keeps that order (FR-024) | outcome adds `projectContext: { included: { path: string, chars: number }[], skipped: { path: string, reason: 'empty' \| 'over_budget' }[] }`. A bare string `i` is treated as label `spec-<i>` with no heading (compatible) | reviewer-core |
+| IF-7 | server → client (trace) | `RunTrace.project_context` (optional, nullable) on `GET /runs/:id/trace` | — | `{ commit_sha: string \| null, budget_chars: number, included: { path: string, chars: number, tokens: number, via_agent: boolean, via_skills: string[], sent_text: string }[], skipped: { path: string, reason: 'missing' \| 'not_cloned' \| 'empty' \| 'over_budget' }[] }`. `tokens` = the document's heading and wrapped block counted with the server tokenizer, per model call. `sent_text` = that heading and block. `included` is in prompt order and `specs_read` = the included paths in the same order (FR-044). `sent_text` is stored, never logged `[ASSUMPTION A-4]` | shared contract |
 | ~~IF-8~~ | ~~server → client~~ | ~~`Agent.project_doc_count`, `Skill.project_doc_count`~~ | — | Retired in revision 2 with FR-020 (D-14) | — |
 | IF-9 | client → server (existing, unchanged) | `POST /repos/:id/resync` (202) and `GET /repos/:id/index-state` (`updatedAt`) | — | as today (`repo-intel/routes.ts:32-65`); used by FR-034 and FR-036 | server (repo-intel) |
 
@@ -318,6 +357,8 @@ The skills budget (`SKILL_LIMITS.MAX_SKILLS_PROMPT_CHARS`, `server/Specs/skills.
 - **`e2e/`**: existing flows don't touch the trace's specs, the new page or the new tabs. No flow change is required.
 - **Existing resync (IF-9)**: reused as is; its other callers are unaffected.
 - **Both `@devdigest/shared` copies** change identically (V-6).
+- **Revision 3 order change**: the only consumer of IF-3–IF-5 is the client (`mcp/` reads none, §4), so the new meaning of the `paths` order needs no compatibility shim. Traces stored before revision 3 keep their path-ordered `specs_read` and render as stored (FR-050).
+- **Prompt order of existing agents**: after the upgrade, an agent with both its own and inherited documents gets its own documents first (D-23) instead of a pure path order. The set of documents is unchanged `[ASSUMPTION A-6]`.
 
 ## 10. Workflow & communication
 
@@ -330,8 +371,9 @@ stateDiagram-v2
   Loading --> NotCloned: 409 repo_not_cloned
   Loading --> Error: other error
   Loading --> Clean: documents + attachments loaded
-  Clean --> Dirty: toggle a checkbox or Attach in preview
-  Dirty --> Clean: Cancel
+  Clean --> Dirty: toggle a checkbox, Attach in preview, or reorder (drag / Move up / Move down)
+  Dirty --> Clean: Cancel (saved set and order restored)
+  Dirty --> Clean: reorder back to the saved order
   Dirty --> OverBudget: selection > limit or unreadable document
   OverBudget --> Dirty: deselect
   Dirty --> Saving: Save
@@ -351,7 +393,7 @@ Switching to another editor tab and back keeps the Dirty selection (state owners
 flowchart TD
   A[Run starts: agent A, PR of repo R] --> B[Load effective skills of A]
   B --> C[Collect attachments in R for A and its effective skills]
-  C --> D[De-duplicate by path, order by path, note via_agent / via_skills]
+  C --> D[Effective order: agent's own in attachment order, then each effective skill in skill order, its documents in attachment order; keep first occurrence; note via_agent / via_skills]
   D --> E{Clone present?}
   E -- no --> F[All skipped: not_cloned]
   E -- yes --> G[Record sync commit SHA, read each document]
@@ -359,9 +401,9 @@ flowchart TD
   H -- no --> I[Skip: missing]
   H -- yes --> J[Pass to engine]
   J --> K{empty / over_budget?}
-  K -- yes --> L[Skip whole document]
-  K -- no --> M[### heading + untrusted block under ## Project context]
-  F & I & L & M --> N[Trace project_context + specs_read + log lines]
+  K -- yes --> L[Skip whole document, continue with the next in order]
+  K -- no --> M[### heading + untrusted block under ## Project context, in effective order]
+  F & I & L & M --> N[Trace project_context + specs_read in prompt order + log lines]
   N --> O[Run continues normally]
 ```
 
@@ -383,7 +425,12 @@ flowchart TD
 | Per-document text only in `prompt_assembly.specs` (UI splits it) | no duplication | fragile parsing of wrapped text | no; `sent_text` per document in IF-7 |
 | Attach on the Project Context page with Agents/Skills tabs (revision 1) | one place for all targets | not the design's placement (SRC-5 AE:205, SE:274) | no (D-14) |
 | A per-document cap next to the per-call limit | earlier, more specific error | two limits that overlap; more to explain | no (D-16) |
-| User-set order (design drag handles) | the user controls emphasis | needs stored order and reorder UI | deferred (D-20, P-5) |
+| User-set order (design drag handles) | the user controls emphasis | needs stored order and reorder UI | ~~deferred (D-20, P-5)~~ yes, revision 3 (D-22) |
+| Effective order: skills' documents first, then the agent's own | skills are already earlier in the prompt | the agent's own choice is the most specific and would be pushed down | no (D-23) |
+| Effective order: one merged order editable per agent | full control | a skill's order would mean nothing; a second place to edit; more storage | no (D-23); read-only view `[PROPOSAL P-7]` |
+| Keep the order only in the client (local storage) | no migration | the server builds the prompt, so it must know the order | no (D-25) |
+| Over budget under a user order: stop at the first document that does not fit | "earlier wins" is strict | a small later document is dropped although it fits | no; skip and continue, as today (D-26) |
+| Reorder while the filter is active (as in the Skills tab) | follows the precedent | "Move up" may swap with a hidden row; drop targets are partial | no by default `[OPEN Q-19]` |
 
 ## 11. UX & states
 
@@ -401,21 +448,24 @@ Design: SRC-5. User decisions beat the design where they conflict (D-17).
 | | filter with no match | "No documents match "{q}"." | — |
 | Agent editor → Context tab (`?tab=context`, after Skills) | no repository | "Import a repository to attach project documents." | — |
 | | loading / not cloned / error | as the page, inside the tab | — |
-| | loaded | header "Project context", badge "N of M attached", repository picker, filter; hint "Documents are added to the ## Project context block in path order."; rows: checkbox (label = path), path (mono), source label, "~N tokens", "Too large to read" badge where `chars` is null, "Preview"; attached first, then by path; footer "Tokens Total: ~T per model call · X / 60,000 chars", the notes of FR-012; Save / Cancel | AE:56-57, CD:76-112 (hint changed, D-20) |
+| | loaded | header "Project context", badge "N of M attached", repository picker, filter; hint "Order matters — documents appear in the ## Project context block in this order. Drag or use the arrows to reorder; tick to attach." (FR-049); rows: drag handle (checked rows only, title "Drag to reorder"), checkbox (label = path), path (mono), source label, "~N tokens", "Too large to read" badge where `chars` is null, "Preview", and on checked rows "Move up" / "Move down" (FR-046); checked rows first in selection order, then the others by path; footer "Tokens Total: ~T per model call · X / 60,000 chars", the notes of FR-012; Save / Cancel | AE:56-57, CD:27, CD:76-112 (revision 3: order per D-22) |
+| | reordering | the dragged row is highlighted, as in the Skills tab; dropping on another checked row moves it there; an order-only change enables Save and Cancel (FR-048) | CD:83-85, `SkillsTab.tsx:136` |
+| | filter not empty | drag handles and Move buttons disabled; hint "Clear the filter to reorder." (FR-052, `[OPEN Q-19]`) | — |
 | | 0 documents | title "No documents found", body "Add Markdown files to the repository, then Re-index it on the Project Context page." | CD:100-101 |
-| | missing attachments | rows with a "Missing" badge, checked, can be unchecked | — |
+| | missing attachments | rows with a "Missing" badge, checked, at their position in the order, can be moved or unchecked (EC-16) | — |
 | | over budget | warning "over the 60,000-character limit" (or "too large to read") under the footer; Save disabled | CD:107 (hard limit, D-16) |
 | | saving / saved / save failed | "Saving…"; success toast "Project context saved"; failure inline under Save, selection kept | — |
-| Skill editor → Context tab (`?tab=context`, after Config) | loaded | header "Project context to use", badge "N attached", repository picker, filter; note "Any agent using this skill inherits these documents." and "Used by N agents"; rows and footer as the Agent tab, footer "Tokens Total: ~T per model call · X / 60,000 chars" for the skill's own set; Save / Cancel. No "Serializes as" block | SE:115-116, CD:114-163 |
+| Skill editor → Context tab (`?tab=context`, after Config) | loaded | header "Project context to use", badge "N attached", repository picker, filter; note "Any agent using this skill inherits these documents.", the note "Agents get these documents after their own, in the order of their skills." (FR-049) and "Used by N agents"; rows (with reorder), hint and footer as the Agent tab, footer "Tokens Total: ~T per model call · X / 60,000 chars" for the skill's own set; Save / Cancel. No "Serializes as" block | SE:115-116, CD:114-163 |
 | | other states | as the Agent editor's Context tab | — |
 | Preview drawer (from a Context tab row) | open | path, source label, "Used by N agents", "~N tokens", "Attach" / "Attached" button, inert rendered text; no edit control | CD:43-60 |
-| Trace drawer → Prompt assembly | with `project_context` | section "Project Context Attached Specs": one collapsed row per document (path, ~tokens, "via agent" / "via skill X"); expand → exact sent text (`### <path>` heading and its block) plus "Open full view"; skipped list with reasons; commit short SHA | TR:73, TD:51 (label per SRC-1 §5, D-18) |
+| Trace drawer → Config | any trace | "Specs read" lists `specs_read` in stored order, which is prompt order for revision-3 runs (FR-050) | — |
+| Trace drawer → Prompt assembly | with `project_context` | section "Project Context Attached Specs": one collapsed row per document in prompt order (path, ~tokens, "via agent" / "via skill X"); expand → exact sent text (`### <path>` heading and its block) plus "Open full view"; skipped list with reasons; commit short SHA | TR:73, TD:51 (label per SRC-1 §5, D-18) |
 | | without `project_context` | unchanged | — |
 
 - **State ownership:** the Agent editor and the Skill editor each own their Context selection draft (per repository), so it survives switching to another tab of the same editor (`client/Insights.md` 2026-12-02; `SkillEditor.tsx:1-2`). Picking another repository with unsaved changes asks "Discard unsaved changes?" (D-15). Leaving the page with unsaved changes triggers the browser's unload confirm. Other navigation is not intercepted (`client/Insights.md` 2026-12-02). The Project Context page has no unsaved state.
 - **Copy:** English, in `client/messages/en/context.json`, `agents.json`, `skills.json` and `runs.json`. The stale keys in `context.json` are handled by `[PROPOSAL P-3]`.
-- **Accessibility:** NFR-009. The checkbox label is the document path. Expand rows are buttons with `aria-expanded`. The repository picker and filter have visible or accessible labels.
-- **Deviations from the design** (each a user decision, D-17 to D-21): view-only (no Edit, New file, New folder, Upload); no COVERAGE; "chunks" → "tokens total"; the hard 60,000-char limit instead of the 4,000-token soft cap; path order instead of drag and attach order; the trace label "Project Context Attached Specs"; a repository picker in the Context tabs; Save / Cancel in the Context tabs, as in the Skills tab (`SkillsTab.tsx:206-213`), instead of saving on each toggle; a flat path list with a filter instead of a file tree; no "Serializes as" block; the Skill tab's empty copy "No project context attached to this skill." / "+ Attach documents" (CD:153-156) replaced by the shared "No documents found" state; no `<!-- Untrusted … -->` comment line in the prompt block (TD:51), the fence and `[PROPOSAL P-4]` cover it; the whole repo instead of `.devdigest/specs/`.
+- **Accessibility:** NFR-009. The checkbox label is the document path. Expand rows are buttons with `aria-expanded`. The repository picker and filter have visible or accessible labels. Reordering by keyboard uses the Move up / Move down buttons, as in the Skills tab (D-27); after a move, focus stays on the pressed button, so repeated Enter keeps moving the same document.
+- **Deviations from the design** (each a user decision, D-17 to D-21): view-only (no Edit, New file, New folder, Upload); no COVERAGE; "chunks" → "tokens total"; the hard 60,000-char limit instead of the 4,000-token soft cap; ~~path order instead of drag and attach order~~ (revision 3: drag and attach order are built, D-22); the trace label "Project Context Attached Specs"; a repository picker in the Context tabs; Save / Cancel in the Context tabs, as in the Skills tab (`SkillsTab.tsx:206-213`), instead of saving on each toggle; a flat path list with a filter instead of a file tree; no "Serializes as" block; the Skill tab's empty copy "No project context attached to this skill." / "+ Attach documents" (CD:153-156) replaced by the shared "No documents found" state; no `<!-- Untrusted … -->` comment line in the prompt block (TD:51), the fence and `[PROPOSAL P-4]` cover it; the whole repo instead of `.devdigest/specs/`.
 
 ## 12. Edge cases
 
@@ -423,7 +473,7 @@ Design: SRC-5. User decisions beat the design where they conflict (D-17).
 |---|---|---|---|---|
 | EC-1 | the repository has no clone | page and tabs: not-cloned state (FR-003); run: every attachment skipped `not_cloned`, run continues (FR-023) | D-6 | AC-3, AC-20 |
 | EC-2 | an attached document is deleted or renamed upstream and the repo resynced | Context tab: "Missing" badge (FR-015); run: skipped `missing` (FR-023) | D-6 | AC-17, AC-20 |
-| EC-3 | an attached document grows after it was saved, so the set exceeds the limit | run: whole documents skipped `over_budget` in path order (FR-025); the Context tab shows the warning on next load | D-4, D-16 | AC-22, AC-12 |
+| EC-3 | an attached document grows after it was saved, so the set exceeds the limit | run: whole documents skipped `over_budget` while walking the effective order (FR-025, revision 3: was path order): earlier documents keep their place, a later document that does not fit is skipped, and a still later one that fits is included (D-26); the Context tab shows the warning on next load | D-4, D-16, D-26 | AC-22, AC-12, AC-46 |
 | EC-4 | linking or enabling a skill later pushes an agent's effective context over the limit | the skill link is not blocked; the run's backstop skips whole documents; the Agent Context tab shows the agent over budget | D-4, D-9 | AC-12, AC-22 |
 | EC-5 | the same document is attached to an agent and to one of its skills | included once; `via_agent: true`, `via_skills` lists the skill; counted once in "Used by N agents" | SRC-1 §4 | AC-11, AC-19, AC-32 |
 | EC-6 | an agent with attachments in repo R reviews a PR of repo R2 | no document from R is included | D-2 | AC-19 |
@@ -436,6 +486,12 @@ Design: SRC-5. User decisions beat the design where they conflict (D-17).
 | EC-13 | the workspace has no repository | the Context tabs show "Import a repository to attach project documents." | derived: FR-038 | AC-35 |
 | EC-14 | a resync is degraded or never writes a new index state (IF-9 answers 202 anyway) | after 60 s the Re-index button returns and the list reloads; no error toast | derived: FR-036 | AC-34 |
 | EC-15 | a skill with no agents gets documents totalling more than the limit | rejected with `context_budget_exceeded`, `agent_id: null` | D-16 | AC-38 |
+| EC-16 | a missing attachment sits between other attachments in the order | the tab keeps it at its position with "Missing" (FR-015); the run skips it `missing` and the other documents keep their relative order | D-6, D-22 | AC-17, AC-40 |
+| EC-17 | the same path is attached to the agent and to a skill, or to two effective skills | it appears once, at its first occurrence in effective order: the agent's position beats a skill's, an earlier skill's beats a later one's; `via_agent` / `via_skills` still list every origin | D-23 | AC-40 |
+| EC-18 | the user changes the agent's skill order in the Skills tab | the next run's inherited documents follow the new skill order, with no Context tab save | D-23 | AC-40 |
+| EC-19 | the user reorders while the filter is active | reordering is disabled until the filter is cleared (FR-052, `[OPEN Q-19]`) | derived: FR-045 | AC-41 |
+| EC-20 | attachments exist from before revision 3 | after the upgrade each target lists them in path order; nothing is lost; the first reorder and Save replaces that order | D-25 | AC-45 |
+| EC-21 | a reorder only, with the same documents | the save-time budget check gives the same result (the sum does not depend on order); only run-time `over_budget` skips can change (EC-3) | D-26 | AC-39, AC-46 |
 
 ## 13. Acceptance criteria & verification
 
@@ -483,6 +539,15 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | AC-36 | Given tracked paths `docs/specs/a.md`, `server/Specs/b.md`, `docs/c.md`, `insights/d.md`, `x/Insights/Docs/e.md`, `README.md` and `server/Insights.md`, When IF-1 lists them, Then their `source` values are `specs`, `specs`, `docs`, `insights`, `docs`, null and null | FR-039, US-4 | server unit |
 | AC-37 | Given the Agent Context tab with `docs/a.md` (2,000 chars, used by 2) not attached, When the user clicks its "Preview", Then a read-only drawer shows `docs/a.md`, its source label, "~500 tokens", "Used by 2 agents", the rendered text and an "Attach" button; When the user clicks "Attach", Then it reads "Attached", the row's checkbox is checked, Save is enabled, and no IF-4 request is sent until Save | FR-040, US-1 | client unit |
 | AC-38 | Given skill S used by no agent, When IF-5 saves `docs/big.md` (60,001 chars) to S, Then `422 context_budget_exceeded` with `agent_id: null`, `chars: 60001`, `limit: 60000`, and nothing is stored | FR-017, EC-15, US-2 | server integration |
+| AC-39 | Given agent A at version 4 and skill S in repo R, When IF-4 saves `["docs/c.md","docs/a.md","docs/b.md"]` for A, Then the response and IF-3 list A's `paths` as `["docs/c.md","docs/a.md","docs/b.md"]`; When IF-4 then saves `["docs/b.md","docs/c.md","docs/a.md"]`, Then IF-3 returns that order, the budget result is the same as before, and A is still version 4; When IF-5 saves `["docs/z.md","docs/y.md"]` for S, Then IF-3 lists S's `paths` in that order; Given `docs/a.md` is then deleted upstream and the repo resynced, Then A's `paths` stay `["docs/b.md","docs/c.md","docs/a.md"]` and `missing_paths` is `["docs/a.md"]` | FR-042, EC-21, US-5 | server integration |
+| AC-40 | Given in repo R agent A with own order [`docs/z.md`, `docs/gone.md` (absent from the clone), `docs/a.md`] and enabled skills linked in the order S1 ("rubric"), S2 ("style"), where S1's order is [`docs/m.md`, `docs/a.md`] and S2's is [`docs/b.md`, `docs/m.md`], When a review runs with a stubbed LLM, Then the `### ` headings under `## Project context` appear in the order `docs/z.md`, `docs/a.md`, `docs/m.md`, `docs/b.md`; `project_context.included` has those paths in that order with `docs/a.md` = `via_agent: true, via_skills: ["rubric"]` and `docs/m.md` = `via_skills: ["rubric","style"]`; `specs_read` is `["docs/z.md","docs/a.md","docs/m.md","docs/b.md"]`; `skipped` has `docs/gone.md` with `missing`; When the agent's skill order is changed to S2, S1 and a new run starts, Then the order is `docs/z.md`, `docs/a.md`, `docs/b.md`, `docs/m.md` | FR-043, FR-044, EC-16, EC-17, EC-18, US-5 | server integration |
+| AC-41 | Given the Agent Context tab with saved attachments [`docs/a.md`, `docs/b.md`] and unattached `docs/c.md`, When it renders, Then the rows read `docs/a.md`, `docs/b.md`, `docs/c.md` and only the first two have a drag handle; When `docs/b.md` is dragged onto `docs/a.md`, Then the rows read `docs/b.md`, `docs/a.md`, `docs/c.md` and Save and Cancel are enabled; When Cancel is clicked, Then the rows read `docs/a.md`, `docs/b.md` again; When the drag is repeated, `docs/c.md` is checked and Save is clicked, Then IF-4 is sent with `paths: ["docs/b.md","docs/a.md","docs/c.md"]`; When `docs/b.md` is unchecked and checked again, Then it is the last checked row; When the user types "a" in the filter, Then the drag handles and Move buttons are disabled and "Clear the filter to reorder." is shown | FR-008, FR-045, FR-047, FR-048, FR-052, EC-19, US-5 | client unit |
+| AC-42 | Given a trace with `specs_read: ["docs/z.md","docs/a.md"]` and `project_context.included` in the same order, When the drawer renders, Then "Specs read" shows `docs/z.md` before `docs/a.md`, and the "Project Context Attached Specs" rows are `docs/z.md` then `docs/a.md` | FR-050, US-5 | client unit |
+| AC-43 | Given the Skill Context tab with saved order [`docs/x.md`, `docs/y.md`, `docs/z.md`], When the user reaches the button named "Move docs/z.md up" with Tab and presses Enter, Then the order is `docs/x.md`, `docs/z.md`, `docs/y.md`, focus is still on "Move docs/z.md up", and Save is enabled; "Move docs/x.md up" and "Move docs/y.md down" are disabled; When Save is activated by keyboard, Then IF-5 is sent with `paths: ["docs/x.md","docs/z.md","docs/y.md"]` | FR-046, FR-048, NFR-009, US-5 | client unit |
+| AC-44 | Given the Agent and the Skill Context tabs with documents, When they render, Then each shows "Order matters — documents appear in the ## Project context block in this order. Drag or use the arrows to reorder; tick to attach." and neither shows "path order"; the Skill tab also shows "Agents get these documents after their own, in the order of their skills." | FR-049, US-5 | client unit |
+| AC-45 | Given a database at the revision-2 schema with agent A's attachments `docs/b.md`, `docs/a.md` and skill S's `docs/d.md`, `docs/c.md` in repo R (inserted in that order), When the new migration is applied, Then IF-3 lists A's `paths` as `["docs/a.md","docs/b.md"]` and S's as `["docs/c.md","docs/d.md"]`, the number of attachments is unchanged, and the applied migration files are byte-identical to before | FR-051, NFR-008, EC-20, US-5 | server integration |
+| AC-46 | Given agent A in R with saved order [`docs/mid.md` (20,000 chars), `docs/big.md` (30,000 at save time), `docs/small.md` (5,000)], and `docs/big.md` grown to 45,000 chars upstream and resynced, When a review runs, Then `docs/mid.md` and `docs/small.md` are included in that order, `docs/big.md` is skipped `over_budget`, and `specs_read` is `["docs/mid.md","docs/small.md"]` | FR-043, FR-025, EC-3, EC-21, US-5 | server integration |
+| AC-47 | Given the Agent Context tab, the Skill Context tab and the Project Context page with documents, When each renders, Then its filter input shows a search icon, the input's accessible name is still "Filter documents", and typing "spec" still filters as in AC-9 | FR-053, US-1 | client unit |
 
 ### 13.2 Other verification
 
@@ -496,6 +561,7 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | V-6 | NFR-008, NFR-013 | Inspection | the PR | both shared copies identical for touched files; no AC needs a live LLM, GitHub or network call; `mcp/` and `e2e/` suites unchanged and green |
 | V-7 | US-1 independent test, SC-001 | Demonstration | seeded repo with `docs/a.md`, `docs/b.md`; stubbed LLM | user goes Agents → agent → Context tab → check 2 → Save → run review → trace, and sees both documents' full text |
 | V-8 | SC-003 | Inspection | 5 runs with attachments, including 1 missing document | every attached document appears in its trace as included (with text) or skipped (with reason) |
+| V-9 | US-5 independent test, SC-004 | Demonstration | seeded repo with `docs/a.md`, `docs/b.md` attached to an agent; stubbed LLM | user drags `docs/b.md` above `docs/a.md` in the Context tab (and, separately, does the same with Move up by keyboard), saves, runs a review, opens the trace: "Specs read" and the "Project Context Attached Specs" rows read `docs/b.md`, `docs/a.md`, matching the order of the `### ` headings in the prompt |
 
 ## 14. Success criteria
 
@@ -504,6 +570,7 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | SC-001 | A user can attach a project document to an agent and see it used in that agent's next review in ≤ 6 interactions after opening the agent | G-1 | V-7 |
 | SC-002 | Before saving, a user sees a token estimate within ±25% of what the run actually sends | G-2 | V-3 |
 | SC-003 | For 100% of runs with attached documents, a user can read the exact text sent per document, or the reason it was not sent | G-3 | V-8 |
+| SC-004 | For 100% of runs with attached documents, the order of "Specs read" equals the order of the documents in the prompt, and that order follows the order the user set | G-1, G-3 | V-9, AC-40 |
 
 ## 15. Assumptions
 
@@ -513,6 +580,8 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | A-2 | Document text is untrusted data (wrapped like the PR description), not trusted instructions like skills; the existing injection guard, which already names "README", covers it | FR-024, NFR-002, EC-7 | no |
 | A-3 | The external CI runner and `mcp/` need no project-context support now; optional fields do not break them | §2, §9.4 | no |
 | A-4 | Storing each sent document's full text in the run trace is accepted. This extends the known gap "run_traces.prompt_assembly keeps full prompt text" (`server/Insights.md` 2026-12-05); text is never logged | IF-7, FR-028 | no |
+| A-5 | The feedback's "ContextTab" means the shared Context tab, so reordering applies to both the Agent and the Skill editor's Context tabs (both render `client/src/components/project-context/ContextTab/ContextTab.tsx`) | US-5, FR-045–FR-049 | no |
+| A-6 | The one-time change of prompt order for existing agents that have both their own and inherited documents (path order → own documents first, D-23) needs no notice to users; the set of documents does not change | §9.4, FR-043 | no |
 
 ## 15a. Proposals
 
@@ -522,7 +591,9 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | P-2 | A later spec for editing documents via a DevDigest-created branch and GitHub PR (the design's Edit, New file, New folder, Upload) | the user wants editing; in-place edits are lost on sync (§4.1) | L | open |
 | P-3 | Remove the stale `client/messages/en/context.json` keys (`chunks` is already replaced by FR-033; also `mode.edit`, `editor.*`, `kb` and the `.devdigest/specs/` empty body) and fix the `ProjectContextView` comment (`client/src/lib/hooks/repo-intel.ts:28`). `reindex`, `resync` and `empty.title` are reused | they describe a page that was never built and would contradict this one | S | open |
 | P-4 | Name "project documents" explicitly in `INJECTION_GUARD` (`reviewer-core/src/prompt.ts:17-29`) | makes A-2 explicit to the model | S | open |
-| P-5 | User-set document order per target (the design's drag handles and attach order, SRC-5 CD:27, CD:83-85, CD:97) | the design says order matters | M | deferred — simplicity (D-20) |
+| P-5 | User-set document order per target (the design's drag handles and attach order, SRC-5 CD:27, CD:83-85, CD:97) | the design says order matters | M | ~~deferred — simplicity (D-20)~~ accepted in revision 3 (D-22) → US-5, FR-042–FR-052 |
+| P-6 | Add a search icon to the Context tab and page filters, as in the Skills tab (`SkillsTab.tsx:100`), so the existing path search is recognisable as search | the tutor did not see the path filter (SRC-6); the inputs look like plain text fields | S | accepted (D-28) → FR-053 |
+| P-7 | Show in the Agent Context tab a read-only "Order in the prompt" list of the agent's effective order (own documents, then inherited ones with "via skill X") | the agent tab shows only the agent's own order; inherited documents' positions are not visible before a run | M | open |
 
 ## 16. Decisions
 
@@ -540,15 +611,22 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | D-10 | Q-14 token estimate | Every listed document shows its estimate before it is attached; the selection shows its total. The estimate is `ceil(chars/4)`, labelled "~N tokens", with no per-model tokenizer, plus one plain note that a large PR reviewed file by file pays it once per model call. Rejected: a server tokenizer per document (more cost, little gain) | FR-011, FR-012, §3, §9.3 | user | 2026-12-13 |
 | D-11 | Labels | Remove the term "Chunks"; token sums are "Tokens Total". The other stale `context.json` keys stay `[PROPOSAL P-3]` | FR-033, §3 | user | 2026-12-13 |
 | D-12 | Q-4 values / Q-11 | Option (a) confirmed with `MAX_CONTEXT_CHARS_PER_CALL` = 60,000. ~~`MAX_DOCUMENT_CHARS` = 100,000~~ (removed by D-16) | §9.3, FR-017, FR-025 | user | 2026-12-13 |
-| D-13 | Q-5–Q-10, Q-12, Q-13, Q-15–Q-17 ("do with recommendations") | Recommended defaults accepted: ~~Q-5 two-pane layout~~ (superseded by D-14/D-21); Q-6 row content per §11; Q-7 copy per §9.2/§11; Q-8 path order; Q-9 `.md` only; Q-10 confirm discard on target switch (now: on repository switch, D-15); Q-12 section only when `project_context` exists; ~~Q-13 workspace-wide direct count~~ (superseded by D-14); Q-15 keep missing attachments; Q-16 last write wins; Q-17 skip empty documents | §3, §8, §10, §11, FR-008, FR-015, FR-031, EC-10, EC-11 | user | 2026-12-13 |
+| D-13 | Q-5–Q-10, Q-12, Q-13, Q-15–Q-17 ("do with recommendations") | Recommended defaults accepted: ~~Q-5 two-pane layout~~ (superseded by D-14/D-21); Q-6 row content per §11; Q-7 copy per §9.2/§11; ~~Q-8 path order~~ (superseded by D-22, D-23); Q-9 `.md` only; Q-10 confirm discard on target switch (now: on repository switch, D-15); Q-12 section only when `project_context` exists; ~~Q-13 workspace-wide direct count~~ (superseded by D-14); Q-15 keep missing attachments; Q-16 last write wins; Q-17 skip empty documents | §3, §8, §10, §11, FR-008, FR-015, FR-031, EC-10, EC-11 | user | 2026-12-13 |
 | D-14 | Placement, given the found design (reverses Q-1/D-1) | Attach and detach happen in a "Context" tab of the Agent editor and of the Skill editor (SRC-5 AE:205, SE:274, CD:1-3). The Project Context page is the repository-scoped, view-only place to discover, browse and read documents, and shows "Used by N agents" per document (N6:127). Reason: the original requirement refers to "the corresponding tabs shown in the provided design" (SRC-1 §2). Attachments stay per repository (D-2). FR-007, FR-020 and IF-8 are retired | FR-008, FR-034–FR-038, FR-041; §11 | user | 2026-12-13 |
 | D-15 | How a Context tab picks the repository | A repository picker in the tab, listing the workspace's repositories, initially set to the shell's active repository (URL > last chosen > first, `repo-context.tsx:46-49`). Not "most recently synced": repos carry no sync time (`repos.ts:5-20`). Picking another repository with unsaved changes asks to discard | FR-038, EC-13 | main session per user instruction ("do with recommendations", D-13) | 2026-12-13 |
 | D-16 | Size limits | One limit only: 60,000 chars (≈15,000 tokens) per model call for all project-context documents of one agent run. No per-document cap. The design's 4,000-token soft cap (CD:11) is not used | §9.3, FR-013, FR-017, FR-018, FR-025, EC-3, EC-15 | user | 2026-12-13 |
 | D-17 | User decisions vs design | User decisions win: view-only (no Edit toggle, New file, New folder, Upload; P-2 stays); no COVERAGE, only agent counts ("Used by N agents" on the page and in previews, "USED BY n agents" stays on the Skill Stats tab, `StatsTab.tsx:14-26`); footer "chunks" → "~N tokens total"; Re-index kept because it maps to the existing resync (`POST /repos/:id/resync`, `repo-intel/routes.ts:43-65`) | FR-033–FR-036, §2, §11 | user | 2026-12-13 |
 | D-18 | Prompt assembly label and serialisation | The trace section label stays "Project Context Attached Specs", one expandable entry per document with its full sent text; each document is serialised under its path heading (`### <path>`) as in the design sample (TD:51) | FR-024, FR-029, IF-7 | user | 2026-12-13 |
 | D-19 | Discovery set and source labels | Keep every tracked `.md` (D-13). The design's `specs` / `docs` / `insights` sources are shown as a label derived from the folder path (§3), with no configuration | FR-039, §3 | main session per user instruction | 2026-12-13 |
-| D-20 | Document order | Keep path order (FR-025, D-13). The design's user-set order is deferred as `[PROPOSAL P-5]` for simplicity | §3, P-5 | main session per user instruction | 2026-12-13 |
+| D-20 | Document order | ~~Keep path order (FR-025, D-13). The design's user-set order is deferred as P-5 for simplicity~~. Overturned by D-22 (revision 3) | — | main session per user instruction | 2026-12-13 |
 | D-21 | Remaining Context-tab and page details (recommended defaults) | Save / Cancel in the Context tabs, like the Skills tab, so budget validation runs once per save; the editor owns the draft; a flat path list with a filter instead of a file tree; no "Serializes as" block (it conflicts with TD:51); Re-index waits up to 60 s | FR-010, FR-034, FR-036, §11 | main session per user instruction ("do with recommendations", D-13) | 2026-12-13 |
+| D-22 | Tutor feedback (SRC-6): user order | Drag-and-drop reordering of attached documents in the Context tabs. The user's order decides the order in the assembled prompt, and "Specs read" shows the documents in exactly that order. Overturns D-20 and accepts P-5 | US-5, FR-042–FR-052, §3 | user (tutor feedback relayed by the main session) | 2026-12-14 |
+| D-23 | How orders combine across an agent and its skills | Effective order (§3): the agent's own documents in their order, then each effective skill's documents, skill by skill in the agent's skill order (Skills tab), each in that skill's order; a repeated path keeps its first position. Reason: the agent's own choice is the most specific; the skill order is already the user's ranking of skills and is already used by the run (`skills/repository.ts:214`). Rejected: skills first, a merged editable order (§10 Alternatives) | FR-043, EC-17, EC-18 | main session per user instruction ("settle") | 2026-12-14 |
+| D-24 | Order of new and removed attachments | A checked document (checkbox or preview "Attach") goes to the end; an unchecked one leaves the order; checking it again puts it at the end, as in the Skills tab (`SkillsTab/helpers.ts:10-13`) | FR-047, §3 | main session per user instruction ("settle") | 2026-12-14 |
+| D-25 | Storage of the order and existing attachments | The order is stored on the server with each attachment, through a new migration; applied migrations 0013 and 0014 are not edited. Existing attachments get path-ascending positions per (repository, target), so what each tab showed stays the same. Rejected: client-only order (the server builds the prompt) | FR-051, §8, NFR-008 | main session per user instruction ("settle") | 2026-12-14 |
+| D-26 | Over-budget skipping under a user order | Unchanged rule (FR-025): walk the effective order, skip a whole document that would exceed the limit, continue with the next. So the user's earlier documents win, and a later small one can still fit. The save-time check (FR-017) is order-independent | EC-3, EC-21, AC-46 | main session per user instruction ("settle") | 2026-12-14 |
+| D-27 | Keyboard-accessible reordering | Move up / Move down buttons on every checked row, named with the path, disabled at the ends, focus kept on the pressed button, as in the Skills tab (`SkillsTab.tsx:151-171`); drag and drop is the pointer path and is never the only one | FR-046, NFR-009 | main session per user instruction ("settle") | 2026-12-14 |
+| D-28 | P-6 search icon | Accepted: the path filters in the Context tabs and on the page show a search icon; behaviour unchanged | FR-053, AC-47 | user | 2026-12-14 |
 
 ## 17. Open questions
 
@@ -558,7 +636,7 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | ~~Q-5~~ | Page layout | — | — | answered → D-13; superseded by the design (D-14, D-21) |
 | ~~Q-6~~ | Document row content | — | — | answered → D-13 (§11) |
 | ~~Q-7~~ | Loading, empty and error copy | — | — | answered → D-13 (§9.2, §11) |
-| ~~Q-8~~ | Document order in the prompt | — | — | answered → D-13: path ascending (kept, D-20) |
+| ~~Q-8~~ | Document order in the prompt | — | — | answered → D-13: path ascending; superseded in revision 3 by D-22, D-23 |
 | ~~Q-9~~ | Which files are documents | — | — | answered → D-13: tracked `.md` only |
 | ~~Q-10~~ | Unsaved selection on target switch | — | — | answered → D-13; now applies to repository switch (D-15) |
 | ~~Q-11~~ | Per-document cap vs per-call limit | — | — | answered → D-12; moot since D-16 (no per-document cap) |
@@ -568,8 +646,10 @@ Data: "repo R" is a seeded, cloned repository with the git working tree stubbed 
 | ~~Q-15~~ | Attachments to missing documents | — | — | answered → D-13: kept, badged |
 | ~~Q-16~~ | Concurrent saves | — | — | answered → D-13: last write wins |
 | ~~Q-17~~ | Empty documents | — | — | answered → D-13: skipped `empty` |
+| Q-18 | Does the feedback's "search" mean searching inside document text, beyond the existing path filter (FR-010)? | no | Not built: the path filter is the search; text search is a non-goal (§2) | (a) keep the path filter only, optionally with P-6's icon (S); (b) add text search, which needs a new server query over the clone and a result UI (M). Recommendation: (a), because the design's filter is a path filter (CD:62-68) and the tutor's main point is order |
+| Q-19 | May the user reorder while the filter hides some documents? | no | No: drag and Move buttons are disabled while the filter is not empty, with "Clear the filter to reorder." (FR-052) | (a) disable while filtered; (b) allow, as the Skills tab does (`SkillsTab.tsx:76,114-171`), moving among the full order. Recommendation: (a), because with hidden rows "Move up" can swap with an invisible document |
 
-No open questions remain.
+Revision 3 leaves two non-blocking questions open with their defaults (Q-18, Q-19).
 
 ## 18. Risks
 
@@ -583,6 +663,9 @@ No open questions remain.
 | Re-index cannot report failure: the resync answers 202 even when degraded (`repo-intel/routes.ts:48-63`) | medium / low | 60 s fallback reloads the list (FR-036, EC-14) |
 | Shared contract drift between the two vendor copies | medium / high | V-6 (`server/Insights.md` 2026-11-27) |
 | Repo-intel and run endpoints with a known unscoped-tenancy history | medium / high | NFR-001, AC-28 on every new endpoint |
+| Revision 3: an edit to the applied migration 0013/0014 instead of a new one is silently skipped on existing databases (`server/Insights.md` 2026-11-27) | medium / high | D-25; AC-45 and V-6 check the applied files are unchanged |
+| Revision 3: the order is lost where the code still sorts by path (per-target read, run resolution, client row order) or where the unsaved check compares sets | medium / medium | §4 "Revision 3" names each place; AC-39–AC-41 cover them |
+| Revision 3: `skipped` keeps listing server skips before engine skips, so it is not in effective order | low / low | not required by SRC-6 (only "Specs read" is); left as is |
 
 ## 19. Deviations — as implemented
 
@@ -596,6 +679,7 @@ No open questions remain.
 |---|---|---|---|
 | 1 | 2026-12-13 | in-review | First version from SRC-1 and the user's answers (D-1 – D-13): token estimate shown before attaching (D-10), "Tokens Total" replaces "Chunks" (D-11, FR-033), limits confirmed (D-12), recommended defaults accepted (D-13) |
 | 2 | 2026-12-13 | in-review | Revised against the found design (SRC-5; SRC-2 retired). Attaching moves to Context tabs in the Agent and Skill editors with a repository picker; the Project Context page becomes view-only browsing with "Used by N agents", a tokens-total footer and Re-index via the existing resync (D-14, D-15, D-17). Single 60,000-char per-call limit; `MAX_DOCUMENT_CHARS` and `document_too_large` / `too_large` removed (D-16). Per-document `### <path>` serialisation (D-18), source labels (D-19), path order kept with user order deferred (D-20, P-5), remaining defaults (D-21). Retired: FR-007, FR-020, IF-8, AC-18. Added: FR-034–FR-041, IF-9, EC-13–EC-15, AC-32–AC-38 |
+| 3 | 2026-12-14 | in-review | Tutor feedback on PR #6 (SRC-6) overturns the deferral of user order (D-20, P-5 → D-22). Added US-5; FR-042–FR-052 (stored attachment order, effective order across agent and skills, prompt-ordered trace and "Specs read", drag and drop, Move up/down, append on check, order-aware unsaved state, copy, upgrade of existing attachments in path order, no reorder while filtered); EC-16–EC-21; AC-39–AC-46; V-9; SC-004; D-22–D-27; A-5, A-6; P-6, P-7; Q-18, Q-19. Changed: §3 definitions (effective order, attachment order, prompt order), FR-008 row order, IF-3–IF-7 order semantics, NFR-008, NFR-009, EC-3, §8, §10, §11. Search: the path filter (FR-010) is confirmed in the code; text search stays out (Q-18 default). Review: the user accepted the defaults and P-6 (D-28 → FR-053, AC-47). reviewer-core needs no change |
 
 ## 21. Traceability matrix
 
@@ -608,7 +692,7 @@ No open questions remain.
 | FR-005 | derived: FR-004 | G-1 | US-1 | IF-2, IF-4, IF-5 | AC-5 | test (server unit) |
 | FR-006 | SRC-1 §2, D-2, SRC-5 N6:104-106 | G-1 | US-1 | — | AC-6 | test (client unit) |
 | ~~FR-007~~ | retired (D-14) | — | — | — | — | — |
-| FR-008 | SRC-1 §2, D-14, SRC-5 CD:76-103 | G-1 | US-1 | IF-1, IF-3, IF-4, IF-5 | AC-7 | test (client unit) |
+| FR-008 | SRC-1 §2, D-14, D-22, SRC-5 CD:76-103 | G-1 | US-1, US-5 | IF-1, IF-3, IF-4, IF-5 | AC-7, AC-41 | test (client unit) |
 | FR-009 | D-7, SRC-5 CD:151-152, SE:144 | G-1 | US-3 | existing skill read (`used_by`) | AC-8 | test (client unit) |
 | FR-010 | SRC-5 CD:62-68, derived: FR-002 | G-1 | US-1 | — | AC-9 | test (client unit) |
 | FR-011 | SRC-1 §3, D-10 | G-2 | US-2 | IF-1 | AC-10 | test (client unit) |
@@ -625,7 +709,7 @@ No open questions remain.
 | FR-022 | SRC-1 §4, D-3 | G-1 | US-1 | IF-6, IF-7 | AC-19 | test (server integration) |
 | FR-023 | D-6 | G-1 | US-4 | IF-7 | AC-20 | test (server integration) |
 | FR-024 | SRC-1 §4, D-18, SRC-5 TD:51, A-2 | G-1 | US-1 | IF-6 | AC-21 | test (reviewer-core unit) |
-| FR-025 | D-4, D-16 | G-2 | US-2 | IF-6 | AC-22 | test (reviewer-core unit) |
+| FR-025 | D-4, D-16 | G-2 | US-2 | IF-6 | AC-22, AC-46 | test (reviewer-core unit + server integration) |
 | FR-026 | derived: FR-024 | G-1 | US-1 | IF-6 | AC-23 | test (reviewer-core unit) |
 | FR-027 | SRC-1 §4 | G-2 | US-2 | IF-6 | AC-24 | test (reviewer-core unit) |
 | FR-028 | SRC-1 §5, D-3, D-6 | G-3 | US-1 | IF-7 | AC-19, AC-20 | test (server integration) |
@@ -642,6 +726,18 @@ No open questions remain.
 | FR-039 | D-19, SRC-5 CD:5-9, DC:1 | G-1 | US-4 | IF-1 | AC-36 | test (server unit) |
 | FR-040 | SRC-5 CD:43-60 | G-1 | US-1 | IF-2 | AC-37 | test (client unit) |
 | FR-041 | D-14, D-17, SRC-5 N6:127, CD:53 | G-1 | US-4 | IF-1 | AC-32 | test (server integration + client unit) |
+| FR-042 | SRC-6, D-22, D-24 | G-1 | US-5 | IF-3, IF-4, IF-5 | AC-39 | test (server integration) |
+| FR-043 | SRC-6, D-23 | G-1 | US-5 | IF-6 | AC-40, AC-46 | test (server integration) |
+| FR-044 | SRC-6 | G-3 | US-5 | IF-7 | AC-40 | test (server integration) |
+| FR-045 | SRC-6, D-22, SRC-5 CD:27, CD:83-85 | G-1 | US-5 | IF-4, IF-5 | AC-41 | test (client unit) |
+| FR-046 | D-27, NFR-009 | G-1 | US-5 | IF-4, IF-5 | AC-43 | test (client unit) |
+| FR-047 | D-24 | G-1 | US-5 | — | AC-41 | test (client unit) |
+| FR-048 | derived: FR-042, D-15 | G-1 | US-5 | IF-4, IF-5 | AC-41, AC-43 | test (client unit) |
+| FR-049 | D-22, D-23 | G-1 | US-5 | — | AC-44 | test (client unit) |
+| FR-050 | SRC-6 | G-3 | US-5 | IF-7 | AC-42 | test (client unit) |
+| FR-051 | D-25 | G-1 | US-5 | IF-3 | AC-45 | test (server integration) |
+| FR-052 | derived: FR-045, FR-010 | G-1 | US-5 | — | AC-41 | test (client unit) |
+| FR-053 | D-28, SRC-6 | G-1 | US-1 | — | AC-47 | test (client unit) |
 | NFR-001 | server/AGENTS.md | G-1 | US-1 | IF-1–IF-5 | AC-28 | test (server integration) |
 | NFR-002 | A-2 | G-1 | US-1 | IF-6 | AC-21 | test (reviewer-core unit) |
 | NFR-003 | SRC-4 `contained-read.ts` | G-1 | US-1 | IF-1, IF-2 | AC-5 | test (server unit) |
@@ -649,8 +745,8 @@ No open questions remain.
 | NFR-005 | D-4, D-16 | G-2 | US-2 | IF-6, IF-7 | AC-22, V-3 | test + measurement |
 | NFR-006 | derived: FR-001, FR-041 | G-1 | US-1 | IF-1 | V-1 | measurement |
 | NFR-007 | D-6 | G-1 | US-4 | IF-6 | V-2, AC-20 | measurement + test |
-| NFR-008 | derived: FR-026 | G-1 | US-1 | IF-6, IF-7 | AC-23, AC-26, V-6 | test + inspection |
-| NFR-009 | client/Insights.md | G-1 | US-4 | — | AC-30, V-4 | test + inspection |
+| NFR-008 | derived: FR-026, D-25 | G-1 | US-1, US-5 | IF-3, IF-6, IF-7 | AC-23, AC-26, AC-45, V-6 | test + inspection |
+| NFR-009 | client/Insights.md, D-27 | G-1 | US-4, US-5 | — | AC-30, AC-43, V-4 | test + inspection |
 | NFR-010 | client/AGENTS.md | G-1 | US-1 | — | V-5 | inspection |
 | NFR-011 | D-3, D-6 | G-3 | US-1 | IF-7 | AC-19, AC-20 | test (server integration) |
 | NFR-012 | derived: §8 | G-1 | US-3 | IF-3 | AC-29 | test (server integration) |
@@ -658,7 +754,7 @@ No open questions remain.
 | NFR-014 | D-4, D-16 | G-2 | US-2 | IF-1, IF-6 | AC-2, AC-22 | test |
 | EC-1 | D-6 | G-1 | US-4 | IF-1, IF-7 | AC-3, AC-20 | test |
 | EC-2 | D-6 | G-1 | US-4 | IF-3, IF-7 | AC-17, AC-20 | test |
-| EC-3 | D-4, D-16 | G-2 | US-2 | IF-6 | AC-22, AC-12 | test |
+| EC-3 | D-4, D-16, D-26 | G-2 | US-2, US-5 | IF-6 | AC-22, AC-12, AC-46 | test |
 | EC-4 | D-4, D-9 | G-2 | US-2 | IF-3, IF-6 | AC-12, AC-22 | test |
 | EC-5 | SRC-1 §4 | G-1 | US-3 | IF-1, IF-3, IF-7 | AC-11, AC-19, AC-32 | test |
 | EC-6 | D-2 | G-1 | US-1 | IF-6 | AC-19 | test |
@@ -671,3 +767,10 @@ No open questions remain.
 | EC-13 | derived: FR-038 | G-1 | US-1 | existing `GET /repos` | AC-35 | test |
 | EC-14 | derived: FR-036 | G-1 | US-4 | IF-9 | AC-34 | test |
 | EC-15 | D-16 | G-2 | US-2 | IF-5 | AC-38 | test |
+| EC-16 | D-6, D-22 | G-1 | US-5 | IF-3, IF-7 | AC-17, AC-40 | test |
+| EC-17 | D-23 | G-1 | US-5 | IF-6, IF-7 | AC-40 | test |
+| EC-18 | D-23 | G-1 | US-5 | IF-6 | AC-40 | test |
+| EC-19 | derived: FR-045 | G-1 | US-5 | — | AC-41 | test |
+| EC-20 | D-25 | G-1 | US-5 | IF-3 | AC-45 | test |
+| EC-21 | D-26 | G-2 | US-5 | IF-4, IF-6 | AC-39, AC-46 | test |
+| SC-004 | SRC-6 | G-1, G-3 | US-5 | IF-7 | V-9, AC-40 | demonstration + test |

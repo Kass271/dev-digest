@@ -395,3 +395,9 @@
 - **Refers to:** "2026-12-13 - The default onboarding model spends the whole output budget on reasoning"
 - **Update:** fixed
 - **Evidence:** the tour request now passes `reasoning: 'off'`; the same real run generated in 11 s with 1284 output tokens. Intent and conventions calls do not set it and were not checked on this model.
+
+### 2026-12-14 - Opening a PR does not refresh its stored head SHA
+- **Category:** Problem
+- **Where:** `server/src/modules/pulls/routes.ts` (PR detail vs PR list sync)
+- **Evidence:** reported by the brief spec analysis: `GET /pulls/:id` refreshes body, stats, files and commits from GitHub but not `pull_requests.head_sha`; only the list sync and polling write it.
+- **Suggestion:** anything that decides staleness by head SHA should also save it on the detail refresh.

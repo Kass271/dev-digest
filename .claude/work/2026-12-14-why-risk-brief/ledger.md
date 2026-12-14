@@ -1,0 +1,46 @@
+## Verification ledger (≤ 8 KB)
+- **Unit tests:**
+  - AC-3, AC-16, AC-17 · grounding, snapping, clamping · brief/helpers.ts · `cd server && pnpm exec vitest run test/brief-helpers.test.ts`
+  - AC-6, AC-18 · budget, untrusted wrapping · brief/prompt.ts · `… vitest run test/brief-prompt.test.ts`
+  - AC-4, AC-10, AC-12, AC-13, AC-14, AC-15, AC-20 · service rules, slots, logs · brief/service.ts, platform/generation-slots.ts · `… vitest run test/brief-service.test.ts`
+  - AC-19 · contract both copies · both brief.ts · `… vitest run test/contracts.test.ts`; `cd client && pnpm exec vitest run src/lib/brief.test.ts`
+- **Server integration (Docker):** AC-1, AC-2, AC-5, AC-7, AC-8, AC-9, AC-11, AC-21, AC-22 (SF-1 data), AC-23, AC-24, AC-25 · brief routes, service, repository, pulls/routes.ts · `cd server && pnpm exec vitest run test/brief.it.test.ts`
+- **Client unit:**
+  - AC-30–AC-36, AC-40–AC-48 · PrBrief UI · PrBrief/**, OverviewTab · `cd client && pnpm exec vitest run "src/app/repos/[repoId]/pulls/[number]/_components/PrBrief" "src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab"`
+  - AC-37 · deep link · lib/brief.ts, ReviewFocus · `… vitest run src/lib/brief.test.ts` plus the PrBrief tests
+  - AC-38, AC-39, AC-49 · diff target · FileCard, CodeLine, DiffTab · `cd client && pnpm exec vitest run src/components/diff-viewer "src/app/repos/[repoId]/pulls/[number]/_components/DiffTab"`
+- **Project Context:**
+  - PC-AC-39, PC-AC-40, PC-AC-45, PC-AC-46 · stored and effective order, migration · project-context/*, migration 0015 · `cd server && pnpm exec vitest run test/project-context-order.it.test.ts test/project-context-run.it.test.ts`
+  - PC-AC-41, PC-AC-43, PC-AC-44, PC-AC-47 · reorder UI, copy, icon · components/project-context/**, ProjectContextView · `cd client && pnpm exec vitest run src/components/project-context "src/app/repos/[repoId]/context"`
+  - PC-AC-42 · trace order · TraceBody.test.tsx · `cd client && pnpm exec vitest run "src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer"`
+- **Other verification:**
+  - V-1 · real runs, OpenRouter (default and reasoning model) and optionally Anthropic · manual, server log
+  - V-2, V-7, V-8, PC-V-9 · demonstrations and inspection · manual
+  - V-3 · `diff server/src/vendor/shared/contracts/brief.ts client/src/vendor/shared/contracts/brief.ts`
+  - V-4, V-6 · inspection of PrBrief/** and brief.json
+  - V-5 · 20 × `curl` IF-1, p95 ≤ 300 ms · manual
+  - V-9, PC-V-6 · `cd mcp && npx --no-install vitest run`; `E2E_PG_PORT=5440 ./scripts/e2e.sh`
+  - V-10 · this ledger: every AC is stubbed
+- **Steps → tasks:** S1 contract · T1 · S2 PC order · T2 · S3 PC UI · T3 · S4 slots · T4 · S5 helpers · T4 · S6 prompt · T4 · S7 repository · T6 · S8 service · T6 · S9 routes, head SHA, it · T6 · S10 client data · T5 · S11 copy · T5 · S12 diff target · T5 · S13 PrBrief UI · T7 · S14 docs · T8
+- **Constraints:** C1 shared copies · C2 migrations (new 0015 only, applied files untouched, applying left to the user) · C3 route Zod · C4 tenancy join · C5 module registry · C6 repo-intel via container · C7 client placement · C8 type-only shared imports · C9 Docker · C10 output discipline
+- **Out of scope:** OUT1 history and cost line · OUT2 P-3, P-4, P-7 · OUT3 text search and page reorder · OUT4 mcp and reviewer-core · OUT5 listFiles pagination · OUT6 pulls-route refactor
+- **WC** · whole-change verification · — · server unit and it, client full plus typecheck, mcp, e2e, brief.ts diff, migration diff, page load, real model runs
+- **Spec coverage map, brief:**
+  - FR-001 → AC-1 · FR-002 → AC-5 · FR-003 → AC-1, AC-4 · FR-004 → AC-15 · FR-005 → AC-22 · FR-006 → AC-1, AC-7 · FR-007 → AC-1, AC-2
+  - FR-008 → AC-6 · FR-009 → AC-2, AC-20 · FR-010 → AC-4, AC-5, AC-15, AC-22 · FR-011 → AC-7 · FR-012 → AC-3, AC-4 · FR-013 → AC-16 · FR-014 → AC-17
+  - FR-015 → AC-1, AC-8 · FR-016 → AC-8, AC-23 · FR-017 → AC-9 · FR-018 → AC-10 · FR-019 → AC-12 · FR-020 → AC-7, AC-13, AC-20 · FR-021 → AC-21
+  - FR-022 → AC-11 · FR-023 → AC-14 · FR-024 → AC-18 · FR-025 → AC-19, V-3 · FR-026 → AC-25
+  - FR-030 → AC-30 · FR-031 → AC-31 · FR-032 → AC-31, AC-32 · FR-033 → AC-33 · FR-034 → AC-34 · FR-035 → AC-35 · FR-036 → AC-36 · FR-037 → AC-37
+  - FR-038 → AC-38, AC-49 · FR-039 → AC-39 · FR-040 → AC-40 · FR-041 → AC-35, AC-48 · FR-042 → AC-41 · FR-043 → AC-42 · FR-044 → AC-43 · FR-045 → AC-44
+  - FR-046 → AC-45 · FR-047 → V-4 · FR-048 → AC-46 · FR-049 → AC-47
+  - NFR-001 → AC-1, AC-6, V-1 · NFR-002 → V-5, AC-20 · NFR-003 → AC-6 · NFR-004 → AC-7, AC-10, AC-20 · NFR-005 → AC-11 · NFR-006 → AC-3, AC-18, V-6
+  - NFR-007 → AC-14 · NFR-008 → AC-42, AC-45, V-7 · NFR-009 → V-4 · NFR-010 → AC-14, AC-20 · NFR-011 → V-3, V-9 · NFR-012 → AC-1, AC-24 · NFR-013 → V-10
+  - EC-1 → AC-5 · EC-2, EC-3 → AC-4 · EC-4 → AC-5 · EC-5 → AC-15 · EC-6 → AC-22 · EC-7 → AC-6 · EC-8 → AC-16 · EC-9 → AC-3 · EC-10 → AC-3, AC-18
+  - EC-11 → AC-46 · EC-12 → AC-7 · EC-13 → AC-9 · EC-14 → AC-10 · EC-15 → AC-36 · EC-16 → AC-10 · EC-17 → AC-23 · EC-18 → AC-49 · EC-19 → AC-37
+  - EC-20 → AC-3 · EC-21 → AC-1 · EC-22 → AC-13, AC-48 · EC-23 → AC-24 · EC-24 → AC-5 · EC-25 → AC-6 · EC-26 → AC-38
+  - AC-1..AC-25, AC-30..AC-49 and V-1..V-10 as listed above
+- **Spec coverage map, project context (revision-3 delta):**
+  - FR-008 → PC-AC-41 · FR-042 → PC-AC-39 · FR-043 → PC-AC-40, PC-AC-46 · FR-044 → PC-AC-40 · FR-045, FR-047, FR-052 → PC-AC-41 · FR-046 → PC-AC-43
+  - FR-048 → PC-AC-41, PC-AC-43 · FR-049 → PC-AC-44 · FR-050 → PC-AC-42 · FR-051 → PC-AC-45 · FR-053 → PC-AC-47
+  - NFR-008 → PC-AC-45, PC-V-6 · NFR-009 → PC-AC-43 · EC-16..EC-18 → PC-AC-40 · EC-19 → PC-AC-41 · EC-20 → PC-AC-45 · EC-21 → PC-AC-39, PC-AC-46 · SC-004 → PC-V-9, PC-AC-40
+
