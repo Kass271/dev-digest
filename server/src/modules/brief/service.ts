@@ -232,8 +232,14 @@ export class BriefService {
     const [intent, blast, smart, issue, context] = await Promise.all([
       this.deps.intent(workspaceId, prId),
       // A fact that cannot be computed is reported as missing, not as a failure.
-      this.deps.blast(workspaceId, prId).catch(() => null),
-      this.deps.smartDiff(workspaceId, prId).catch(() => null),
+      this.deps.blast(workspaceId, prId).catch(() => {
+        log.warn({ prId }, 'blast radius could not be computed');
+        return null;
+      }),
+      this.deps.smartDiff(workspaceId, prId).catch(() => {
+        log.warn({ prId }, 'smart diff could not be computed');
+        return null;
+      }),
       issueNumber === null ? null : this.fetchIssue(repo, issueNumber),
       this.deps.docs(workspaceId, repo).catch((): BriefProjectContext => {
         log.warn({ prId }, 'attached documents could not be read');

@@ -412,13 +412,14 @@ describe('prompt sizing (V-2)', () => {
     const prompt = await buildOnboardingMessages(bounded, 'acme/payments-api');
     const tokenizer = new TiktokenTokenizer();
     tokenizer.count('warm up'); // loading the BPE ranks is not part of the sizing
-    // Fastest of up to 3 runs: a loaded full-suite run must not fail the bound.
+    // CPU time of this worker, so that test files running in parallel don't count.
     let fastest = Infinity;
     for (let attempt = 0; attempt < 3 && fastest > 1_000; attempt += 1) {
-      const start = performance.now();
+      const started = process.cpuUsage();
       for (const section of prompt.sections) tokenizer.count(section.text);
       tokenizer.count(run(24_000));
-      fastest = Math.min(fastest, performance.now() - start);
+      const { user, system } = process.cpuUsage(started);
+      fastest = Math.min(fastest, (user + system) / 1_000);
     }
     expect(fastest).toBeLessThanOrEqual(1_000);
   });

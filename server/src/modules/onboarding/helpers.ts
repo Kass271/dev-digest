@@ -1,4 +1,5 @@
 import { ONBOARDING_LIMITS, type OnboardingComplexity } from '@devdigest/shared';
+import { cutChars } from '../../platform/cut-chars.js';
 import type { OnboardingNarrative } from './constants.js';
 
 /**
@@ -13,13 +14,6 @@ const STRIPPED_CONTROLS = /[\u0000-\u0008\u000b-\u001f]/g;
 const LINE_BREAK = /[\r\n\u000b\u000c\u0085\u2028\u2029]/;
 /** Other control characters: refused in a step, which the user copies into a shell. */
 const STEP_CONTROLS = /[\u0000-\u0008\u000e-\u001f\u007f]/;
-
-/** `slice(0, max)` that never leaves half of a surrogate pair (jsonb rejects one). */
-function cut(s: string, max: number): string {
-  const out = s.slice(0, max);
-  const last = out.charCodeAt(out.length - 1);
-  return last >= 0xd800 && last <= 0xdbff ? out.slice(0, -1) : out;
-}
 
 export function isSafePath(p: string): boolean {
   return p.length > 0 && p.length <= ONBOARDING_LIMITS.PATH_MAX_CHARS && !CONTROL_CHARS.test(p);
@@ -115,12 +109,12 @@ export interface BoundedInputs {
 
 export function boundInputs(raw: RawInputs): BoundedInputs {
   const limits = ONBOARDING_LIMITS;
-  const readme = raw.readme === null ? null : cut(raw.readme, limits.README_MAX_CHARS) || null;
+  const readme = raw.readme === null ? null : cutChars(raw.readme, limits.README_MAX_CHARS) || null;
   const manifests = limits.MANIFEST_ALLOWLIST.flatMap((name) => {
     const found = raw.manifests.find((m) => m.name === name);
-    return found ? [{ name: found.name, text: cut(found.text, limits.MANIFEST_MAX_CHARS) }] : [];
+    return found ? [{ name: found.name, text: cutChars(found.text, limits.MANIFEST_MAX_CHARS) }] : [];
   }).slice(0, limits.MAX_MANIFESTS);
-  const repoMap = cut(raw.repoMap, limits.REPO_MAP_MAX_CHARS);
+  const repoMap = cutChars(raw.repoMap, limits.REPO_MAP_MAX_CHARS);
   const readingPath = raw.readingPath.filter(isSafePath).join('\n');
   const criticalFiles = raw.criticalFiles.filter(isSafePath).join('\n');
 
@@ -247,7 +241,7 @@ export function groundSteps(
 // ---------- Model prose and tasks ----------
 
 export function clampProse(s: string, max: number): string {
-  return cut(s.replace(STRIPPED_CONTROLS, '').trim(), max);
+  return cutChars(s.replace(STRIPPED_CONTROLS, '').trim(), max);
 }
 
 /** A diagram is kept whole or not at all. */

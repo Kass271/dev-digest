@@ -4,20 +4,20 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
-import { Badge, Button, EmptyState, ErrorState, SelectInput, Skeleton } from "@devdigest/ui";
+import { Badge, EmptyState, ErrorState, SelectInput, Skeleton } from "@devdigest/ui";
 import type { SkillDetail } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
 import { useProjectAttachments, useProjectDocuments } from "@/lib/hooks/project-context";
-import { PROJECT_CONTEXT_LIMITS, fmt } from "@/lib/project-context";
 import { useActiveRepo } from "@/lib/repo-context";
 import { useToast } from "@/lib/toast";
 import { FilterInput } from "../FilterInput";
 import { PreviewDrawer } from "../PreviewDrawer";
-import { errorMessage, filterDocs, orderRows } from "../helpers";
+import { filterDocs, orderRows } from "../helpers";
 import type { ContextDraft } from "../useContextDraft";
-import { DRAG_MIME } from "./constants";
-import { DocumentRow, type RowReorder } from "./_components/DocumentRow";
+import { ContextFooter } from "./_components/ContextFooter";
+import { DocumentRow } from "./_components/DocumentRow";
 import { useContextSelection } from "./useContextSelection";
+import { useRowReorder } from "./useRowReorder";
 import { s } from "./styles";
 
 export function ContextTab({
@@ -45,9 +45,6 @@ export function ContextTab({
   const attachmentsQ = useProjectAttachments(repoId);
   const [filter, setFilter] = React.useState("");
   const [preview, setPreview] = React.useState<string | null>(null);
-  const [dragPath, setDragPath] = React.useState<string | null>(null);
-  /** The Move button just pressed, until its row has taken the focus back. */
-  const [pressed, setPressed] = React.useState<{ path: string; delta: -1 | 1 } | null>(null);
 
   const attachments = attachmentsQ.data;
   const docs = docsQ.data?.documents ?? [];
@@ -62,6 +59,9 @@ export function ContextTab({
     attachments,
   });
   const { saved, selected, shown, own, over, agentOver, saving, toggle, move, moveOnto } = selection;
+  // With rows hidden a move could swap with an invisible document.
+  const reorderDisabled = filter.trim() !== "";
+  const reorderFor = useRowReorder({ selected, disabled: reorderDisabled, move, moveOnto });
 
   if (repos.length === 0) {
     return reposLoaded ? <p style={s.hint}>{t("tab.noRepo")}</p> : <Skeleton height={44} />;
@@ -119,41 +119,6 @@ export function ContextTab({
 
   const rows = orderRows(docs, saved, selected);
   const visible = filterDocs(rows, filter);
-  // With rows hidden a move could swap with an invisible document.
-  const reorderDisabled = filter.trim() !== "";
-
-  const reorderFor = (path: string): RowReorder | undefined => {
-    const index = selected.indexOf(path);
-    if (index < 0) return undefined;
-    return {
-      index,
-      count: selected.length,
-      disabled: reorderDisabled,
-      dragging: dragPath === path,
-      refocus: pressed?.path === path ? pressed.delta : null,
-      onRefocused: () => setPressed(null),
-      onMove: (delta) => {
-        setPressed({ path, delta });
-        move(path, delta);
-      },
-      onDragStart: (e) => {
-        setDragPath(path);
-        e.dataTransfer?.setData(DRAG_MIME, path);
-      },
-      onDragOver: (e) => {
-        if (dragPath && !reorderDisabled) e.preventDefault();
-      },
-      onDrop: (e) => {
-        e.preventDefault();
-        // `dragPath` is only set by our own rows, so foreign drops are ignored.
-        if (dragPath && !reorderDisabled) moveOnto(dragPath, path);
-        setDragPath(null);
-      },
-      onDragEnd: () => setDragPath(null),
-    };
-  };
-  const max = fmt(PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL);
-  const saveError = selection.saveError ? errorMessage(selection.saveError, "errors.generic") : null;
   const previewDoc = docs.find((d) => d.path === preview);
 
   return (
@@ -209,44 +174,19 @@ export function ContextTab({
         </>
       )}
 
-      <div style={s.footer} data-testid="context-budget">
-        <span>{t("tab.total", { tokens: fmt(shown.tokens), chars: fmt(shown.chars), max })}</span>
-        {mode === "agent" && (
-          <>
-            <span>{t("tab.perCallNote")}</span>
-            <span>{t("tab.untrustedNote")}</span>
-          </>
-        )}
-      </div>
-      {(over || agentOver) && (
-        <div role="alert" style={s.warn}>
-          {shown.chars > PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL && <p>{t("tab.overLimit", { max })}</p>}
-          {own.unreadable && <p>{t("tab.tooLargeWarning")}</p>}
-          {agentOver && (
-            <p>
-              {t("errors.overBudget", {
-                agent_name: agentOver.name,
-                chars: fmt(agentOver.chars),
-                limit: max,
-              })}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div style={s.actions}>
-        <Button kind="primary" icon="Check" onClick={() => void submit()} disabled={!selection.canSave}>
-          {saving ? t("tab.saving") : t("tab.save")}
-        </Button>
-        <Button kind="ghost" onClick={selection.cancel} disabled={!selection.dirty || saving}>
-          {t("tab.cancel")}
-        </Button>
-      </div>
-      {saveError && (
-        <p role="alert" style={s.warn}>
-          {t(saveError.key, saveError.values)}
-        </p>
-      )}
+      <ContextFooter
+        mode={mode}
+        shown={shown}
+        unreadable={own.unreadable}
+        over={over}
+        agentOver={agentOver}
+        dirty={selection.dirty}
+        saving={saving}
+        canSave={selection.canSave}
+        saveError={selection.saveError}
+        onSave={() => void submit()}
+        onCancel={selection.cancel}
+      />
 
       {repoId && previewDoc && (
         <PreviewDrawer

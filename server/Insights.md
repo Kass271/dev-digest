@@ -419,3 +419,9 @@
 - **Where:** `server/test/intent.it.test.ts`
 - **Evidence:** `vitest run brief .it.test`: 144/145, the one failure was "(f2)"; `vitest run test/intent.it.test.ts` alone: 11/11. The intent and reviews modules were unchanged.
 - **Suggestion:** Rerun the file alone before debugging; if it recurs, find the load-sensitive wait in that case.
+
+### 2026-12-14 - The `intent.it` flake also hits case "(f)", not only "(f2)"
+- **Category:** Potential problem
+- **Where:** `server/test/intent.it.test.ts`
+- **Evidence:** `vitest run .it.test`: 109/110 with "(f)" failing; the file alone passed 11/11 three times and the full lane then passed 110/110. The run followed the switch to `classifyLlmFailure`, which these results do not implicate.
+- **Suggestion:** Treat both review-run cases as load-sensitive; capture the assertion message on the next failure.

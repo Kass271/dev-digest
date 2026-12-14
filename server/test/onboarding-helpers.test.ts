@@ -229,10 +229,12 @@ describe('grounding', () => {
     const excerpt = `"scripts":{${'"'.repeat(2000)}`;
     const sentTexts = ['a'.repeat(6000), 'a'.repeat(2000), 'a'.repeat(2000), 'a'.repeat(2000), excerpt];
     const steps = Array.from({ length: 8 }, () => `${'a'.repeat(199)}b`);
+    // CPU time of this worker, so that test files running in parallel don't count.
     const timed = (run: () => unknown) => {
-      const started = performance.now();
+      const started = process.cpuUsage();
       run();
-      return performance.now() - started;
+      const { user, system } = process.cpuUsage(started);
+      return (user + system) / 1_000;
     };
     expect(timed(() => groundSteps(steps, { sentTexts, scripts: [], targets: [] }))).toBeLessThan(50);
     expect(timed(() => extractDeclaredScripts(excerpt))).toBeLessThan(50);

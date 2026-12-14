@@ -49,8 +49,8 @@ export function RiskAreas({
                   <button
                     type="button"
                     style={s.toggle}
-                    aria-label={t("whyRisk")}
-                    title={t("whyRisk")}
+                    aria-label={t("whyRisk", { title: risk.title })}
+                    title={t("whyRisk", { title: risk.title })}
                     aria-expanded={open}
                     onClick={() => setExpanded(open ? null : i)}
                   >
@@ -61,7 +61,7 @@ export function RiskAreas({
                   <div style={s.detail}>
                     <p style={s.explanation}>{risk.explanation}</p>
                     <div style={s.refs}>
-                      {risk.file_refs.map((ref) => (
+                      {[...new Set(risk.file_refs)].map((ref) => (
                         <button key={ref} type="button" className="mono" style={s.refLink} onClick={() => openRef(ref)}>
                           {ref}
                         </button>

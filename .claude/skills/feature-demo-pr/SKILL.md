@@ -68,6 +68,20 @@ DEMO_FIXTURE=.claude/skills/feature-demo-pr/fixtures/<slug>.sql \
 .claude/skills/feature-demo-pr/scripts/to-media.sh out/<slug> docs/demos/<slug>
 ```
 
+**Setup step (run-time values).** A flow with `{PLACEHOLDER}` (upper case) in `path`, `value` or
+`contains` needs `<outDir>/vars.json`, written by a setup script; `record.mjs` fails on an unresolved
+one. Run the script inside `stack.sh`, before `record.mjs`, with the same `out/<slug>`. For
+`why-risk-brief`:
+
+```bash
+.claude/skills/feature-demo-pr/scripts/stack.sh bash -c '
+  node .claude/skills/feature-demo-pr/scripts/why-risk-brief-setup.mjs out/why-risk-brief &&
+  node .claude/skills/feature-demo-pr/scripts/record.mjs flows/why-risk-brief.flow.json out/why-risk-brief'
+```
+
+It adds and indexes the real GitHub repo, derives an intent with a real LLM and writes `{REPO}`, so it
+needs a GitHub token and LLM keys (§3) and can take several minutes.
+
 `stack.sh` boots an isolated, freshly seeded stack (Postgres :5441, API :3121, web :3120 — override with `DEMO_*_PORT`;
 never the dev DB), runs the given command with `BASE` set, and always tears it down.
 `to-media.sh` writes a **new version** on every run: `docs/demos/<slug>/v<N>/demo.mp4` and `demo.gif`,

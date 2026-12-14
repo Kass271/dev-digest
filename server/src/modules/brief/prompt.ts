@@ -8,10 +8,10 @@ import {
   type SmartDiffRole,
 } from '@devdigest/shared';
 import { wrapUntrusted, type PromptSectionInfo } from '@devdigest/reviewer-core';
+import { cutChars } from '../../platform/cut-chars.js';
 import { renderPrompt } from '../../platform/prompts.js';
 import { KIND_SUGGESTIONS, PROMPT_SECTIONS, SYSTEM_TEMPLATE } from './constants.js';
 import {
-  cutChars,
   isBlastMissing,
   missingInputs,
   orderDiffFiles,

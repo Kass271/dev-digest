@@ -19,6 +19,8 @@ export function useOnboardingTour(repoId: string) {
     queryKey: onboardingKeys.tour(repoId),
     queryFn: () => getOnboardingTour(repoId),
     enabled: !!repoId,
+    // The page renders the load error inline.
+    meta: { silentError: true },
     // Coming back to the page must see a generation that started meanwhile (FR-027).
     refetchOnMount: "always",
     refetchInterval: (q) => (q.state.data?.generating ? ONBOARDING_POLL_MS : false),

@@ -101,6 +101,15 @@ describe('paths and file refs', () => {
 });
 
 describe('grounding', () => {
+  it('lists a repeated file ref once and counts only ungrounded refs', () => {
+    const risks = groundRisks(
+      [risk('src/config.ts:12', './src/config.ts:12', 'src/config.ts', 'src/ghost.ts')],
+      groundingSet(PR_PATHS, BLAST),
+    );
+    expect(risks.risks).toEqual([risk('src/config.ts:12', 'src/config.ts')]);
+    expect([risks.droppedRisks, risks.droppedFileRefs]).toEqual([0, 1]);
+  });
+
   it('drops ungrounded refs, risks and focus items and counts them (AC-3)', () => {
     const set = groundingSet(PR_PATHS, BLAST);
     const risks = groundRisks(

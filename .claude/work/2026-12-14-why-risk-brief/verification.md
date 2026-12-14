@@ -47,9 +47,9 @@ not 60,000, and ignores numbers over 9 digits; issue fetch capped at 10 s.
 ## Test results
 | Command | Result |
 |---|---|
-| server typecheck; unit | pass; 48 files, 510 tests |
-| server integration | 144/145; `intent.it` (f2) passed alone, 11/11 |
-| client typecheck; vitest | pass; 98 files, 429 tests |
+| server typecheck; unit | pass; 48 files, 512 tests |
+| server integration | 110/110 on rerun; `intent.it` (f) failed once, passed alone |
+| client typecheck; vitest | pass; 104 files, 447 tests |
 | mcp vitest | 17 files, 210 tests |
 | `E2E_PG_PORT=5440 ./scripts/e2e.sh` (after fixes) | 8/8 flows |
 | `brief.ts` copies; applied migrations | identical; untouched |
@@ -66,3 +66,7 @@ not 60,000, and ignores numbers over 9 digits; issue fetch capped at 10 s.
 Found live and fixed after the checks above: a long path squeezed the Review focus reason
 into a one-word column (`ReviewFocus/styles.ts`). The V-rows marked manual above for V-1 and
 V-5 are covered by this table; V-7 was checked for the risk expander and a focus link only.
+
+## Self-review after the fixes
+Two `/pr-self-review` rounds over the whole PR: first 0 critical, 2 high, 19 medium; after
+`/pr-review-fix` PASS with 0 critical, 0 high, 7 medium.

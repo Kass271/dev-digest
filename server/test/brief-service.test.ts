@@ -229,6 +229,22 @@ describe('BriefService.generate', () => {
     expect((await thrown.generate()).brief!.missing_inputs).toContain('blast');
   });
 
+  it('warns without content when blast or smart diff fails', async () => {
+    const t = setup({
+      deps: {
+        blast: () => Promise.reject(new Error('SECRET_blast_detail')),
+        smartDiff: () => Promise.reject(new Error('SECRET_diff_detail')),
+      },
+    });
+    await t.generate();
+    const warns = t.records.filter((r) => r.level === 'warn');
+    expect(warns).toEqual([
+      { level: 'warn', obj: { prId: PR_ID }, msg: 'blast radius could not be computed' },
+      { level: 'warn', obj: { prId: PR_ID }, msg: 'smart diff could not be computed' },
+    ]);
+    expect(JSON.stringify(t.records)).not.toContain('SECRET_');
+  });
+
   it('refuses a concurrent generation and drops a result that outlived its slot (AC-10)', async () => {
     const t = setup();
     let release!: () => void;

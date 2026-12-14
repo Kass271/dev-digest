@@ -22,11 +22,10 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
   const { draft, onDraftChange, dirty } = useContextDraft(agent.id);
   const linksQ = useAgentSkills(agent.id);
   const skillsQ = useSkills();
-  // Skills whose documents the agent inherits; undefined while still loading.
+  // Skills whose documents the agent inherits; undefined until both have loaded,
+  // so a failed query never reads as "no linked skills".
   const effectiveSkillIds =
-    linksQ.isLoading || skillsQ.isLoading
-      ? undefined
-      : enabledLinkedSkillIds(linksQ.data ?? [], skillsQ.data ?? []);
+    linksQ.data && skillsQ.data ? enabledLinkedSkillIds(linksQ.data, skillsQ.data) : undefined;
 
   React.useEffect(() => {
     if (!dirty) return;

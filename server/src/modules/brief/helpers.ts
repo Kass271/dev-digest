@@ -5,6 +5,7 @@ import {
   type BriefInputKind,
 } from '@devdigest/shared';
 import type { BriefModelOutput } from './constants.js';
+import { cutChars } from '../../platform/cut-chars.js';
 
 /**
  * Pure rules of the PR brief: what is read from a patch and a description, which
@@ -79,7 +80,10 @@ function formatFileRef({ path, start, end }: FileRef): string {
   return end === undefined ? `${path}:${start}` : `${path}:${start}-${end}`;
 }
 
-/** Ungrounded refs are removed; a risk left with none is dropped. */
+/**
+ * Ungrounded refs are removed; a risk left with none is dropped. Repeated refs
+ * of one risk are listed once and are not counted as dropped.
+ */
 export function groundRisks(
   risks: BriefModelOutput['risks'],
   set: ReadonlySet<string>,
@@ -95,7 +99,7 @@ export function groundRisks(
       }
       return [formatFileRef({ ...ref, path })];
     });
-    return fileRefs.length > 0 ? [{ ...risk, file_refs: fileRefs }] : [];
+    return fileRefs.length > 0 ? [{ ...risk, file_refs: [...new Set(fileRefs)] }] : [];
   });
   return { risks: kept, droppedRisks: risks.length - kept.length, droppedFileRefs };
 }
@@ -176,13 +180,6 @@ export function snapLine(path: string, line: number, context: LineContext): numb
 }
 
 // ---------- Clamping ----------
-
-/** `slice(0, max)` that never leaves half of a surrogate pair (jsonb rejects one). */
-export function cutChars(s: string, max: number): string {
-  const out = s.slice(0, Math.max(0, max));
-  const last = out.charCodeAt(out.length - 1);
-  return last >= 0xd800 && last <= 0xdbff ? out.slice(0, -1) : out;
-}
 
 /** Trimmed, without NUL (jsonb rejects it), at most `max` chars including "…". */
 function clip(text: string, max: number): string {

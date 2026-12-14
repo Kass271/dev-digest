@@ -24,7 +24,14 @@ mkdirSync(outDir, { recursive: true });
 const vars = existsSync(join(outDir, "vars.json")) ? JSON.parse(readFileSync(join(outDir, "vars.json"), "utf8")) : {};
 for (const s of flow.steps)
   for (const k of ["path", "value", "contains"])
-    if (typeof s[k] === "string") s[k] = s[k].replace(/\{(\w+)\}/g, (m, n) => vars[n] ?? m);
+    if (typeof s[k] === "string")
+      s[k] = s[k].replace(/\{(\w+)\}/g, (m, n) => {
+        if (vars[n] !== undefined) return vars[n];
+        // Only UPPER_CASE names are placeholders; other braces are literal text.
+        if (/^[A-Z][A-Z0-9_]*$/.test(n))
+          throw new Error(`unresolved ${m} in "${k}": run the flow's setup script first (writes ${join(outDir, "vars.json")})`);
+        return m;
+      });
 
 const size = { width: 1440, height: 900 };
 const browser = await chromium.launch();

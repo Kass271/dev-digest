@@ -27,9 +27,10 @@ export function useDialogFocus(onClose?: () => void) {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
+      // A dialog opened inside this one is on top: its keys are not meant for us.
+      if (dialog.querySelector('[role="dialog"]')) return;
       if (e.key === "Escape") {
-        // A dialog opened inside this one is on top: Escape is not meant for us.
-        if (!dialog.querySelector('[role="dialog"]')) close.current?.();
+        close.current?.();
         return;
       }
       if (e.key !== "Tab") return;

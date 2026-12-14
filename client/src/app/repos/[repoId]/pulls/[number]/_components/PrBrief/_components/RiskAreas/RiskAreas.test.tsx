@@ -26,7 +26,7 @@ const risk: Risk = {
 describe("RiskAreas", () => {
   it("shows the title, first ref and a severity-coloured icon (AC-32)", () => {
     const { container } = wrap(<RiskAreas risks={[risk]} onOpen={() => {}} />);
-    expect(screen.getByRole("button", { name: /Auth surface touched/ })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: /^Auth surface touched/ })).toHaveTextContent(
       "src/middleware/ratelimit.ts:12-18",
     );
     expect(container.querySelector('li svg')).toHaveStyle({ color: "var(--crit)" });
@@ -35,7 +35,7 @@ describe("RiskAreas", () => {
 
   it("expands the explanation and all refs from a native button (AC-42)", () => {
     wrap(<RiskAreas risks={[risk]} onOpen={() => {}} />);
-    const toggle = screen.getByRole("button", { name: "Why this is a risk" });
+    const toggle = screen.getByRole("button", { name: "Why this is a risk: Auth surface touched" });
     expect(toggle.tagName).toBe("BUTTON"); // Enter activates a native button
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
@@ -47,11 +47,17 @@ describe("RiskAreas", () => {
   it("opens the file and line of the activated risk or ref (AC-43)", () => {
     const onOpen = vi.fn();
     wrap(<RiskAreas risks={[risk]} onOpen={onOpen} />);
-    fireEvent.click(screen.getByRole("button", { name: /Auth surface touched/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Auth surface touched/ }));
     expect(onOpen).toHaveBeenLastCalledWith("src/middleware/ratelimit.ts", 12);
-    fireEvent.click(screen.getByRole("button", { name: "Why this is a risk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Why this is a risk: Auth surface touched" }));
     fireEvent.click(screen.getByRole("button", { name: "src/config.ts" }));
     expect(onOpen).toHaveBeenLastCalledWith("src/config.ts", undefined);
+  });
+
+  it("renders a repeated ref once", () => {
+    wrap(<RiskAreas risks={[{ ...risk, file_refs: ["src/config.ts", "src/config.ts"] }]} onOpen={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Why this is a risk: Auth surface touched" }));
+    expect(screen.getAllByRole("button", { name: "src/config.ts" })).toHaveLength(1);
   });
 
   it("says so when there are no risks (AC-46)", () => {

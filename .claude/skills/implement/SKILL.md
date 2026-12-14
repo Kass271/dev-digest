@@ -70,16 +70,20 @@ Pass **paths, not text**. Each agent gets: `plan.md` + its task/phase IDs, `cont
 4. **Fix round.** One `implementer` in fix mode with all `implementer` rows (or one per module, in
    one message, when the rows split cleanly). Then **closure**: reviewers in re-review mode only if
    they had CRITICAL/HIGH rows (fix diff + Fix list); `plan-verifier` `Mode: closure` →
-   `reports/verify-2.md`. Update `scope.json` with the new `diff_hash` when reviewers re-reviewed.
+   `reports/verify-2.md`. Update `scope.json` with the new `diff_hash` only when **every** reviewer of
+   stage 2 has seen the fix diff; if one of them did not re-run, run it in re-review mode first or
+   leave the old `diff_hash` (then `/pr-self-review` reviews in full).
    At most two fix rounds; after that, stop and report what is still open.
 
 ## 4. Hand-over
 
-1. Optional `doc-writer` when the plan has doc tasks. If only `*.md` files changed since the last
-   `scope.json`, rewrite it (`route.py` → `reports/scope.json`) so `/pr-self-review` can still reuse
-   the review round. If anything else changed, leave it.
-   Then Write `.claude/work/<feature>/verification.md` (tracked, ≤ 60 lines): verifier verdict and
-   every non-PASS row, review findings with their final status, test command results.
+1. Optional `doc-writer` when the plan has doc tasks. Then Write
+   `.claude/work/<feature>/verification.md` (tracked, ≤ 60 lines): verifier verdict and every
+   non-PASS row, review findings with their final status, test command results.
+   Last, if the only changes since the last `scope.json` are documentation (`docs/**`, `**/Docs/**`,
+   `**/Specs/**`, `**/README.md`, `.claude/work/**`), rewrite it (`route.py` →
+   `reports/scope.json`) so `/pr-self-review` can still reuse the review round. If anything else
+   changed, including other `*.md` (agents, skills, prompts, `CLAUDE.md`, `AGENTS.md`), leave it.
 2. Tell the user, in ≤ 15 lines: status per stage, Spec coverage result (all PASS → they may set the
    spec `implemented`), open `wontfix` rows, and the next step: `/pr-self-review` (it reuses the
    review round when `diff_hash` still matches). Never commit, push or open a PR from this command.

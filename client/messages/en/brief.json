@@ -32,7 +32,7 @@
   },
   "stale": "This PR has new commits since the brief was generated.",
   "staleAction": "Regenerate",
-  "whyRisk": "Why this is a risk",
+  "whyRisk": "Why this is a risk: {title}",
   "openInDiff": "Open {file}:{line} in Files changed",
   "notInDiff": "File not in this PR's diff",
   "errors": {

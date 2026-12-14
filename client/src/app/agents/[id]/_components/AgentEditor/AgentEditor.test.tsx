@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { screen, cleanup, fireEvent } from "@testing-library/react";
 import type { Agent } from "@devdigest/shared";
-import { renderWithProviders, mockFetch } from "../../../../../test/render";
+import { renderWithProviders, mockFetch, reply } from "../../../../../test/render";
 import { RepoProvider } from "../../../../../lib/repo-context";
 
 // Mock the data hooks so the editor renders without a network/query client.
@@ -45,6 +45,7 @@ function serve({
   skillRows = [] as { skill_id: string; paths: string[] }[],
   skills = [] as { id: string; enabled: boolean }[],
   links = [] as { skill_id: string; order: number }[],
+  overrides = {} as Record<string, unknown>,
 } = {}) {
   const routes: Record<string, unknown> = {
     "GET /repos": repos,
@@ -63,7 +64,7 @@ function serve({
       skills: skillRows,
     };
   }
-  mockFetch(routes);
+  mockFetch({ ...routes, ...overrides });
 }
 
 function renderEditor(ui: React.ReactElement) {
@@ -169,5 +170,17 @@ describe("Agent Editor Context tab", () => {
     );
     expect(footer).toHaveTextContent("A large PR reviewed file by file pays this once per model call.");
     expect(footer).toHaveTextContent("Injected as an untrusted block (## Project context) into every run.");
+  });
+
+  it("keeps Save disabled when the linked skills cannot be loaded", async () => {
+    serve({
+      repos: [{ id: "r1", full_name: "acme/one" }],
+      documents: { r1: [doc("docs/a.md", 100)] },
+      overrides: { "GET /agents/ag1/skills": reply(500, { error: { code: "internal", message: "x" } }) },
+    });
+    const { qc } = renderEditor(<Tabbed />);
+    fireEvent.click(await box("docs/a.md"));
+    await vi.waitFor(() => expect(qc.getQueryCache().getAll().some((q) => q.state.status === "error")).toBe(true));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });
