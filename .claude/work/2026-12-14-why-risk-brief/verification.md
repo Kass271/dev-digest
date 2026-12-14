@@ -1,5 +1,5 @@
 # Verification: PR Why + Risk Brief, with Project Context revision 3
-Date 2026-12-14 · base 044f52b · tree uncommitted · tier full
+Date 2026-12-14 · base 044f52b · committed in e816d8f and 9af7e57 (PR #6) · tier full
 
 ## Verdict
 plan-verifier closure: **89/98 PASS, 0 PARTIAL, 0 MISSING, 9 UNVERIFIABLE**.
@@ -12,7 +12,7 @@ Full ledger: `reports/verify-2.md` (git-ignored).
 | V-2, PC-V-9 | demonstrations, manual |
 | V-5 | p95 of 20 GETs, manual |
 | V-7 | keyboard demonstration, manual |
-| V-8 | delivery: no commit or PR yet |
+| V-8 | delivery: not yet committed at verification time; delivered since in PR #6 |
 | S14 | docs written after the check (server and client READMEs) |
 | C10 | implementer command pipes are not recorded |
 | WC | real page load and model runs not done |
