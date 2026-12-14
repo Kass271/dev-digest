@@ -44,6 +44,8 @@ import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { OnboardingRepository } from '../modules/onboarding/repository.js';
 import { OnboardingService } from '../modules/onboarding/service.js';
 import { RepoService } from '../modules/repos/service.js';
+import { BriefRepository } from '../modules/brief/repository.js';
+import { BriefService } from '../modules/brief/service.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -101,6 +103,7 @@ export class Container {
   private _blast?: Pick<BlastService, 'forPull'>;
   private _projectContext?: ProjectContextService;
   private _onboarding?: OnboardingService;
+  private _brief?: BriefService;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -191,6 +194,37 @@ export class Container {
         pathKind: containedPathKind,
         rootNames: listContainedRootNames,
       },
+    }));
+  }
+
+  /**
+   * PR Why + Risk Brief. One instance per app, so the registry of running
+   * generations is shared by every request.
+   */
+  get brief(): BriefService {
+    if (this._brief) return this._brief;
+    const store = new BriefRepository(this.db);
+    return (this._brief = new BriefService({
+      store,
+      pulls: this.reviewRepo,
+      repo: (workspaceId, repoId) => store.findRepo(workspaceId, repoId),
+      intent: async (workspaceId, prId) => {
+        const { intent } = await this.intent.getForPull(workspaceId, prId);
+        return (
+          intent && {
+            intent: intent.intent,
+            in_scope: intent.in_scope,
+            out_of_scope: intent.out_of_scope,
+          }
+        );
+      },
+      blast: (workspaceId, prId) => this.blast.forPull(workspaceId, prId),
+      smartDiff: (workspaceId, prId) => this.smartDiff.forPull(workspaceId, prId),
+      github: () => this.github(),
+      docs: (workspaceId, repo) => this.projectContext.resolveForBrief(workspaceId, repo),
+      resolveModel: (workspaceId) => resolveFeatureModel(this, workspaceId, 'risk_brief'),
+      llm: (provider) => this.llm(provider),
+      countTokens: (text) => this.tokenizer.count(text),
     }));
   }
 

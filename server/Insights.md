@@ -401,3 +401,21 @@
 - **Where:** `server/src/modules/pulls/routes.ts` (PR detail vs PR list sync)
 - **Evidence:** reported by the brief spec analysis: `GET /pulls/:id` refreshes body, stats, files and commits from GitHub but not `pull_requests.head_sha`; only the list sync and polling write it.
 - **Suggestion:** anything that decides staleness by head SHA should also save it on the detail refresh.
+
+### 2026-12-14 - Follow-up: js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop"
+- **Update:** new evidence
+- **Evidence:** with slicing the count is linear but still about 11 µs/char on letter runs, so fitting sections to a token cap by repeated counts took 5.2 s until `modules/brief/prompt.ts` made proportional guesses (0.9 s); a wall-clock test that passed alone at 1.4 s took 3.5 s in a parallel vitest run.
+
+### 2026-12-14 - Follow-up: js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop"
+- **Update:** new evidence
+- **Evidence:** the wall-clock bound at `server/test/onboarding-service.test.ts:402` (V-2, 1 s, fastest of 3) failed with 2065 ms in `pnpm exec vitest run --changed main` at load average 16, and passed alone (15/15). Measure CPU time, as `test/brief-prompt.test.ts` does, or raise the bound.
+
+### 2026-12-14 - `intent.it.test.ts` "(f2)" can fail in the full integration lane and pass alone
+- **Category:** Potential problem
+- **Where:** `server/test/intent.it.test.ts`
+- **Evidence:** `vitest run brief .it.test`: 144/145, the one failure was "(f2)"; `vitest run test/intent.it.test.ts` alone: 11/11. The intent and reviews modules were unchanged.
+- **Suggestion:** Rerun the file alone before debugging; if it recurs, find the load-sensitive wait in that case.

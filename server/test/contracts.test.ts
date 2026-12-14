@@ -6,6 +6,9 @@ import {
   BlastRadius,
   Risks,
   PrHistory,
+  BRIEF_LIMITS,
+  PrBrief,
+  PrBriefResponse,
   SmartDiff,
   SmartDiffRole,
   SmartDiffResponse,
@@ -375,5 +378,79 @@ describe('Onboarding Tour contract', () => {
       index_changed: false,
     });
     expect(Buffer.byteLength(JSON.stringify(response))).toBeLessThanOrEqual(65_536);
+  });
+});
+
+describe('PR Why + Risk Brief contract', () => {
+  const L = BRIEF_LIMITS;
+  const text = (length: number) => 'x'.repeat(length);
+  const list = <T>(length: number, item: T) => Array.from({ length }, () => item);
+  const risk = {
+    kind: 'security',
+    title: text(L.RISK_TITLE_MAX_CHARS),
+    explanation: text(L.RISK_EXPLANATION_MAX_CHARS),
+    severity: 'high' as const,
+    file_refs: list(L.FILE_REFS_MAX, 'a.ts'),
+  };
+
+  const maxBrief = (): PrBrief => ({
+    intent: { intent: 'x', in_scope: ['a'], out_of_scope: ['b'] },
+    blast: { changed_symbols: [], downstream: [], summary: 's' },
+    risks: { risks: list(L.RISKS_MAX, risk) },
+    history: { history: [] },
+    summary: text(L.SUMMARY_MAX_CHARS),
+    review_focus: list(L.FOCUS_MAX, {
+      file: text(L.PATH_MAX_CHARS),
+      line: 1,
+      reason: text(L.FOCUS_REASON_MAX_CHARS),
+    }),
+    head_sha: 'a'.repeat(40),
+    generated_at: '2026-12-14T12:00:00.000Z',
+    provider: 'openrouter',
+    model: 'm',
+    tokens_in: L.INPUT_MAX_TOKENS,
+    tokens_out: L.OUTPUT_MAX_TOKENS,
+    cost_usd: 0.01,
+    missing_inputs: ['intent', 'blast', 'description', 'linked_issue', 'specs'],
+    inputs: {
+      input_tokens: L.INPUT_MAX_TOKENS,
+      files_total: 120,
+      files_stored: 100,
+      files_listed: 40,
+      linked_issue: 7,
+      specs: [{ path: 'docs/a.md', status: 'truncated', tokens: L.SPEC_MIN_TOKENS }],
+      dropped: { risks: 0, review_focus: 0, file_refs: 0 },
+    },
+  });
+
+  it('accepts a response with no intent, no blast and empty history; rejects it without summary', () => {
+    const brief = { ...maxBrief(), intent: null, blast: null, history: { history: [] } };
+    const response = { brief, stale: false, generating: false };
+    expect(PrBriefResponse.safeParse(response).success).toBe(true);
+    const { summary: _summary, ...rest } = brief;
+    expect(PrBriefResponse.safeParse({ ...response, brief: rest }).success).toBe(false);
+  });
+
+  it('accepts a brief with every list full and every text at its limit', () => {
+    expect(PrBrief.safeParse(maxBrief()).success).toBe(true);
+  });
+
+  it.each<[string, (brief: PrBrief) => void]>([
+    ['risk count', (b) => b.risks.risks.push(risk)],
+    ['file ref count', (b) => (b.risks.risks[0] = { ...risk, file_refs: list(L.FILE_REFS_MAX + 1, 'a.ts') })],
+    ['empty file refs', (b) => (b.risks.risks[0] = { ...risk, file_refs: [] })],
+    ['summary length', (b) => (b.summary += 'x')],
+    ['focus count', (b) => b.review_focus.push({ file: 'a', line: 1, reason: 'r' })],
+    ['focus reason length', (b) => (b.review_focus[0] = { file: 'a', line: 1, reason: text(L.FOCUS_REASON_MAX_CHARS + 1) })],
+    ['focus line', (b) => (b.review_focus[0] = { file: 'a', line: 0, reason: 'r' })],
+  ])('rejects an invalid %s', (_name, breakIt) => {
+    const brief = maxBrief();
+    breakIt(brief);
+    expect(PrBrief.safeParse(brief).success).toBe(false);
+  });
+
+  it('section caps sum to the input budget', () => {
+    const sum = Object.values(L.SECTION_TOKENS).reduce((a, b) => a + b, 0);
+    expect(sum).toBe(L.INPUT_MAX_TOKENS);
   });
 });

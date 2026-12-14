@@ -354,7 +354,7 @@ d('Project context (Testcontainers pg)', () => {
     // A W2 row against W1's repo, which the API cannot create.
     await pg.handle.db
       .insert(t.agentContextDocs)
-      .values({ workspaceId: w2, repoId, agentId: foreignAgent.id, path: 'docs/a.md' });
+      .values({ workspaceId: w2, repoId, agentId: foreignAgent.id, path: 'docs/a.md', position: 0 });
     expect(await usedBy()).toBe(before);
     expect((await attachments(repoId)).agents.map((r) => r.agent_id)).not.toContain(
       foreignAgent.id,
@@ -404,7 +404,7 @@ d('Project context (Testcontainers pg)', () => {
     // r2 has no clone, so its row is inserted directly.
     await pg.handle.db
       .insert(t.agentContextDocs)
-      .values({ workspaceId: w1, repoId: second!.id, agentId: kept.id, path: 'docs/a.md' });
+      .values({ workspaceId: w1, repoId: second!.id, agentId: kept.id, path: 'docs/a.md', position: 0 });
 
     for (const url of [`/agents/${agent.id}`, `/skills/${skill.id}`, `/repos/${second!.id}`]) {
       expect((await app.inject({ method: 'DELETE', url })).statusCode).toBe(200);
@@ -456,7 +456,7 @@ d('Project context (Testcontainers pg)', () => {
     }
     await pg.handle.db
       .insert(t.agentContextDocs)
-      .values({ workspaceId: w1, repoId: r2!.id, agentId: dOnly.id, path: 'docs/a.md' });
+      .values({ workspaceId: w1, repoId: r2!.id, agentId: dOnly.id, path: 'docs/a.md', position: 0 });
 
     const docs = (await get(repoId, 'documents')).json().documents;
     expect(docs.find((doc: { path: string }) => doc.path === 'docs/a.md').used_by_agents).toBe(3);

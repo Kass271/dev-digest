@@ -13,6 +13,7 @@ import type {
   IssueMeta,
   RepoFile,
 } from '@devdigest/shared';
+import { linkedIssueNumber } from '../../platform/linked-issue.js';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 import { isSafeRepoPath, toRepoFile } from './contents.js';
 
@@ -125,12 +126,12 @@ export class OctokitGitHubClient implements GitHubClient {
     );
   }
 
-  /** linked issue via regex on PR body (#123 / closes #123). */
+  /** The issue the PR body refers to; undefined when there is none or it cannot be read. */
   private async resolveLinkedIssue(repo: RepoRef, body: string): Promise<IssueMeta | undefined> {
-    const m = body.match(/(?:closes|fixes|resolves)?\s*#(\d+)/i);
-    if (!m?.[1]) return undefined;
+    const n = linkedIssueNumber(body);
+    if (n === null) return undefined;
     try {
-      return await this.getIssue(repo, Number(m[1]));
+      return await this.getIssue(repo, n);
     } catch {
       return undefined;
     }

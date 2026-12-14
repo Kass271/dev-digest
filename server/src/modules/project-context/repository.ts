@@ -1,11 +1,11 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 
 /**
  * Project-context repository — the attachment tables plus read-only lookups of
  * the repo, agent, skill and skill links they refer to. Every query filters by
- * `workspace_id`. No path ordering here: the service sorts in JS.
+ * `workspace_id`. Attachment rows come back in the user's order (`position`).
  */
 export class ProjectContextRepository {
   constructor(private db: Db) {}
@@ -44,14 +44,19 @@ export class ProjectContextRepository {
     repoId: string,
   ): Promise<{ targetId: string; path: string }[]> {
     return this.db
-      .select({ targetId: t.agentContextDocs.agentId, path: t.agentContextDocs.path })
+      .select({
+        targetId: t.agentContextDocs.agentId,
+        path: t.agentContextDocs.path,
+        position: t.agentContextDocs.position,
+      })
       .from(t.agentContextDocs)
       .where(
         and(
           eq(t.agentContextDocs.workspaceId, workspaceId),
           eq(t.agentContextDocs.repoId, repoId),
         ),
-      );
+      )
+      .orderBy(asc(t.agentContextDocs.agentId), asc(t.agentContextDocs.position));
   }
 
   async skillAttachments(
@@ -59,14 +64,19 @@ export class ProjectContextRepository {
     repoId: string,
   ): Promise<{ targetId: string; path: string }[]> {
     return this.db
-      .select({ targetId: t.skillContextDocs.skillId, path: t.skillContextDocs.path })
+      .select({
+        targetId: t.skillContextDocs.skillId,
+        path: t.skillContextDocs.path,
+        position: t.skillContextDocs.position,
+      })
       .from(t.skillContextDocs)
       .where(
         and(
           eq(t.skillContextDocs.workspaceId, workspaceId),
           eq(t.skillContextDocs.repoId, repoId),
         ),
-      );
+      )
+      .orderBy(asc(t.skillContextDocs.skillId), asc(t.skillContextDocs.position));
   }
 
   async agentAttachmentsForAgent(
@@ -75,7 +85,11 @@ export class ProjectContextRepository {
     agentId: string,
   ): Promise<{ targetId: string; path: string }[]> {
     return this.db
-      .select({ targetId: t.agentContextDocs.agentId, path: t.agentContextDocs.path })
+      .select({
+        targetId: t.agentContextDocs.agentId,
+        path: t.agentContextDocs.path,
+        position: t.agentContextDocs.position,
+      })
       .from(t.agentContextDocs)
       .where(
         and(
@@ -83,10 +97,39 @@ export class ProjectContextRepository {
           eq(t.agentContextDocs.repoId, repoId),
           eq(t.agentContextDocs.agentId, agentId),
         ),
-      );
+      )
+      .orderBy(asc(t.agentContextDocs.agentId), asc(t.agentContextDocs.position));
   }
 
-  /** Enabled skills linked to workspace agents. */
+  async listAgents(workspaceId: string): Promise<{ id: string; name: string }[]> {
+    return this.db
+      .select({ id: t.agents.id, name: t.agents.name })
+      .from(t.agents)
+      .where(eq(t.agents.workspaceId, workspaceId));
+  }
+
+  /** Skills with at least one attachment in the repository, enabled or not. */
+  async skillsWithAttachments(
+    workspaceId: string,
+    repoId: string,
+  ): Promise<{ id: string; name: string }[]> {
+    return this.db
+      .selectDistinct({ id: t.skills.id, name: t.skills.name })
+      .from(t.skillContextDocs)
+      .innerJoin(
+        t.skills,
+        and(eq(t.skills.id, t.skillContextDocs.skillId), eq(t.skills.workspaceId, workspaceId)),
+      )
+      .where(
+        and(
+          eq(t.skillContextDocs.workspaceId, workspaceId),
+          eq(t.skillContextDocs.repoId, repoId),
+        ),
+      )
+      .orderBy(asc(t.skills.name), asc(t.skills.id));
+  }
+
+  /** Enabled skills linked to workspace agents, each agent's in its skill order. */
   async effectiveLinks(
     workspaceId: string,
   ): Promise<{ agentId: string; agentName: string; skillId: string; skillName: string }[]> {
@@ -109,7 +152,8 @@ export class ProjectContextRepository {
           eq(t.skills.workspaceId, workspaceId),
           eq(t.skills.enabled, true),
         ),
-      );
+      )
+      .orderBy(asc(t.agents.name), asc(t.agents.id), asc(t.agentSkills.order));
   }
 
   async replaceAgentAttachments(
@@ -138,7 +182,9 @@ export class ProjectContextRepository {
       if (paths.length === 0) return;
       await tx
         .insert(t.agentContextDocs)
-        .values(paths.map((path) => ({ workspaceId, repoId, agentId, path })));
+        .values(
+          paths.map((path, position) => ({ workspaceId, repoId, agentId, path, position })),
+        );
     });
   }
 
@@ -168,7 +214,9 @@ export class ProjectContextRepository {
       if (paths.length === 0) return;
       await tx
         .insert(t.skillContextDocs)
-        .values(paths.map((path) => ({ workspaceId, repoId, skillId, path })));
+        .values(
+          paths.map((path, position) => ({ workspaceId, repoId, skillId, path, position })),
+        );
     });
   }
 }

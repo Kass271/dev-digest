@@ -223,3 +223,160 @@ describe("ContextTab", () => {
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 });
+
+const SKILL_SAVE = "PUT /repos/r1/context/attachments/skills/sk1";
+const ORDER_HINT =
+  "Order matters — documents appear in the ## Project context block in this order. Drag or use the arrows to reorder; tick to attach.";
+
+function SkillHarness() {
+  const { draft, onDraftChange } = useContextDraft("sk1");
+  return <ContextTab mode="skill" targetId="sk1" draft={draft} onDraftChange={onDraftChange} />;
+}
+
+function setupSkill(paths: string[]) {
+  let current = paths;
+  const row = () => ({ skill_id: "sk1", paths: current, missing_paths: [], chars: 0 });
+  const fetch = mockFetch({
+    "GET /repos": [{ id: "r1", full_name: "acme/api" }],
+    [DOCS]: { commit_sha: "abc1234", truncated: false, documents: paths.map((p) => doc(p)) },
+    [ATTACHMENTS]: () => ({ commit_sha: "abc1234", agents: [], skills: [row()] }),
+    [SKILL_SAVE]: (c: FetchCall) => {
+      current = (c.body as { paths: string[] }).paths;
+      return row();
+    },
+  });
+  renderWithProviders(
+    <RepoProvider>
+      <SkillHarness />
+    </RepoProvider>,
+  );
+  return fetch;
+}
+
+const order = () => screen.getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"));
+const rowOf = (path: string) => box(path).closest("li")!;
+const button = (name: string) => screen.getByRole("button", { name });
+const cancelBtn = () => button("Cancel");
+
+function drag(from: string, to: string) {
+  const data = new Map<string, string>();
+  const dataTransfer = {
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type) ?? "",
+  };
+  fireEvent.dragStart(rowOf(from), { dataTransfer });
+  fireEvent.dragOver(rowOf(to), { dataTransfer });
+  fireEvent.drop(rowOf(to), { dataTransfer });
+  fireEvent.dragEnd(rowOf(from), { dataTransfer });
+}
+
+describe("ContextTab document order", () => {
+  it("reorders by drag, cancels, appends on check, saves in order and blocks while filtered (PC-AC-41)", async () => {
+    const { calls } = setup({
+      documents: [doc("docs/a.md"), doc("docs/b.md"), doc("docs/c.md")],
+      attached: ["docs/a.md", "docs/b.md"],
+    });
+    await ready();
+    expect(order()).toEqual(["docs/a.md", "docs/b.md", "docs/c.md"]);
+    expect(screen.getAllByTitle("Drag to reorder")).toHaveLength(2);
+    expect(rowOf("docs/c.md")).not.toHaveAttribute("draggable");
+
+    drag("docs/b.md", "docs/a.md");
+    expect(order()).toEqual(["docs/b.md", "docs/a.md", "docs/c.md"]);
+    expect(saveBtn()).toBeEnabled();
+    expect(cancelBtn()).toBeEnabled();
+    fireEvent.click(cancelBtn());
+    expect(order()).toEqual(["docs/a.md", "docs/b.md", "docs/c.md"]);
+    expect(saveBtn()).toBeDisabled();
+
+    drag("docs/b.md", "docs/a.md");
+    fireEvent.click(box("docs/c.md"));
+    fireEvent.click(saveBtn());
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        paths: ["docs/b.md", "docs/a.md", "docs/c.md"],
+      }),
+    );
+    await screen.findByText("Project context saved");
+
+    fireEvent.click(box("docs/b.md"));
+    fireEvent.click(box("docs/b.md"));
+    expect(order()).toEqual(["docs/a.md", "docs/c.md", "docs/b.md"]);
+
+    expect(screen.queryByText("Clear the filter to reorder.")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter documents" }), { target: { value: "a" } });
+    expect(screen.getByText("Clear the filter to reorder.")).toBeInTheDocument();
+    expect(rowOf("docs/a.md")).toHaveAttribute("draggable", "false");
+    expect(screen.getByTitle("Drag to reorder")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Move docs/a.md up")).toBeDisabled();
+    expect(button("Move docs/a.md down")).toBeDisabled();
+  });
+
+  it("keeps the focus on the pressed Move button (PC-AC-43)", async () => {
+    const { calls } = setupSkill(["docs/x.md", "docs/y.md", "docs/z.md"]);
+    await screen.findByRole("checkbox", { name: "docs/x.md" });
+    expect(button("Move docs/x.md up")).toBeDisabled();
+    expect(button("Move docs/z.md down")).toBeDisabled();
+
+    const up = button("Move docs/z.md up");
+    up.focus();
+    fireEvent.click(up);
+    expect(order()).toEqual(["docs/x.md", "docs/z.md", "docs/y.md"]);
+    expect(button("Move docs/z.md up")).toHaveFocus();
+    expect(button("Move docs/x.md up")).toBeDisabled();
+    expect(button("Move docs/y.md down")).toBeDisabled();
+
+    saveBtn().focus();
+    expect(saveBtn()).toHaveFocus();
+    fireEvent.click(saveBtn());
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        paths: ["docs/x.md", "docs/z.md", "docs/y.md"],
+      }),
+    );
+  });
+
+  it("restores the focus when the row itself moves, and at an end uses the other button", async () => {
+    setupSkill(["docs/x.md", "docs/y.md", "docs/z.md"]);
+    await screen.findByRole("checkbox", { name: "docs/x.md" });
+    const down = button("Move docs/x.md down");
+    down.focus();
+    fireEvent.click(down);
+    expect(button("Move docs/x.md down")).toHaveFocus();
+    fireEvent.click(button("Move docs/x.md down"));
+    expect(order()).toEqual(["docs/y.md", "docs/z.md", "docs/x.md"]);
+    expect(button("Move docs/x.md up")).toHaveFocus();
+  });
+
+  it("states that order matters, with the skill note on the Skill tab only (PC-AC-44)", async () => {
+    setup();
+    await ready();
+    expect(screen.getByText(ORDER_HINT)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/path order/i);
+    expect(screen.queryByText(/after their own/)).toBeNull();
+
+    cleanup();
+    setupSkill(["docs/a.md"]);
+    await ready();
+    expect(screen.getByText(ORDER_HINT)).toBeInTheDocument();
+    expect(
+      screen.getByText("Agents get these documents after their own, in the order of their skills."),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/path order/i);
+  });
+
+  it("shows a search icon in the filter of both tabs (PC-AC-47)", async () => {
+    const icon = () =>
+      screen.getByRole("textbox", { name: "Filter documents" }).parentElement!.querySelector("svg");
+    setup();
+    await ready();
+    expect(icon()).not.toBeNull();
+
+    cleanup();
+    setupSkill(["docs/a.md", "docs/spec.md"]);
+    await ready();
+    expect(icon()).not.toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter documents" }), { target: { value: "spec" } });
+    expect(order()).toEqual(["docs/spec.md"]);
+  });
+});

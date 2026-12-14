@@ -36,6 +36,7 @@ flowchart TD
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  PR -->|"Overview PR Brief: GET · POST /pulls/:id/brief"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /skills/:id/versions"| API
   CONV -->|"GET · POST /repos/:id/conventions(/extract)<br/>PATCH · DELETE /conventions/:id · POST /conventions/:id/accept"| API
@@ -48,6 +49,21 @@ flowchart TD
 
 `/onboarding` is the add-repository form; the Onboarding Tour is the separate,
 per-repository route above, linked from the sidebar's WORKSPACE group.
+
+The Overview tab of a PR starts with **PR Brief**
+(`pulls/[number]/_components/PrBrief`, data via `src/lib/hooks/brief.ts`).
+Nothing is generated until the user clicks "Generate brief"; a stored brief shows
+on load and can be regenerated. It shows the summary (inside the verdict banner
+when a review exists), risk areas, review focus and the missing inputs, with the
+Intent and Blast radius panels side by side; without a brief those two panels
+stay visible.
+
+A risk or focus item opens `?tab=diff&file=<path>&line=<n>`: Files changed
+expands and marks that file, and scrolls to the new-side line when it is in the
+diff (otherwise to the file). `line` is optional and must be a positive integer;
+an unknown `file` targets nothing, and switching tabs by hand drops both
+parameters. An item whose file is not in the PR's diff does not navigate; it
+shows "File not in this PR's diff".
 
 Both editors open the Context tab with `?tab=context`. It is one shared component
 (`src/components/project-context/ContextTab`); the editor owns the unsaved

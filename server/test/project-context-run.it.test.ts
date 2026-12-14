@@ -180,7 +180,7 @@ d('Project context in review runs (Testcontainers pg)', () => {
   const attach = (repoId: string, agentId: string, paths: string[]) =>
     pg.handle.db
       .insert(t.agentContextDocs)
-      .values(paths.map((path) => ({ workspaceId, repoId, agentId, path })));
+      .values(paths.map((path, position) => ({ workspaceId, repoId, agentId, path, position })));
 
   async function review(app: App, prId: string, agentId: string) {
     const res = await app.inject({
@@ -236,7 +236,13 @@ d('Project context in review runs (Testcontainers pg)', () => {
         [rubric, 'docs/c.md'],
         [rubric, 'docs/a.md'],
         [disabled, 'docs/d.md'],
-      ].map(([skillId, path]) => ({ workspaceId, repoId, skillId: skillId!, path: path! })),
+      ].map(([skillId, path], position) => ({
+        workspaceId,
+        repoId,
+        skillId: skillId!,
+        path: path!,
+        position,
+      })),
     );
 
     const { status, trace } = await review(app, await addPr(repoId), agentId);

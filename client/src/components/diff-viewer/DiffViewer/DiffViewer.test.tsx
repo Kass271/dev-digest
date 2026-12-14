@@ -67,3 +67,13 @@ describe("DiffViewer annotations", () => {
     expect(screen.getByText("added two")).toBeInTheDocument();
   });
 });
+
+describe("DiffViewer target", () => {
+  it("marks only the targeted file and line", () => {
+    const other = { ...FILE, path: "src/b.ts" } as PrFile;
+    const { container } = renderViewer({ files: [FILE, other], target: { path: "src/a.ts", line: 2 } });
+    const current = container.querySelectorAll("[aria-current]");
+    expect([...current].map((el) => el.getAttribute("aria-current"))).toEqual(["true", "location"]);
+    expect(current[1]).toHaveTextContent("added two");
+  });
+});

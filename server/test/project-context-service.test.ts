@@ -32,6 +32,12 @@ function setup(opts: Setup = {}) {
     skillAttachments: async () => rows(skills),
     agentAttachmentsForAgent: async (_ws, _repo, id) =>
       rows(agents).filter((r) => r.targetId === id),
+    listAgents: async () =>
+      [...new Set([...agents.keys(), ...(opts.links ?? []).map((l) => l.agentId)])].map((id) => ({
+        id,
+        name: id,
+      })),
+    skillsWithAttachments: async () => [...skills.keys()].map((id) => ({ id, name: id })),
     effectiveLinks: async () =>
       (opts.links ?? []).map((l) => ({ ...l, agentName: l.agentId, skillName: l.skillId })),
     replaceAgentAttachments: vi.fn(async (_ws, _repo, id, paths) => {
@@ -148,7 +154,7 @@ describe('ProjectContextService attachments', () => {
       agents: [
         {
           agent_id: 'A',
-          paths: ['docs/a.md', 'docs/gone.md'],
+          paths: ['docs/gone.md', 'docs/a.md'],
           missing_paths: ['docs/gone.md'],
           effective_chars: 2000,
           effective_count: 2,
@@ -255,7 +261,7 @@ describe('ProjectContextService.resolveForRun', () => {
     skills: { S: ['docs/a.md', 'docs/b.md'], T: ['docs/huge.md'] },
   };
 
-  it('returns readable documents in path order and skips missing ones', async () => {
+  it('returns readable documents in effective order and skips missing ones', async () => {
     const { service } = setup(attached);
     const result = await service.resolveForRun(WS, repo, 'A', [{ id: 'S', name: 'rubric' }]);
     expect(result.commitSha).toBe('a1b2c3d4');
@@ -273,8 +279,8 @@ describe('ProjectContextService.resolveForRun', () => {
       commitSha: null,
       docs: [],
       skipped: [
-        { path: 'docs/a.md', reason: 'not_cloned' },
         { path: 'docs/gone.md', reason: 'not_cloned' },
+        { path: 'docs/a.md', reason: 'not_cloned' },
       ],
     });
   });
@@ -282,6 +288,40 @@ describe('ProjectContextService.resolveForRun', () => {
   it('is empty when nothing is attached', async () => {
     const { service } = setup();
     expect(await service.resolveForRun(WS, repo, 'A', [])).toEqual({
+      commitSha: null,
+      docs: [],
+      skipped: [],
+    });
+  });
+});
+
+describe('ProjectContextService.resolveForBrief', () => {
+  const repo = { id: REPO, owner: 'o', name: 'n', clonePath: '/clone' };
+  const attached = {
+    agents: { A: ['docs/b.md', 'docs/gone.md'] },
+    skills: { S: ['docs/a.md'], U: ['docs/huge.md', 'docs/b.md'] },
+    links: [{ agentId: 'A', skillId: 'S' }],
+  };
+
+  it('reads every attached document once, in brief order, and skips unreadable ones', async () => {
+    const { service } = setup(attached);
+    const result = await service.resolveForBrief(WS, repo);
+    expect(result.commitSha).toBe('a1b2c3d4');
+    expect(result.docs.map((doc) => doc.path)).toEqual(['docs/b.md', 'docs/a.md']);
+    expect(result.skipped).toEqual([
+      { path: 'docs/gone.md', reason: 'missing' },
+      { path: 'docs/huge.md', reason: 'missing' },
+    ]);
+  });
+
+  it('has no documents without a clone, and is empty when nothing is attached', async () => {
+    const noClone = await setup(attached).service.resolveForBrief(WS, {
+      ...repo,
+      clonePath: null,
+    });
+    expect(noClone.docs).toEqual([]);
+    expect(noClone.skipped.map((s) => s.reason)).toEqual(Array(4).fill('not_cloned'));
+    expect(await setup().service.resolveForBrief(WS, repo)).toEqual({
       commitSha: null,
       docs: [],
       skipped: [],

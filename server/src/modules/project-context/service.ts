@@ -18,6 +18,7 @@ import {
 } from '../../platform/errors.js';
 import { CHAR_CACHE_MAX_ENTRIES, READ_CONCURRENCY } from './constants.js';
 import {
+  briefDocumentOrder,
   comparePaths,
   effectiveContexts,
   isMarkdownPath,
@@ -54,6 +55,13 @@ export interface RunProjectContext {
   skipped: ProjectContextTrace['skipped'];
 }
 
+export interface BriefProjectContext {
+  /** null = the repository has no clone, or nothing is attached. */
+  commitSha: string | null;
+  docs: { path: string; text: string }[];
+  skipped: ProjectContextTrace['skipped'];
+}
+
 interface Clone {
   clonePath: string;
   ref: RepoRef;
@@ -61,7 +69,7 @@ interface Clone {
   tracked: string[];
 }
 
-/** Attachments of one repository, grouped by target. */
+/** Attachments of one repository, grouped by target, each in attachment order. */
 interface Attachments {
   agentOwn: Map<string, string[]>;
   skillOwn: Map<string, string[]>;
@@ -201,9 +209,9 @@ export class ProjectContextService {
   }
 
   /**
-   * The documents one review run sends: the agent's own attachments plus those
-   * of `effectiveSkills`, in path order. A document that cannot be read is
-   * reported in `skipped`, never thrown.
+   * The documents one review run sends, in effective order: the agent's own
+   * attachments, then those of `effectiveSkills` in that order. A document that
+   * cannot be read is reported in `skipped`, never thrown.
    */
   async resolveForRun(
     workspaceId: string,
@@ -221,29 +229,32 @@ export class ProjectContextService {
     const docs = effective.get(agentId);
     if (!docs) return { commitSha: null, docs: [], skipped: [] };
 
-    const entries = [...docs].sort(([a], [b]) => comparePaths(a, b));
-    const clone = await this.openClone(repo);
-    if (!clone) {
-      return {
-        commitSha: null,
-        docs: [],
-        skipped: entries.map(([path]) => ({ path, reason: 'not_cloned' as const })),
-      };
-    }
-
-    // The SHA is read before the files.
-    const result: RunProjectContext = {
-      commitSha: await this.deps.git.currentHead(clone.ref),
-      docs: [],
-      skipped: [],
+    const read = await this.readAttached(repo, [...docs.keys()]);
+    return {
+      ...read,
+      docs: read.docs.map((doc) => ({ ...doc, ...docs.get(doc.path)! })),
     };
-    const tracked = new Set(clone.tracked);
-    for (const [path, origin] of entries) {
-      const text = tracked.has(path) ? await this.deps.read(clone.clonePath, path) : null;
-      if (text === null) result.skipped.push({ path, reason: 'missing' });
-      else result.docs.push({ path, text, ...origin });
-    }
-    return result;
+  }
+
+  /**
+   * Every document attached in the repository, to any agent or skill, in the
+   * order a brief uses (`briefDocumentOrder`). Never throws for a document that
+   * cannot be read.
+   */
+  async resolveForBrief(workspaceId: string, repo: ContextRepo): Promise<BriefProjectContext> {
+    const [attachments, agents, skills] = await Promise.all([
+      this.attachments(workspaceId, repo.id),
+      this.deps.repo.listAgents(workspaceId),
+      this.deps.repo.skillsWithAttachments(workspaceId, repo.id),
+    ]);
+    const paths = briefDocumentOrder(
+      agents,
+      effectiveContexts(attachments),
+      skills.map((s) => ({ ...s, paths: attachments.skillOwn.get(s.id) ?? [] })),
+      new Set(attachments.links.map((l) => l.skillId)),
+    );
+    if (paths.length === 0) return { commitSha: null, docs: [], skipped: [] };
+    return this.readAttached(repo, paths);
   }
 
   // ---- internals ----------------------------------------------------------
@@ -278,6 +289,32 @@ export class ProjectContextService {
     const clone = await this.openClone(repo);
     if (!clone) throw new ConflictError('repo_not_cloned', 'Repository has no clone');
     return clone;
+  }
+
+  /** Reads attached documents in the given order; only tracked Markdown is opened. */
+  private async readAttached(repo: ContextRepo, paths: string[]): Promise<BriefProjectContext> {
+    const clone = await this.openClone(repo);
+    if (!clone) {
+      return {
+        commitSha: null,
+        docs: [],
+        skipped: paths.map((path) => ({ path, reason: 'not_cloned' as const })),
+      };
+    }
+
+    // The SHA is read before the files.
+    const result: BriefProjectContext = {
+      commitSha: await this.deps.git.currentHead(clone.ref),
+      docs: [],
+      skipped: [],
+    };
+    const tracked = new Set(clone.tracked);
+    for (const path of paths) {
+      const text = tracked.has(path) ? await this.deps.read(clone.clonePath, path) : null;
+      if (text === null) result.skipped.push({ path, reason: 'missing' });
+      else result.docs.push({ path, text });
+    }
+    return result;
   }
 
   private async sizes(clone: Clone, paths: string[]): Promise<Map<string, number | null>> {
@@ -418,7 +455,6 @@ function groupByTarget(rows: { targetId: string; path: string }[]): Map<string, 
     if (paths) paths.push(path);
     else grouped.set(targetId, [path]);
   }
-  for (const paths of grouped.values()) paths.sort(comparePaths);
   return grouped;
 }
 

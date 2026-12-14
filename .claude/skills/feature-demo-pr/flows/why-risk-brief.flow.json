@@ -1,0 +1,353 @@
+{
+ "name": "PR Why + Risk Brief, with user-ordered project context",
+ "spec": [
+  "docs/specs/2026-12-14-pr-why-risk-brief.md",
+  "docs/specs/2026-12-13-project-context.md"
+ ],
+ "steps": [
+  {
+   "do": "goto",
+   "path": "/agents"
+  },
+  {
+   "do": "click",
+   "text": "General Reviewer"
+  },
+  {
+   "do": "click",
+   "text": "Context",
+   "exact": true
+  },
+  {
+   "do": "select",
+   "label": "Repository",
+   "value": "{REPO}"
+  },
+  {
+   "do": "waitText",
+   "text": "server/Specs/run-cost.md",
+   "timeout": 60000
+  },
+  {
+   "do": "caption",
+   "text": "1 · Attach specs to a reviewer: client spec first, then server spec"
+  },
+  {
+   "do": "scrollTo",
+   "role": "checkbox",
+   "name": "client/Specs/run-cost.md",
+   "exact": true
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "client/Specs/run-cost.md",
+   "exact": true
+  },
+  {
+   "do": "click",
+   "role": "checkbox",
+   "name": "server/Specs/run-cost.md",
+   "exact": true
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "fill",
+   "label": "Filter documents",
+   "value": "run-cost"
+  },
+  {
+   "do": "caption",
+   "text": "Search by path; reordering is off while the list is filtered"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "fill",
+   "label": "Filter documents",
+   "value": ""
+  },
+  {
+   "do": "caption",
+   "text": "2 · Drag the server spec above the client spec: the order is yours, not the path order"
+  },
+  {
+   "do": "pause",
+   "ms": 1200
+  },
+  {
+   "do": "drag",
+   "nth": 1,
+   "to": {
+    "nth": 0,
+    "title": "Drag to reorder"
+   },
+   "title": "Drag to reorder"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Save",
+   "exact": true
+  },
+  {
+   "do": "waitText",
+   "text": "Project context saved"
+  },
+  {
+   "do": "pause",
+   "ms": 1000
+  },
+  {
+   "do": "goto",
+   "path": "/settings/models"
+  },
+  {
+   "do": "waitText",
+   "text": "Risk Brief"
+  },
+  {
+   "do": "scrollTo",
+   "text": "Risk Brief"
+  },
+  {
+   "do": "caption",
+   "text": "3 · The brief's model comes from Settings → Risk Brief (here an OpenRouter model)"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "goto",
+   "path": "/repos/{REPO}/pulls/1"
+  },
+  {
+   "do": "waitText",
+   "role": "button",
+   "name": "Generate brief",
+   "timeout": 60000
+  },
+  {
+   "do": "caption",
+   "text": "4 · A real PR (#1, 90 files). No brief yet: nothing is generated until you ask"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Generate brief"
+  },
+  {
+   "do": "caption",
+   "text": "Exactly one model call over precomputed facts, under 8,000 input tokens, no diff code"
+  },
+  {
+   "do": "waitText",
+   "text": "Review focus — read these first",
+   "timeout": 180000
+  },
+  {
+   "do": "caption",
+   "text": "5 · Summary, with Intent and Blast radius side by side"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "scrollTo",
+   "text": "Risk areas",
+   "nth": 0
+  },
+  {
+   "do": "caption",
+   "text": "Risk areas: colour = severity, each with a real file from the PR"
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Why this is a risk"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "scrollTo",
+   "role": "link",
+   "regex": true,
+   "name": "^Open .+:\\d{2,} in Files changed$"
+  },
+  {
+   "do": "caption",
+   "text": "6 · Review focus: file:line and why, in reading order. Click one"
+  },
+  {
+   "do": "pause",
+   "ms": 4000
+  },
+  {
+   "do": "click",
+   "role": "link",
+   "regex": true,
+   "name": "^Open .+:\\d{2,} in Files changed$"
+  },
+  {
+   "do": "waitUrl",
+   "contains": "tab=diff"
+  },
+  {
+   "do": "caption",
+   "text": "Files changed opens on that file, scrolled to the line"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "goto",
+   "path": "/repos/{REPO}/pulls/1"
+  },
+  {
+   "do": "waitText",
+   "text": "Review focus — read these first"
+  },
+  {
+   "do": "caption",
+   "text": "7 · Reload: the stored brief is there at once, no new model call"
+  },
+  {
+   "do": "pause",
+   "ms": 3000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Regenerate brief"
+  },
+  {
+   "do": "caption",
+   "text": "The refresh button generates it again"
+  },
+  {
+   "do": "pause",
+   "ms": 10000
+  },
+  {
+   "do": "goto",
+   "path": "/repos/{REPO}/pulls/5"
+  },
+  {
+   "do": "waitText",
+   "text": "5d897c3|No findings yet|Open a PR|Run Review",
+   "regex": true
+  },
+  {
+   "do": "pause",
+   "ms": 2500
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Run Review"
+  },
+  {
+   "do": "pause",
+   "ms": 1500
+  },
+  {
+   "do": "click",
+   "text": "General Reviewer",
+   "exact": true
+  },
+  {
+   "do": "caption",
+   "text": "8 · Do reviews follow the same order? Run the reviewer on a small PR (#5)"
+  },
+  {
+   "do": "waitText",
+   "regex": true,
+   "text": "^\\$\\d+\\.\\d{2,3}$",
+   "timeout": 300000
+  },
+  {
+   "do": "click",
+   "role": "button",
+   "name": "Open run trace & logs"
+  },
+  {
+   "do": "waitText",
+   "text": "Specs read",
+   "within": "dialog"
+  },
+  {
+   "do": "scrollTo",
+   "text": "Specs read",
+   "within": "dialog"
+  },
+  {
+   "do": "caption",
+   "text": "Trace → Specs read: server spec first, then client spec, as dragged"
+  },
+  {
+   "do": "pause",
+   "ms": 5000
+  },
+  {
+   "do": "evidence",
+   "title": "9 · Built through the SDD pipeline",
+   "subtitle": "Real lines from repository files, read at record time.",
+   "items": [
+    {
+     "file": "docs/specs/2026-12-14-pr-why-risk-brief.md",
+     "label": "spec (spec-creator)",
+     "match": "^(status|revision):|^# ",
+     "max": 4
+    },
+    {
+     "file": ".claude/work/2026-12-14-why-risk-brief/plan.md",
+     "label": "plan (implementation-planner)",
+     "match": "^# Development Plan|^Execution mode|^### S(1|8|13) ",
+     "max": 5
+    },
+    {
+     "file": ".claude/work/2026-12-14-why-risk-brief/cross-model-review.md",
+     "label": "cross-model review",
+     "match": "Reviewer:|^\\*\\*Verdict",
+     "max": 2
+    },
+    {
+     "file": ".claude/work/2026-12-14-why-risk-brief/verification.md",
+     "label": "plan-verifier report",
+     "match": "^plan-verifier closure|^\\| V-1 `|^\\| server |^\\| client typecheck",
+     "max": 6
+    }
+   ]
+  },
+  {
+   "do": "caption",
+   "text": "The model gets ready facts, not diff code: the call stays small and predictable whatever the PR size"
+  },
+  {
+   "do": "pause",
+   "ms": 8000
+  }
+ ]
+}

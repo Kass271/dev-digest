@@ -111,6 +111,31 @@ describe("TraceBody — project context", () => {
     expect(screen.queryByText("Project Context Attached Specs")).not.toBeInTheDocument();
   });
 
+  it("keeps the stored document order in Specs read and the attached specs (PC-AC-42)", () => {
+    const paths = ["docs/z.md", "docs/a.md"];
+    renderBody({
+      ...withSpecs,
+      specs_read: paths,
+      project_context: {
+        commit_sha: "abcdef1234567890",
+        budget_chars: 60_000,
+        included: paths.map((path) => ({
+          path,
+          chars: 4,
+          tokens: 1,
+          via_agent: true,
+          via_skills: [],
+          sent_text: "body",
+        })),
+        skipped: [],
+      },
+    });
+    const shown = () => screen.getAllByText(/^docs\/[za]\.md$/).map((el) => el.textContent);
+    expect(shown()).toEqual(paths); // "Specs read"
+    fireEvent.click(screen.getByText("Prompt assembly"));
+    expect(shown()).toEqual([...paths, ...paths]); // plus the attached specs rows
+  });
+
   it("replaces the specs prompt block with the attached specs section", () => {
     renderBody({
       ...withSpecs,

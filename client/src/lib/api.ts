@@ -12,6 +12,7 @@ import type {
   SmartDiffResponse,
   BlastResponse,
   OnboardingTourResponse,
+  PrBriefResponse,
   Skill,
   SkillDetail,
   SkillSource,
@@ -164,3 +165,10 @@ export const getOnboardingTour = (repoId: string) =>
 /** Generate the tour with the LLM (slow: up to ~2 min). 409 `repo_not_indexed` / `onboarding_in_progress`. */
 export const generateOnboardingTour = (repoId: string) =>
   api.post<OnboardingTourResponse>(`/repos/${repoId}/onboarding/generate`);
+
+/* ---- PR Why + Risk Brief — used by hooks/brief.ts ---- */
+
+/** Stored brief of a PR (`brief: null` until generated), plus the stale / generating flags. */
+export const getBrief = (prId: string) => api.get<PrBriefResponse>(`/pulls/${prId}/brief`);
+/** Generate the brief with one LLM call (slow: up to ~2 min). 409 `brief_in_progress` / `brief_no_files`. */
+export const generateBrief = (prId: string) => api.post<PrBriefResponse>(`/pulls/${prId}/brief`);

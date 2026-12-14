@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  briefDocumentOrder,
   comparePaths,
   effectiveContexts,
   isMarkdownPath,
@@ -78,5 +79,55 @@ describe('project-context helpers', () => {
       ['huge.md', null],
     ]);
     expect(sizeOf(['a.md', 'huge.md', 'gone.md'], chars)).toEqual({ chars: 10, count: 1 });
+  });
+});
+
+describe('briefDocumentOrder', () => {
+  const skills = [
+    { id: 'U', name: 'unused', paths: ['docs/z.md', 'docs/b.md'] },
+    { id: 'S', name: 'rubric', paths: ['Specs/a.md', 'docs/c.md'] },
+  ];
+  const links = [{ agentId: 'A', skillId: 'S', skillName: 'rubric' }];
+  const order = (agentOwn: Map<string, string[]>, agents: { id: string; name: string }[]) =>
+    briefDocumentOrder(
+      agents,
+      effectiveContexts({
+        agentOwn,
+        skillOwn: new Map(skills.map((s) => [s.id, s.paths])),
+        links,
+      }),
+      skills,
+      new Set(links.map((l) => l.skillId)),
+    );
+
+  it('takes own, then linked skills, then unreached skills (brief AC-22)', () => {
+    expect(order(new Map([['A', ['docs/b.md']]]), [{ id: 'A', name: 'a' }])).toEqual([
+      'docs/b.md',
+      'Specs/a.md',
+      'docs/c.md',
+      'docs/z.md',
+    ]);
+  });
+
+  it('orders agents by name then id, and a path keeps its first position', () => {
+    const agentOwn = new Map([
+      ['1', ['docs/last.md', 'docs/c.md']],
+      ['3', ['docs/third.md']],
+      ['2', ['docs/second.md', 'docs/last.md']],
+    ]);
+    const agents = [
+      { id: '1', name: 'zed' },
+      { id: '3', name: 'abe' },
+      { id: '2', name: 'abe' },
+    ];
+    expect(order(agentOwn, agents)).toEqual([
+      'docs/second.md',
+      'docs/last.md',
+      'docs/third.md',
+      'docs/c.md',
+      // S is linked to agent A only, which is not listed here; it counts as reached.
+      'docs/z.md',
+      'docs/b.md',
+    ]);
   });
 });

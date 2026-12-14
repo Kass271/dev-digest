@@ -20,6 +20,12 @@ const flow = JSON.parse(readFileSync(at(flowPath), "utf8"));
 const outDir = at(outArg);
 mkdirSync(outDir, { recursive: true });
 
+// Values the setup step only knows at run time (e.g. a repo id), written to <outDir>/vars.json.
+const vars = existsSync(join(outDir, "vars.json")) ? JSON.parse(readFileSync(join(outDir, "vars.json"), "utf8")) : {};
+for (const s of flow.steps)
+  for (const k of ["path", "value", "contains"])
+    if (typeof s[k] === "string") s[k] = s[k].replace(/\{(\w+)\}/g, (m, n) => vars[n] ?? m);
+
 const size = { width: 1440, height: 900 };
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: size, recordVideo: { dir: outDir, size } });
@@ -50,6 +56,7 @@ function locate(s) {
   else if (s.label) l = root.getByLabel(s.label, { exact: s.exact });
   else if (s.placeholder) l = root.getByPlaceholder(s.placeholder, { exact: s.exact });
   else if (s.testId) l = root.getByTestId(s.testId);
+  else if (s.title) l = root.getByTitle(s.title, { exact: s.exact });
   else l = root.getByText(s.regex ? new RegExp(s.text) : s.text, { exact: s.exact });
   return s.nth !== undefined ? l.nth(s.nth) : l.first();
 }
@@ -96,6 +103,7 @@ for (const [i, s] of flow.steps.entries()) {
     else if (s.do === "click") await locate(s).first().click();
     else if (s.do === "waitText") await locate(s).first().waitFor({ state: "visible", timeout: s.timeout });
     else if (s.do === "waitUrl") await page.waitForURL((u) => u.href.includes(s.contains), { timeout: s.timeout });
+    else if (s.do === "drag") await locate(s).dragTo(locate(s.to));
     else if (s.do === "press") await page.keyboard.press(s.key);
     else if (s.do === "scrollTo") await locate(s).scrollIntoViewIfNeeded();
     else if (s.do === "back") await page.goBack();

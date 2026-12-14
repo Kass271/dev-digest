@@ -45,12 +45,12 @@ function run(save: unknown = {}) {
 }
 
 describe("useContextSelection", () => {
-  it("drafts a sorted selection and drops the draft when it matches the saved one", () => {
+  it("appends to the selection and drops the draft when it matches the saved one", () => {
     const { result } = run();
     expect(result.current.selected).toEqual(["docs/b.md"]);
     expect(result.current.canSave).toBe(false);
     act(() => result.current.toggle("docs/a.md"));
-    expect(result.current.draft.paths).toEqual(["docs/a.md", "docs/b.md"]);
+    expect(result.current.draft.paths).toEqual(["docs/b.md", "docs/a.md"]);
     expect(result.current.canSave).toBe(true);
     act(() => result.current.toggle("docs/a.md"));
     expect(result.current.draft.paths).toBeNull();
@@ -69,7 +69,7 @@ describe("useContextSelection", () => {
     const { result, calls } = run({ agent_id: "ag1", paths: [], missing_paths: [], effective_chars: 0, effective_count: 0 });
     act(() => result.current.toggle("docs/a.md"));
     await act(async () => expect(await result.current.submit()).toBe(true));
-    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ paths: ["docs/a.md", "docs/b.md"] });
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ paths: ["docs/b.md", "docs/a.md"] });
     expect(result.current.draft.paths).toBeNull();
   });
 
@@ -78,6 +78,6 @@ describe("useContextSelection", () => {
     act(() => result.current.toggle("docs/a.md"));
     await act(async () => expect(await result.current.submit()).toBe(false));
     await waitFor(() => expect(result.current.saveError).toBeTruthy());
-    expect(result.current.draft.paths).toEqual(["docs/a.md", "docs/b.md"]);
+    expect(result.current.draft.paths).toEqual(["docs/b.md", "docs/a.md"]);
   });
 });

@@ -114,6 +114,13 @@ describe("ProjectContextView", () => {
     expect(screen.getByText('No documents match "zzz".')).toBeInTheDocument();
   });
 
+  it("shows a search icon in the filter (PC-AC-47)", async () => {
+    setup();
+    await screen.findByText("Body text");
+    const filter = screen.getByRole("textbox", { name: "Filter documents" });
+    expect(filter.parentElement!.querySelector("svg")).not.toBeNull();
+  });
+
   it("uses focusable native controls (AC-30)", async () => {
     setup();
     await screen.findByText("Body text");

@@ -4,9 +4,10 @@
 
 import React from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Button, EmptyState, ErrorState, Skeleton, TextInput } from "@devdigest/ui";
+import { Button, EmptyState, ErrorState, Skeleton } from "@devdigest/ui";
 import type { ProjectDocument } from "@devdigest/shared";
 import { DocText } from "@/components/project-context/DocText";
+import { FilterInput } from "@/components/project-context/FilterInput";
 import { errorMessage, filterDocs } from "@/components/project-context/helpers";
 import { ApiError } from "@/lib/api";
 import { useProjectDocument, useProjectDocuments } from "@/lib/hooks/project-context";
@@ -72,7 +73,7 @@ export function ProjectContextView({ repoId, repoName }: { repoId: string; repoN
             {reindexLabel}
           </Button>
         </div>
-        <TextInput
+        <FilterInput
           aria-label={t("filter.label")}
           placeholder={t("filter.placeholder")}
           value={filter}

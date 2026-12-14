@@ -37,6 +37,7 @@ Step types understood by `scripts/record.mjs`:
 | `click` | one of `text`, `role`+`name`, `label`; optional `exact` | click the element |
 | `waitText` | `text` or `regex`; optional `timeout` (ms) | wait until visible |
 | `waitUrl` | `contains` | wait for URL |
+| `drag` | locator fields, `to` (locator) | drag one element onto another |
 | `press` | `key` | keyboard key (e.g. `Escape`) |
 | `scrollTo` | same locator fields as `click` | scroll the element into view without clicking it |
 | `back` | — | browser Back (e.g. return to a list; there is no back link on the PR page) |

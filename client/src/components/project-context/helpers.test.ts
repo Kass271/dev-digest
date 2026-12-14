@@ -2,7 +2,17 @@ import { describe, it, expect } from "vitest";
 import type { ProjectDocument } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
 import { fmt } from "@/lib/project-context";
-import { agentEffective, errorMessage, filterDocs, orderRows, overLimit, selectionSize } from "./helpers";
+import {
+  agentEffective,
+  errorMessage,
+  filterDocs,
+  moveBy,
+  movePath,
+  orderRows,
+  overLimit,
+  samePathOrder,
+  selectionSize,
+} from "./helpers";
 
 const doc = (path: string, chars: number | null = 100): ProjectDocument => ({
   path,
@@ -17,14 +27,31 @@ describe("project-context helpers", () => {
     expect(filterDocs(docs, "spec").map((d) => d.path)).toEqual(["docs/Spec-A.md", "SPEC.md"]);
   });
 
-  it("orders attached rows first, then by path, and keeps missing paths", () => {
-    const rows = orderRows([doc("b.md"), doc("a.md"), doc("c.md")], ["c.md", "gone.md"], []);
+  it("orders checked rows first in selection order, then by path, and keeps missing paths", () => {
+    const rows = orderRows([doc("b.md"), doc("a.md"), doc("c.md")], ["gone.md", "b.md"], ["c.md", "gone.md"]);
     expect(rows.map((r) => [r.path, r.doc != null])).toEqual([
       ["c.md", true],
       ["gone.md", false],
       ["a.md", true],
       ["b.md", true],
     ]);
+  });
+
+  it("moves a path to a position, ignoring unknown paths and the ends", () => {
+    const order = ["a.md", "b.md", "c.md"];
+    expect(movePath(order, "c.md", 0)).toEqual(["c.md", "a.md", "b.md"]);
+    expect(movePath(order, "a.md", 2)).toEqual(["b.md", "c.md", "a.md"]);
+    expect(movePath(order, "gone.md", 0)).toEqual(order);
+    expect(movePath(order, "a.md", -1)).toEqual(order);
+    expect(moveBy(order, "c.md", -1)).toEqual(["a.md", "c.md", "b.md"]);
+    expect(moveBy(order, "c.md", 1)).toEqual(order);
+    expect(moveBy(order, "a.md", -1)).toEqual(order);
+  });
+
+  it("treats a different order as a different selection", () => {
+    expect(samePathOrder(["a.md", "b.md"], ["a.md", "b.md"])).toBe(true);
+    expect(samePathOrder(["a.md", "b.md"], ["b.md", "a.md"])).toBe(false);
+    expect(samePathOrder(["a.md"], ["a.md", "b.md"])).toBe(false);
   });
 
   it("sums current documents only and flags unreadable ones (AC-10)", () => {

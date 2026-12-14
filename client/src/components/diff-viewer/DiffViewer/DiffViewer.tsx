@@ -10,17 +10,20 @@ import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
 import type { DiffAnnotation } from "../annotations";
 import { s } from "../styles";
-import { FileCard } from "../FileCard";
+import { FileCard, type DiffTarget } from "../FileCard";
 
 export function DiffViewer({
   files,
   commenting,
   annotations,
+  target,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
   /** Optional per-line annotations (bar + rendered slot under the line). */
   annotations?: DiffAnnotation[];
+  /** File / line to open, mark and scroll to. An unknown path targets nothing. */
+  target?: DiffTarget;
 }) {
   const t = useTranslations("shell");
   if (!files || files.length === 0) {
@@ -29,7 +32,7 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f, i) => (
-        <FileCard key={i} file={f} commenting={commenting} annotations={annotations} />
+        <FileCard key={i} file={f} commenting={commenting} annotations={annotations} target={target} />
       ))}
     </div>
   );

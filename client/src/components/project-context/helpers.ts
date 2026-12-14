@@ -19,18 +19,30 @@ export interface ContextRow {
   doc: ProjectDocument | null;
 }
 
-/** Attached (saved) rows first, then by path; paths with no document get their own row. */
+/** Checked rows first, in selection order, then the others by path; a selected
+    or saved path with no document gets its own row. */
 export function orderRows(
   docs: readonly ProjectDocument[],
   saved: readonly string[],
   selected: readonly string[],
 ): ContextRow[] {
   const byPath = new Map(docs.map((d) => [d.path, d]));
-  const attached = new Set(saved);
-  const paths = new Set([...byPath.keys(), ...saved, ...selected]);
-  return [...paths]
-    .sort((a, b) => Number(attached.has(b)) - Number(attached.has(a)) || comparePaths(a, b))
-    .map((path) => ({ path, doc: byPath.get(path) ?? null }));
+  const checked = new Set(selected);
+  const rest = [...new Set([...byPath.keys(), ...saved])].filter((p) => !checked.has(p)).sort(comparePaths);
+  return [...selected, ...rest].map((path) => ({ path, doc: byPath.get(path) ?? null }));
+}
+
+/** Move `path` to position `toIndex`; no-op for an unknown path or an index out of range. */
+export function movePath(order: readonly string[], path: string, toIndex: number): string[] {
+  if (!order.includes(path) || toIndex < 0 || toIndex >= order.length) return [...order];
+  const next = order.filter((p) => p !== path);
+  next.splice(toIndex, 0, path);
+  return next;
+}
+
+/** Move `path` one step up (-1) or down (+1); no-op at the ends. */
+export function moveBy(order: readonly string[], path: string, delta: -1 | 1): string[] {
+  return movePath(order, path, order.indexOf(path) + delta);
 }
 
 export interface SelectionSize {
@@ -77,9 +89,9 @@ export function overLimit(chars: number, hasUnreadable: boolean): boolean {
   return chars > PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL || hasUnreadable;
 }
 
-export function samePaths(a: readonly string[], b: readonly string[]): boolean {
-  const set = new Set(a);
-  return set.size === new Set(b).size && b.every((p) => set.has(p));
+/** Same paths in the same order. */
+export function samePathOrder(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((p, i) => p === b[i]);
 }
 
 export interface ErrorMessage {

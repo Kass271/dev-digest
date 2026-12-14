@@ -1,1 +1,1 @@
-export { DocumentRow } from "./DocumentRow";
+export { DocumentRow, type RowReorder } from "./DocumentRow";

@@ -1,10 +1,5 @@
-import type { FindingRecord, PrFile, ReviewRecord, SmartDiff, SmartDiffRole } from "@devdigest/shared";
+import type { FindingRecord, PrFile, SmartDiff, SmartDiffRole } from "@devdigest/shared";
 import { SEVERITY_ORDER } from "../../constants";
-
-/** Newest `kind === "review"` record (API returns newest first) — same rule as the server. */
-export function latestReview(reviews: ReviewRecord[] | undefined): ReviewRecord | undefined {
-  return reviews?.find((r) => r.kind === "review");
-}
 
 /** Most severe first; stable for equal severities. */
 export function sortBySeverity(findings: FindingRecord[]): FindingRecord[] {

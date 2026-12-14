@@ -167,3 +167,9 @@
 - **Where:** `client/src/components/project-context/helpers.ts:80-83`
 - **Evidence:** reported by the Project Context spec revision: the unsaved-change check compares the attached paths as sets.
 - **Suggestion:** compare as ordered lists once the user can reorder, or a pure reorder cannot be saved.
+
+### 2026-12-14 - Brief spec AC-38 calls an 84-line file "collapsed by default", but the diff viewer expands it
+- **Category:** Contradiction
+- **Where:** `docs/specs/2026-12-14-pr-why-risk-brief.md` (AC-38), `client/src/components/diff-viewer/constants.ts` (`AUTO_EXPAND_MAX_LINES = 200`)
+- **Evidence:** a DiffTab test with the AC-38 data (84 added lines) failed its "collapsed without a target" control: the card was open; with 284 lines it passes.
+- **Suggestion:** specreator should change AC-38 to more than 200 changed lines; tests of the forced expansion must use such a file or they prove nothing.

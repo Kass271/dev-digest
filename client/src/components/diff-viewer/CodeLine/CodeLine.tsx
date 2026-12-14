@@ -17,6 +17,7 @@ export function CodeLine({
   commenting,
   annotations,
   below,
+  highlighted,
 }: {
   ln: Line;
   path: string;
@@ -26,9 +27,15 @@ export function CodeLine({
   annotations?: DiffAnnotation[];
   /** Annotations rendered under this line. */
   below?: DiffAnnotation[];
+  /** The navigation target line: highlighted and scrolled into view. */
+  highlighted?: boolean;
 }) {
   const [hover, setHover] = React.useState(false);
   const [composing, setComposing] = React.useState(false);
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView?.({ block: "center" });
+  }, [highlighted]);
 
   if (ln.kind === "hunk") {
     return (
@@ -49,7 +56,11 @@ export function CodeLine({
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={{ ...lineRowFor(ln.kind), position: "relative" }}>
+      <div
+        ref={rowRef}
+        style={{ ...lineRowFor(ln.kind), position: "relative", ...(highlighted ? s.targetLine : undefined) }}
+        aria-current={highlighted ? "location" : undefined}
+      >
         {bar && <span aria-hidden title={bar.label} data-testid="diff-line-bar" style={severityBar(bar.color)} />}
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (

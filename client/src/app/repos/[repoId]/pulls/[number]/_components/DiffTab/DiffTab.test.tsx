@@ -54,10 +54,10 @@ const finding = (over: Partial<FindingRecord>): FindingRecord => ({
 const review = (id: string, kind: "review" | "summary", findings: FindingRecord[]): ReviewRecord =>
   ({ id, pr_id: "p1", agent_id: null, run_id: null, kind, verdict: null, summary: null, score: null, model: null, created_at: "", findings }) as ReviewRecord;
 
-function renderTab() {
+function renderTab(props: Partial<React.ComponentProps<typeof DiffTab>> = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-      <DiffTab prId="p1" filesCount={FILES.length} files={FILES} canComment repoFullName="o/r" headSha="abc" />
+      <DiffTab prId="p1" filesCount={FILES.length} files={FILES} canComment repoFullName="o/r" headSha="abc" {...props} />
     </NextIntlClientProvider>,
   );
 }
@@ -136,5 +136,79 @@ describe("DiffTab", () => {
     // The toggle must not claim "Smart order" while the flat list is shown.
     expect(screen.getByRole("button", { name: "Original order" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Smart order" })).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+describe("DiffTab navigation target", () => {
+  // jsdom has no scrollIntoView. `scrolled` records (element, options).
+  const scrolled: { el: Element; block: unknown }[] = [];
+  beforeEach(() => {
+    scrolled.length = 0;
+    Element.prototype.scrollIntoView = function (this: Element, opts?: boolean | ScrollIntoViewOptions) {
+      scrolled.push({ el: this, block: (opts as ScrollIntoViewOptions).block });
+    };
+  });
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  // 284 added lines: collapsed by default (over AUTO_EXPAND_MAX_LINES = 200).
+  const BIG = {
+    path: "src/middleware/ratelimit.ts",
+    additions: 284,
+    deletions: 0,
+    patch: ["@@ -0,0 +1,284 @@", ...Array.from({ length: 284 }, (_, i) => `+row ${i + 1}`)].join("\n"),
+  } as unknown as PrFile;
+  const files = [mk("src/a.ts"), BIG];
+  const card = () => screen.getByText(BIG.path).closest("[aria-current]");
+
+  it("is collapsed without a target (control)", () => {
+    renderTab({ files });
+    expect(screen.queryByText("row 1")).toBeNull();
+    expect(scrolled).toHaveLength(0);
+  });
+
+  it("expands, marks and scrolls the target file, again after a remount (AC-38)", () => {
+    const view = renderTab({ files, target: { path: BIG.path } });
+    expect(screen.getByText("row 1")).toBeInTheDocument();
+    expect(card()).toHaveAttribute("aria-current", "true");
+    expect(scrolled).toEqual([{ el: card(), block: "start" }]);
+    view.unmount();
+    scrolled.length = 0;
+    renderTab({ files, target: { path: BIG.path } });
+    expect(scrolled).toEqual([{ el: card(), block: "start" }]);
+  });
+
+  it("scrolls and highlights the target line, not the card (AC-39)", () => {
+    renderTab({ files, target: { path: BIG.path, line: 46 } });
+    const row = screen.getByText("row 46").parentElement!;
+    expect(row).toHaveAttribute("aria-current", "location");
+    expect(scrolled).toEqual([{ el: row, block: "center" }]);
+  });
+
+  it("targets only the file when the line is not rendered (EC-18)", () => {
+    renderTab({ files, target: { path: BIG.path, line: 400 } });
+    expect(scrolled).toEqual([{ el: card(), block: "start" }]);
+  });
+
+  it("opens a card that becomes the target after mount, also in smart order", () => {
+    smart = { data: { groups: [{ role: "core", files: [sf(BIG.path)] }], split_suggestion: SMART().split_suggestion } };
+    const tree = (target?: { path: string }) => (
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+        <DiffTab prId="p1" filesCount={1} files={[BIG]} target={target} />
+      </NextIntlClientProvider>
+    );
+    const view = render(tree());
+    expect(screen.queryByText("row 1")).toBeNull();
+    view.rerender(tree({ path: BIG.path }));
+    expect(screen.getByText("row 1")).toBeInTheDocument();
+    expect(scrolled.at(-1)).toEqual({ el: card(), block: "start" });
+  });
+
+  it("an unknown file targets nothing (AC-49)", () => {
+    renderTab({ files, target: { path: "src/nope.ts", line: 3 } });
+    expect(screen.getByText("src/a.ts")).toBeInTheDocument();
+    expect(card()).toBeNull();
+    expect(scrolled).toHaveLength(0);
   });
 });

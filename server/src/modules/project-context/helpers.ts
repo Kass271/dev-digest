@@ -3,7 +3,7 @@ import { SOURCE_LABELS } from './constants.js';
 
 /**
  * Pure rules of the project-context module: path syntax, source labels, the
- * effective (agent + skills) document set and its size. No I/O.
+ * effective (agent + skills) document set, its order and its size. No I/O.
  */
 
 /** The one path order of this feature (UTF-16 code units, never locale or SQL). */
@@ -92,6 +92,34 @@ export function usedByCounts(
     for (const path of docs.keys()) counts.set(path, (counts.get(path) ?? 0) + 1);
   }
   return counts;
+}
+
+/** Code-unit order of names, then ids. */
+function byNameThenId(a: { id: string; name: string }, b: { id: string; name: string }): number {
+  return comparePaths(a.name, b.name) || comparePaths(a.id, b.id);
+}
+
+/**
+ * The order of attached documents for a brief: each workspace agent's effective
+ * documents (agents by name, then id), then those of the skills no agent reached
+ * (by name, then id). A path keeps its first position; the order within one
+ * agent or skill is the user's and is never re-sorted.
+ */
+export function briefDocumentOrder(
+  agents: readonly { id: string; name: string }[],
+  effective: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
+  skillOwn: readonly { id: string; name: string; paths: readonly string[] }[],
+  reachedSkillIds: ReadonlySet<string>,
+): string[] {
+  const order = new Set<string>();
+  for (const agent of [...agents].sort(byNameThenId)) {
+    for (const path of effective.get(agent.id)?.keys() ?? []) order.add(path);
+  }
+  for (const skill of [...skillOwn].sort(byNameThenId)) {
+    if (reachedSkillIds.has(skill.id)) continue;
+    for (const path of skill.paths) order.add(path);
+  }
+  return [...order];
 }
 
 /** Size over the current readable documents only (missing and unreadable ones add nothing). */

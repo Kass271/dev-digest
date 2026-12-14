@@ -33,12 +33,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
         // toast (they are user actions). Queries only toast on network/5xx —
         // expected 4xx like a 404 "no tour yet" stay silent for inline empty states.
         queryCache: new QueryCache({
-          onError: (err) => {
+          onError: (err, query) => {
+            if (query.meta?.silentError) return;
             const status = err instanceof ApiError ? err.status : 500;
             if (status === 0 || status >= 500) notify.error(errorMessage(err));
           },
         }),
-        // A mutation that renders its own inline error sets `meta.silentError`.
+        // A query or mutation that renders its own inline error sets `meta.silentError`.
         mutationCache: new MutationCache({
           onError: (err, _vars, _ctx, mutation) => {
             if (mutation.meta?.silentError) return;

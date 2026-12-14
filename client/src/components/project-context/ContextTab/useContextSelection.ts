@@ -4,7 +4,14 @@
 
 import type { ProjectContextAttachments, ProjectDocument, SkillDetail } from "@devdigest/shared";
 import { useSaveAgentContext, useSaveSkillContext } from "@/lib/hooks/project-context";
-import { agentEffective, comparePaths, overLimit, samePaths, selectionSize } from "../helpers";
+import {
+  agentEffective,
+  moveBy,
+  movePath,
+  overLimit,
+  samePathOrder,
+  selectionSize,
+} from "../helpers";
 import type { ContextDraft } from "../useContextDraft";
 import { useSkillAgentBudget } from "./useSkillAgentBudget";
 
@@ -50,14 +57,23 @@ export function useContextSelection({
   const checking = mode === "agent" ? effectiveSkillIds === undefined : agentBudget.loading;
   const dirty = draft.paths != null;
 
-  const toggle = (path: string) => {
+  /** Draft `next`; a selection equal to the saved one is not a change. */
+  const change = (next: string[]) => {
     if (save.isPending) return;
     save.reset();
-    const next = selected.includes(path)
-      ? selected.filter((p) => p !== path)
-      : [...selected, path].sort(comparePaths);
-    onDraftChange({ repoId, paths: samePaths(next, saved) ? null : next });
+    onDraftChange({ repoId, paths: samePathOrder(next, saved) ? null : next });
   };
+
+  /** Checking appends at the end of the order; unchecking removes. */
+  const toggle = (path: string) =>
+    change(selected.includes(path) ? selected.filter((p) => p !== path) : [...selected, path]);
+
+  /** Move a checked document one step up or down. */
+  const move = (path: string, delta: -1 | 1) => change(moveBy(selected, path, delta));
+
+  /** Put a checked document at the position of another checked one. */
+  const moveOnto = (path: string, target: string) =>
+    change(movePath(selected, path, selected.indexOf(target)));
 
   /** Drop the draft and show `next`. */
   const switchRepo = (next: string | null) => {
@@ -68,7 +84,7 @@ export function useContextSelection({
   /** True once saved; a failure is left in `saveError`. */
   const submit = async () => {
     if (!repoId) return false;
-    const paths = [...selected].sort(comparePaths);
+    const paths = [...selected];
     try {
       // The save hook caches the returned row before this resolves, so the
       // checkboxes never flash back to the old selection.
@@ -93,6 +109,8 @@ export function useContextSelection({
     saving: save.isPending,
     saveError: save.error,
     toggle,
+    move,
+    moveOnto,
     switchRepo,
     cancel: () => switchRepo(repoId),
     submit,
