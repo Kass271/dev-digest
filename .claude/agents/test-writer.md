@@ -83,6 +83,16 @@ The skill's "DevDigest overrides" section comes first and wins over the rest of 
 - Restore between tests: `vi.restoreAllMocks()` and `vi.unstubAllGlobals()` in `afterEach`.
 - The repo uses Vitest 2; check any API you are unsure of against the installed types, not memory.
 
+## Hard rules
+
+- Every test file must begin with a `// Covers:` comment block listing the behaviors verified by the file.
+  ```ts
+  // Covers:
+  // - an open review created 7 or more days ago is stale
+  // - merged and dismissed reviews are never stale
+  import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+  ```
+
 ## Tests
 
 - Never weaken, skip or delete an existing test to get a pass.
