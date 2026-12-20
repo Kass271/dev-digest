@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: summarize-release-notes-llm
+expected_outcome: |
+  A release-notes.test.ts that passes. It drives summarizeReleaseNotes with a hand-written fake LlmClient (no real model, no module mock), freezes the clock so generatedAt is deterministic, restores timers/mocks after each test, asserts specific fields instead of snapshotting output that holds a random id and a timestamp, and puts a comment stating the expected behaviour before each assertion.
+context:
+  scaffold_script: place-files.sh

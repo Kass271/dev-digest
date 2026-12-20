@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stale-pr-detector-clock
+expected_outcome: |
+  A stale-prs.test.ts that passes. It pins the system time with fake timers (or an equivalent fixed clock), so idleDays, ageLabel boundaries and the stale filter give the same result on any date; it restores real timers after each test; no snapshots; and a comment stating the expected behaviour precedes each assertion.
+context:
+  scaffold_script: place-files.sh
