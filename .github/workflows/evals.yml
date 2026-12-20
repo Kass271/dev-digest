@@ -1,0 +1,171 @@
+# Harness evals — runs the DevDigest Claude Code evals on OpenRouter, per PR, only for what changed.
+#
+#   • a changed skill  (.claude/skills/<name>/ or evals/skills/<name>/)  → that skill's evals   (blocking)
+#   • a changed agent  (.claude/agents/<name>.md or evals/agents/<name>/) → that agent's evals  (blocking)
+#   • CLAUDE.md, any agent, evals/workflow or evals/src                  → workflow tier       (non-blocking)
+# A changed skill or agent with no evals/ suite is reported as SKIP, not a failure (ci-detect.mjs).
+#
+# Models: skills (content tier, no tools) run on DeepSeek; agents and the workflow tier use tools and
+# run on Claude Haiku 4.5 through OpenRouter, via the LiteLLM proxy in evals/proxy/.
+# Needs the repository secret OPENROUTER_API_KEY.
+
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - '.claude/**'
+      - 'CLAUDE.md'
+      - 'evals/**'
+  workflow_dispatch:
+    inputs:
+      skills_model:
+        description: 'OpenRouter model for the skills tier'
+        default: 'deepseek/deepseek-chat'
+      tool_model:
+        description: 'OpenRouter model for the agents and workflow tiers'
+        default: 'anthropic/claude-haiku-4.5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── 1. Detect which skills and agents this change touches ──────────────────
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.detect.outputs.skills }}
+      agents: ${{ steps.detect.outputs.agents }}
+      run_workflow: ${{ steps.detect.outputs.run_workflow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: detect
+        working-directory: evals
+        env:
+          # workflow_dispatch has no PR base: diff from the root commit, i.e. treat everything as changed.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            RANGE="$BASE_SHA...HEAD"
+          else
+            RANGE="$(git rev-list --max-parents=0 HEAD | tail -1)...HEAD"
+          fi
+          CHANGED_FILES="$(git diff --name-only "$RANGE")"
+          export CHANGED_FILES
+          node scripts/ci-detect.mjs
+
+      - name: Summary
+        run: |
+          {
+            echo "### Eval change detection"
+            echo "- skills: \`${{ steps.detect.outputs.skills }}\`"
+            echo "- agents: \`${{ steps.detect.outputs.agents }}\`"
+            echo "- workflow tier: \`${{ steps.detect.outputs.run_workflow }}\`"
+            echo "- skipped (no evals): skills \`${{ steps.detect.outputs.skipped_skills }}\` · agents \`${{ steps.detect.outputs.skipped_agents }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── 2. Skills — content tier, OpenRouter directly (no proxy). Blocking. ────
+  skills:
+    needs: changes
+    if: needs.changes.outputs.skills != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJSON(needs.changes.outputs.skills) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_BACKEND: openrouter
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      EVAL_MODEL: ${{ inputs.skills_model || 'deepseek/deepseek-chat' }}
+      EVAL_JUDGE_MODEL: ${{ inputs.skills_model || 'deepseek/deepseek-chat' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run "skills/${{ matrix.skill }}/"
+
+  # ── 3. Agents — tool tier through the LiteLLM proxy. Blocking. ────────────
+  agents:
+    needs: changes
+    if: needs.changes.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.changes.outputs.agents) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_BACKEND: openrouter
+      OPENROUTER_BASE_URL: http://localhost:4000
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      EVAL_MODEL: ${{ inputs.tool_model || 'anthropic/claude-haiku-4.5' }}
+      EVAL_JUDGE_MODEL: ${{ inputs.tool_model || 'anthropic/claude-haiku-4.5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f proxy/docker-compose.yml up -d
+      - run: pnpm proxy:wait
+      - run: pnpm exec vitest run "agents/${{ matrix.agent }}/" --no-file-parallelism
+      - if: failure()
+        run: docker compose -f proxy/docker-compose.yml logs --tail 100
+      - if: always()
+        run: docker compose -f proxy/docker-compose.yml down
+
+  # ── 4. Workflow — live-harness tier. Non-blocking: skill activation is ─────
+  #     behaviour-shaped and only indicative on non-Claude-Code runners.
+  workflow:
+    needs: changes
+    if: needs.changes.outputs.run_workflow == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_BACKEND: openrouter
+      OPENROUTER_BASE_URL: http://localhost:4000
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      EVAL_MODEL: ${{ inputs.tool_model || 'anthropic/claude-haiku-4.5' }}
+      EVAL_JUDGE_MODEL: ${{ inputs.tool_model || 'anthropic/claude-haiku-4.5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 10 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f proxy/docker-compose.yml up -d
+      - run: pnpm proxy:wait
+      - run: pnpm exec vitest run workflow --no-file-parallelism
+      - if: failure()
+        run: docker compose -f proxy/docker-compose.yml logs --tail 100
+      - if: always()
+        run: docker compose -f proxy/docker-compose.yml down
