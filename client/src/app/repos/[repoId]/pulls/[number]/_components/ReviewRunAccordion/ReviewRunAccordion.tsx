@@ -11,6 +11,7 @@ import type { ReviewRecord, Severity, Verdict } from "@devdigest/shared";
 import { FindingsPanel } from "../FindingsPanel";
 import { VerdictBanner } from "../VerdictBanner";
 import { SeverityFilter } from "./_components/SeverityFilter";
+import { countBlockers } from "../../helpers";
 import { countBySeverity, filterBySeverity } from "./helpers";
 import { useDeleteReview } from "../../../../../../../lib/hooks/reviews";
 
@@ -55,7 +56,7 @@ export function ReviewRunAccordion({
   }, [targetRunId, targetNonce, review.run_id]);
   const del = useDeleteReview(prId);
   const findings = review.findings;
-  const blockers = findings.filter((f) => f.severity === "CRITICAL" && !f.dismissed_at).length;
+  const blockers = countBlockers(findings);
   // Per-run severity filter (counters in the expanded body toggle it).
   const [sevFilter, setSevFilter] = React.useState<Severity | null>(null);
   const sevCounts = React.useMemo(() => countBySeverity(findings), [findings]);

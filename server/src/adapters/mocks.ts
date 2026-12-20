@@ -268,6 +268,8 @@ export interface MockGitOptions {
   head?: string;
   /** Head `currentHead()` returns AFTER `sync()` runs — simulates fetch+reset advancing HEAD. */
   syncedHead?: string;
+  /** Result of `listFiles()`. */
+  trackedFiles?: string[];
 }
 
 export class MockGitClient implements GitClient {
@@ -308,6 +310,9 @@ export class MockGitClient implements GitClient {
   }
   async log(): Promise<GitCommit[]> {
     return [{ sha: 'a1b2c3d4', message: 'init', author: 'marisa.koch', date: '2026-06-01' }];
+  }
+  async listFiles(): Promise<string[]> {
+    return this.opts.trackedFiles ?? [];
   }
   async readFile(_repo: RepoRef, path: string): Promise<string> {
     return this.opts.files?.[path] ?? '';

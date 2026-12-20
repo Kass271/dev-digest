@@ -264,6 +264,20 @@ export class SimpleGitClient implements GitClient {
     }));
   }
 
+  async listFiles(repo: RepoRef): Promise<string[]> {
+    // `-z`: records end in NUL and paths are never quoted.
+    const raw = await this.git(repo).raw(['ls-files', '-s', '-z']);
+    const out: string[] = [];
+    for (const record of raw.split('\0')) {
+      // `<mode> <sha> <stage>\t<path>`
+      const tab = record.indexOf('\t');
+      if (tab === -1) continue;
+      const [mode, , stage] = record.slice(0, tab).split(' ');
+      if (stage === '0' && (mode === '100644' || mode === '100755')) out.push(record.slice(tab + 1));
+    }
+    return out;
+  }
+
   async readFile(repo: RepoRef, path: string): Promise<string> {
     // S6 — the clone is untrusted: prove the real path (after symlinks) is
     // still inside it before reading.

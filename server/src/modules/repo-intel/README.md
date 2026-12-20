@@ -42,10 +42,21 @@ touch the pipeline internals:
 - `getUnresolvedReferences(repoId, …)` → phantom-symbol detection (used by L06).
 - `getConventionSamples(repoId)` → top-ranked files for convention extraction (L02).
 
-In the starter, only `getRepoMap` / `getFileRank` / `getCallerSignatures` are
-wired — into `modules/reviews/run-executor.ts`, which adds the repo map and a
-high-blast-radius note to the prompt. Toggled by `REPO_INTEL_ENABLED` (global)
-and a per-agent `repo_intel` flag.
+The review pipeline uses `getRepoMap` / `getFileRank` / `getCallerSignatures`:
+`modules/reviews/run-executor.ts` adds the repo map and a high-blast-radius note
+to the prompt. Toggled by `REPO_INTEL_ENABLED` (global) and a per-agent
+`repo_intel` flag.
+
+The Onboarding Tour (`modules/onboarding/service.ts`, through
+`container.repoIntel`) also consumes the facade:
+
+- `getTopFilesByRank(repoId, 40)` → ranked paths; an empty result means
+  `409 repo_not_indexed`.
+- `getFileRank(repoId, paths)` → percentiles that order the guided reading path.
+- `getCriticalPaths(repoId)` → dependency chains, flattened into critical files.
+- `getRepoMap(repoId)` → prompt context.
+- `getIndexState(repoId)` → indexed SHA and file count; the SHA also drives
+  `index_changed` when a tour is read.
 
 ## Routes
 

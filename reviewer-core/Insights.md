@@ -119,3 +119,15 @@
 - **Where:** `reviewer-core/test/prompt.test.ts:227,229,243`, `.claude/skills/pr-self-review/scripts/checks.py:28-36` (`SECRET_PATTERNS`), `.claude/skills/pr-self-review/scripts/report.py` (~:100, every deterministic finding goes to `blocking`)
 - **Evidence:** `/pr-self-review` on feat/dev-agents (head 8115e85) reported 3 CRITICAL `DET-SECRET` findings for the test inputs for three fake test inputs (an AWS-style access key, an RSA private-key header and a Slack-style token)., all fake. The scanner has no allowlist and the baseline does not apply to deterministic findings, so the gate blocks the PR on test data.
 - **Suggestion:** Build such fixtures at runtime (`'AKIA' + 'ABCDEFGHIJKLMNOP'`, `['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ')`) so source never matches a real-key pattern; keep the scanner strict rather than allowlisting test files.
+
+### 2026-12-13 - The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Where:** `reviewer-core/src/review/run.ts:78-79`, `reviewer-core/src/prompt.ts:256-259,279`, `server/src/modules/reviews/run-executor.ts:218-248,359`
+- **Evidence:** `ReviewInput.specs` is wrapped as untrusted `## Project context` in `assemblePrompt`, but `runOneAgent` never passes `specs` and every trace stores `specs_read: []`; the slot has no budget, unlike skills (`prompt.ts:114-139`). Affects both reviewer-core and server.
+- **Suggestion:** Do not assume project context reaches prompts today; `docs/specs/2026-12-13-project-context.md` adds the feed, a whole-document budget and per-document trace entries.
+
+### 2026-12-13 - Follow-up: The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Refers to:** "2026-12-13 - The engine's project-context slot exists but no caller fills it"
+- **Update:** fixed
+- **Evidence:** The server's `run-executor.ts` passes `ProjectDocInput` entries as `specs`; `resolveProjectDocs` in `src/prompt.ts` applies a 60,000-char whole-document budget (`test/project-context.test.ts`, `server/test/project-context-run.it.test.ts`). Bare-string specs are still unbudgeted.

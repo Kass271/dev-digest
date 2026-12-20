@@ -3,7 +3,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button, Skeleton } from "@devdigest/ui";
-import { DiffViewer, type DiffAnnotation, type DiffCommentApi } from "@/components/diff-viewer";
+import { DiffViewer, type DiffAnnotation, type DiffCommentApi, type DiffTarget } from "@/components/diff-viewer";
 import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
@@ -11,7 +11,8 @@ import type { PrFile } from "@devdigest/shared";
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "../../constants";
 import { FindingCard } from "../FindingCard";
 import { DIFF_ORDER, type DiffOrder } from "./constants";
-import { diffTotals, groupFilesByRole, latestReview, sortBySeverity } from "./helpers";
+import { latestReview } from "../../helpers";
+import { diffTotals, groupFilesByRole, sortBySeverity } from "./helpers";
 import { OrderToggle } from "./_components/OrderToggle";
 import { RoleGroupHeader } from "./_components/RoleGroupHeader";
 import { SplitBanner } from "./_components/SplitBanner";
@@ -25,9 +26,11 @@ interface DiffTabProps {
   canComment?: boolean;
   repoFullName?: string | null;
   headSha?: string | null;
+  /** File / line from the URL to open, mark and scroll to. */
+  target?: DiffTarget;
 }
 
-export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha }: DiffTabProps) {
+export function DiffTab({ prId, filesCount, files, canComment, repoFullName, headSha, target }: DiffTabProps) {
   const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const create = useCreatePrComment(prId);
@@ -123,17 +126,17 @@ export function DiffTab({ prId, filesCount, files, canComment, repoFullName, hea
           {groups.map((g) => (
             <div key={g.role}>
               <RoleGroupHeader role={g.role} count={g.files.length} />
-              <DiffViewer files={g.files} commenting={commenting} annotations={annotations} />
+              <DiffViewer files={g.files} commenting={commenting} annotations={annotations} target={target} />
             </div>
           ))}
           {unmatched.length > 0 && (
             <div>
-              <DiffViewer files={unmatched} commenting={commenting} annotations={annotations} />
+              <DiffViewer files={unmatched} commenting={commenting} annotations={annotations} target={target} />
             </div>
           )}
         </div>
       ) : (
-        <DiffViewer files={files} commenting={commenting} annotations={annotations} />
+        <DiffViewer files={files} commenting={commenting} annotations={annotations} target={target} />
       )}
     </section>
   );

@@ -1,0 +1,57 @@
+## Verification ledger (≤ 8 KB)
+- AC-1 · one call, five sections, stored · service.ts, routes.ts · `cd server && pnpm exec vitest run test/onboarding.it.test.ts`
+- AC-2 · rank order, notes for sent paths only · helpers.ts, service.ts · `cd server && pnpm exec vitest run test/onboarding-helpers.test.ts test/onboarding-service.test.ts`
+- AC-3 · critical files flattened, unfiltered · helpers.ts · `… vitest run test/onboarding-helpers.test.ts`
+- AC-4 · inputs bounded, no .env, unsafe paths dropped · helpers.ts, contained-read.ts, service.ts · `… vitest run test/onboarding-helpers.test.ts test/contained-read.test.ts test/onboarding-service.test.ts`
+- AC-5 · untrusted delimiters neutralised · prompt.ts, onboarding.system.md · `… vitest run test/onboarding-prompt.test.ts`
+- AC-6 · grounded steps only, never cut · helpers.ts · `… vitest run test/onboarding-helpers.test.ts test/onboarding-service.test.ts`
+- AC-7 · scope exists and ≤ 300, else null · helpers.ts, service.ts, contained-read.ts · `… vitest run test/onboarding-service.test.ts`
+- AC-8 · prose clamped, list caps · helpers.ts · `… vitest run test/onboarding-helpers.test.ts`
+- AC-9 · Settings model used · service.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-10 · English and verbatim instruction · onboarding.system.md, prompt.ts · `… vitest run test/onboarding-prompt.test.ts`
+- AC-11 · 502 generic, reasons, T1 kept · service.ts, llm-failure.ts · `… vitest run test/onboarding-service.test.ts test/onboarding.it.test.ts test/llm-failure.test.ts`
+- AC-12 · 409 repo_not_indexed, 0 calls · service.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-13 · 409 in progress, generating flag · slots.ts, service.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-14 · cross-workspace 404 · service.ts, repository.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-15 · content-free logs · service.ts, prompt-log.ts · `… vitest run test/onboarding-service.test.ts`
+- AC-16 · legacy row → tour null · service.ts, onboarding.ts contract · `… vitest run test/onboarding.it.test.ts test/contracts.test.ts`
+- AC-17 · nav entry, `/onboarding` inactive · nav.ts, app-shell/helpers.ts · `cd client && pnpm exec vitest run src/components/app-shell/helpers.test.ts src/vendor/ui/shell/Sidebar.test.tsx`
+- AC-18, AC-19, AC-20, AC-26, AC-27, AC-29, AC-36 · page states, polling, header, share, errors, hint · OnboardingTourView/*, hooks/onboarding.ts · `cd client && pnpm exec vitest run "src/app/repos/[repoId]/onboarding-tour/_components/OnboardingTourView"`
+- AC-21, AC-22, AC-23, AC-24, AC-25, AC-28 · sections · onboarding-tour/_components/* · `cd client && pnpm exec vitest run "src/app/repos/[repoId]/onboarding-tour/_components" src/lib/onboarding.test.ts`
+- AC-30 · e2e 06-onboarding unchanged · nav/helpers · `cd e2e && npm run e2e:hermetic`
+- AC-31 · slot expiry · slots.ts · `cd server && pnpm exec vitest run test/onboarding-service.test.ts`
+- AC-32 · one tour per repo, cascade · repository.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-33 · no README or manifests · prompt.ts, service.ts · `… vitest run test/onboarding-prompt.test.ts test/onboarding-service.test.ts`
+- AC-34 · per-IP 429 · routes.ts, app.ts · `… vitest run test/onboarding.it.test.ts`
+- AC-35 · indexed_sha, index_changed · service.ts · `… vitest run test/onboarding.it.test.ts`
+- V-1 · GET p95 and generation time · manual, local stack · demonstration
+- V-2 · sizing 24k unbroken run ≤ 1 s · service.ts · `… vitest run test/onboarding-service.test.ts`
+- V-3 · no inline strings, old copy gone · onboarding.json, page components · inspection plus S10 verify
+- V-4 · contract identical · both onboarding.ts · `diff server/src/vendor/shared/contracts/onboarding.ts client/src/vendor/shared/contracts/onboarding.ts`
+- V-5, V-6, V-9 · demonstrations · manual with the dev stack
+- V-7 · log records · service.ts · AC-15 test plus manual log inspection
+- V-8 · totalTokens ≤ 7,000 on DevDigest · manual generation, read the `prompt.assembled` record
+- V-10 · response ≤ 64 KB · contracts.test.ts · `cd server && pnpm exec vitest run test/contracts.test.ts`
+- V-11 · every AC stubbed, no network · this ledger · inspection
+- V-12 · syncOn copy · settings.json · `grep -rn "written to the repo folder" client/messages/` (none)
+- S1 · contracts · T1 · S2 · platform helpers · T2 · S3 · pure helpers · T2 · S4 · prompt · T2 · S5 · repository · T4 · S6 · service · T4 · S7 · routes + it · T4 · S8 · client data · T3b · S9 · nav · T3a · S10 · i18n · T3a · S11 · sections · T5 · S12 · view · T5 · S13 · docs · T6
+- C1 shared copies · C2 no migration · C3 route Zod · C4 tenancy join · C5 repoIntel via container · C6 module registry · C7 client placement · C8 type-only shared imports · C9 Docker for it · C10 output discipline
+- OUT1 P-3 e2e tour flow · OUT2 P-4 prompt-logging spec · OUT3 mcp tools · OUT4 reviewer-core · OUT5 folder sync · OUT6 intent classifier refactor
+- WC · whole-change verification · — · server unit and it, client full plus typecheck, the diff, the grep, e2e hermetic, real page load
+- Spec coverage map:
+  - FR-001 → AC-1 · FR-002 → AC-2 · FR-003 → AC-2 · FR-004 → AC-3 · FR-005 → AC-4, AC-33 · FR-006 → AC-4 · FR-007 → AC-5
+  - FR-008 → AC-2 · FR-009 → AC-6 · FR-010 → AC-7 · FR-011 → AC-8 · FR-012 → AC-9 · FR-013 → AC-10 · FR-014 → AC-1, AC-32
+  - FR-015 → AC-11 · FR-016 → AC-12 · FR-017 → AC-13 · FR-018 → AC-13, AC-31 · FR-019 → AC-14 · FR-020 → AC-11 · FR-021 → AC-15
+  - FR-022 → AC-16 · FR-023 → AC-17 · FR-024 → AC-17, AC-30 · FR-025 → AC-18 · FR-026 → AC-18 · FR-027 → AC-19 · FR-028 → AC-20
+  - FR-029 → AC-20, AC-29 · FR-030 → AC-20 · FR-031 → AC-21 · FR-032 → AC-22 · FR-033 → AC-23 · FR-034 → AC-23 · FR-035 → AC-24
+  - FR-036 → AC-25 · FR-037 → AC-26 · FR-038 → AC-27 · FR-039 → AC-28 · FR-040 → V-3 · FR-041 → AC-35 · FR-042 → AC-35
+  - FR-043 → AC-36 · FR-044 → V-12
+  - NFR-001 → V-1 · NFR-002 → AC-4, V-10 · NFR-003 → AC-11, AC-13, AC-31 · NFR-004 → AC-14 · NFR-005 → AC-5, AC-22, V-2
+  - NFR-006 → AC-4, AC-15, V-7 · NFR-007 → AC-1, V-8 · NFR-008 → AC-21, V-9 · NFR-009 → V-3 · NFR-010 → AC-15, V-7
+  - NFR-011 → V-4, AC-16, AC-30 · NFR-012 → AC-32 · NFR-013 → V-11
+  - EC-1, EC-2 → AC-12 · EC-3 → AC-3, AC-28 · EC-4 → AC-2 · EC-5 → AC-33 · EC-6 → AC-4, V-2 · EC-7 → AC-5, AC-6, AC-22
+  - EC-8 → AC-2 · EC-9, EC-10 → AC-11 · EC-11 → AC-27 · EC-12 → AC-13 · EC-13 → AC-31 · EC-14 → AC-32 · EC-15 → AC-16
+  - EC-16 → AC-4 · EC-17 → AC-22 · EC-18 → AC-23 · EC-19 → AC-19 · EC-20 → AC-14 · EC-21 → AC-34 · EC-22 → AC-29
+  - EC-23 → AC-8 · EC-24 → AC-4 · EC-25 → AC-6 · EC-26 → AC-7 · EC-27 → AC-35 · EC-28 → AC-3
+  - AC-1..AC-36 and V-1..V-12 as listed above
+

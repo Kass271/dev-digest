@@ -3,3 +3,4 @@
 export { DiffViewer } from "./DiffViewer";
 export type { DiffCommentApi } from "./comments";
 export type { DiffAnnotation } from "./annotations";
+export type { DiffTarget } from "./FileCard";

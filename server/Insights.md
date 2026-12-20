@@ -317,3 +317,111 @@
 - **Where:** `server/src/app.ts:110-115`, `server/test/prompt-log.test.ts:152`, CI workflow "server unit"
 - **Evidence:** `buildApp` awaits `reapStaleRuns()` at boot; without a DB it logs warn "stale-run reaping failed (non-fatal)". The CI "server unit" job has no Postgres, so the test asserting exactly one warn line failed on main (eb535d2) and every branch since 77307f6, while passing locally where the dev DB on :5432 is up. Fixed in 7df8edb by counting only PROMPT_LOG_VERBOSE warnings.
 - **Suggestion:** In unit tests that build the app, never assert on the total count of warn/error log lines; filter by message, or stub the reaper. Check a "passes locally" server test with the dev DB stopped before blaming CI.
+
+### 2026-12-13 - The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Where:** `reviewer-core/src/review/run.ts:78-79`, `reviewer-core/src/prompt.ts:256-259,279`, `server/src/modules/reviews/run-executor.ts:218-248,359`
+- **Evidence:** `ReviewInput.specs` is wrapped as untrusted `## Project context` in `assemblePrompt`, but `runOneAgent` never passes `specs` and every trace stores `specs_read: []`; the slot has no budget, unlike skills (`prompt.ts:114-139`). Affects both reviewer-core and server.
+- **Suggestion:** Do not assume project context reaches prompts today; `docs/specs/2026-12-13-project-context.md` adds the feed, a whole-document budget and per-document trace entries.
+
+### 2026-12-13 - Repos store no sync time; resync answers 202 even when nothing was queued
+- **Category:** Problem
+- **Where:** `server/src/db/schema/repos.ts:5-20`, `server/src/modules/repo-intel/types.ts:42-46`, `server/src/modules/repo-intel/routes.ts:48-63`
+- **Evidence:** The `repos` table has no last-sync or last-index timestamp; only repo-intel's per-repo index state carries `updatedAt`. `POST /repos/:id/resync` returns 202 even when the job could not be queued. Found while writing `docs/specs/2026-12-13-project-context.md` (D-15, FR-036, EC-14).
+- **Suggestion:** A UI must detect resync completion by watching `GET /repos/:id/index-state` `updatedAt` with a timeout fallback; "most recently synced repo" needs a stored timestamp before anyone relies on it.
+
+### 2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Where:** `server/src/adapters/tokenizer/index.ts`
+- **Evidence:** Timed `count('a'.repeat(n))` on the old adapter: 5k = 1.2 s, 10k = 5 s, 20k = 21 s (synchronous). The adapter now encodes 200-char slices cut at token boundaries; 60k letters take about 1 s (`server/test/tokenizer.test.ts`).
+- **Suggestion:** Count untrusted text only through `container.tokenizer`; never call `js-tiktoken` `encode` directly on it.
+
+### 2026-12-13 - Follow-up: The engine's project-context slot exists but no caller fills it
+- **Category:** Contradiction
+- **Refers to:** "2026-12-13 - The engine's project-context slot exists but no caller fills it"
+- **Update:** fixed
+- **Evidence:** `run-executor.ts` (`loadProjectContext`) now passes attached documents as `specs` and stores `project_context` and `specs_read`; `resolveProjectDocs` budgets whole documents. Covered by `server/test/project-context-run.it.test.ts` (on feat/lab05-sdd).
+
+### 2026-12-13 - Follow-up: Vendored @devdigest/shared copies have drifted between server and client
+- **Category:** Contradiction
+- **Refers to:** "2026-11-27 - Vendored @devdigest/shared copies have drifted between server and client"
+- **Update:** still present
+- **Evidence:** Project Context added the same `GitClient.listFiles` lines to both `vendor/shared/adapters.ts` (server :247, client :204) and left the older `adapters.ts` differences as they were (decision Q-3); only `contracts/project-context.ts` is a new file identical in both.
+
+### 2026-12-13 - A "single LLM call" is not one request by default
+- **Category:** Problem
+- **Where:** `server/src/adapters/llm/openai.ts:90,96-130`, `server/src/adapters/llm/anthropic.ts:92,99`, `server/src/platform/resilience.ts:46-65`
+- **Evidence:** `completeStructured` re-prompts up to `maxRetries` (default 2) on schema failure, and each request is also wrapped in `withRetry` (3 retries on 429/5xx/network). Found while specifying the onboarding tour.
+- **Suggestion:** A feature that requires one call must disable schema repair explicitly and state whether transport retries are allowed.
+
+### 2026-12-13 - `sync_to_folder` promises files that nothing writes
+- **Category:** Contradiction
+- **Where:** `server/src/vendor/shared/contracts/platform.ts:91`, `client/messages/en/settings.json:46`
+- **Evidence:** The Settings copy says onboarding tours and digests are written to the repo folder; a grep of `server/src` and `client/src` finds only the contract and the seed reading `sync_to_folder`.
+- **Suggestion:** Implement it or fix the copy.
+
+### 2026-12-13 - Clone containment does not stop an in-repo symlink to another in-repo file
+- **Category:** Problem
+- **Where:** `server/src/platform/contained-read.ts` (`resolveContained`), used by `server/src/modules/onboarding/service.ts` (`readInputs`)
+- **Evidence:** only the realpath's position under the clone root is checked, not its name; so a committed `README.md -> .env` or `package.json -> config/secrets.json` passes and is read, although the onboarding spec says `.env*` is never read (EC-24). Found by reading the code, not reproduced.
+- **Suggestion:** where a filename allowlist is the guarantee, also require the file not to be a symlink (`lstat`) or re-check the resolved name.
+
+### 2026-12-13 - Follow-up: Clone containment does not stop an in-repo symlink to another in-repo file
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - Clone containment does not stop an in-repo symlink to another in-repo file"
+- **Update:** fixed
+- **Evidence:** `readContainedHead` now refuses any followed link (`server/src/platform/contained-read.ts:67`, test in `server/test/contained-read.test.ts`); `readContainedFile`, used by Project Context, is unchanged and still follows in-clone links.
+
+### 2026-12-13 - Onboarding run-step grounding is stricter than spec §3 and FR-009
+- **Category:** Contradiction
+- **Where:** `server/src/modules/onboarding/helpers.ts:222-233`, `docs/specs/2026-12-13-onboarding-tour.md` (§3 Grounded step, FR-009)
+- **Evidence:** The spec ignores any trailing `# comment` when grounding; the code also drops a grounded step whose comment has characters outside an allowlist (`# starts the app (port 3000)` is dropped), ends in a backslash or has unbalanced quotes (security fix).
+- **Suggestion:** Amend §3 and FR-009 before the spec is set `implemented`; do not loosen the code to match the old text.
+
+### 2026-12-13 - An allowlisted comment in a copied command is still not inert in zsh
+- **Category:** Problem
+- **Where:** `server/src/modules/onboarding/helpers.ts:163` (`SAFE_COMMENT`), copied by the tour's RunSteps component in `client/`
+- **Evidence:** With `interactive_comments` off (macOS zsh default), the `#` and the words after it reach the command as arguments, so a comment holding a path such as `/Users` after a delete command becomes a target. From shell parsing rules in the security re-review, not executed.
+- **Suggestion:** Only dropping comments closes it, which spec AC-6 forbids; needs a spec decision.
+
+### 2026-12-13 - The default onboarding model spends the whole output budget on reasoning
+- **Category:** Problem
+- **Where:** `server/src/modules/onboarding/service.ts` (`maxTokens: OUTPUT_MAX_TOKENS`), `reviewer-core/src/llm/openrouter.ts` (`completeStructured`)
+- **Evidence:** real run on 2026-12-13 with `deepseek/deepseek-v4-flash`: `finish_reason: length`, 3000 of 3000 completion tokens were `reasoning_tokens`, content empty, so generation answers 502 `invalid_output`. All stubbed tests passed.
+- **Suggestion:** turn reasoning off (or cap it) for calls with a small `maxTokens`, and run one real generation before calling an LLM feature done.
+
+### 2026-12-13 - Follow-up: The default onboarding model spends the whole output budget on reasoning
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - The default onboarding model spends the whole output budget on reasoning"
+- **Update:** fixed
+- **Evidence:** the tour request now passes `reasoning: 'off'`; the same real run generated in 11 s with 1284 output tokens. Intent and conventions calls do not set it and were not checked on this model.
+
+### 2026-12-14 - Opening a PR does not refresh its stored head SHA
+- **Category:** Problem
+- **Where:** `server/src/modules/pulls/routes.ts` (PR detail vs PR list sync)
+- **Evidence:** reported by the brief spec analysis: `GET /pulls/:id` refreshes body, stats, files and commits from GitHub but not `pull_requests.head_sha`; only the list sync and polling write it.
+- **Suggestion:** anything that decides staleness by head SHA should also save it on the detail refresh.
+
+### 2026-12-14 - Follow-up: js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop"
+- **Update:** new evidence
+- **Evidence:** with slicing the count is linear but still about 11 µs/char on letter runs, so fitting sections to a token cap by repeated counts took 5.2 s until `modules/brief/prompt.ts` made proportional guesses (0.9 s); a wall-clock test that passed alone at 1.4 s took 3.5 s in a parallel vitest run.
+
+### 2026-12-14 - Follow-up: js-tiktoken encode is quadratic on unbroken runs and blocks the event loop
+- **Category:** Problem
+- **Refers to:** "2026-12-13 - js-tiktoken encode is quadratic on unbroken runs and blocks the event loop"
+- **Update:** new evidence
+- **Evidence:** the wall-clock bound at `server/test/onboarding-service.test.ts:402` (V-2, 1 s, fastest of 3) failed with 2065 ms in `pnpm exec vitest run --changed main` at load average 16, and passed alone (15/15). Measure CPU time, as `test/brief-prompt.test.ts` does, or raise the bound.
+
+### 2026-12-14 - `intent.it.test.ts` "(f2)" can fail in the full integration lane and pass alone
+- **Category:** Potential problem
+- **Where:** `server/test/intent.it.test.ts`
+- **Evidence:** `vitest run brief .it.test`: 144/145, the one failure was "(f2)"; `vitest run test/intent.it.test.ts` alone: 11/11. The intent and reviews modules were unchanged.
+- **Suggestion:** Rerun the file alone before debugging; if it recurs, find the load-sensitive wait in that case.
+
+### 2026-12-14 - The `intent.it` flake also hits case "(f)", not only "(f2)"
+- **Category:** Potential problem
+- **Where:** `server/test/intent.it.test.ts`
+- **Evidence:** `vitest run .it.test`: 109/110 with "(f)" failing; the file alone passed 11/11 three times and the full lane then passed 110/110. The run followed the switch to `classifyLlmFailure`, which these results do not implicate.
+- **Suggestion:** Treat both review-run cases as load-sensitive; capture the assertion message on the next failure.

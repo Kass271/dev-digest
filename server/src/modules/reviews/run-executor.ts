@@ -1,13 +1,27 @@
 import type { Container } from '../../platform/container.js';
-import type { IntentTraceSnapshot, Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers, wrapSkill } from '@devdigest/reviewer-core';
+import {
+  PROJECT_CONTEXT_LIMITS,
+  type IntentTraceSnapshot,
+  type ProjectContextTrace,
+  type Provider,
+  type Review,
+  type RunTrace,
+  type UnifiedDiff,
+} from '@devdigest/shared';
+import {
+  reviewPullRequest,
+  countBlockers,
+  wrapSkill,
+  resolveProjectDocs,
+  type ProjectDocInput,
+} from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import { buildPromptRecord, correlationIdOf } from '../../platform/prompt-log.js';
 import * as schema from '../../db/schema.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './repository.js';
 import { REVIEW_STRATEGY } from './constants.js';
-import { taskLine } from './helpers.js';
+import { printable, taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import type { ForReviewResult } from '../intent/service.js';
 
@@ -167,6 +181,9 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
+    // Kept outside the `try` so a failed or cancelled run's trace carries it.
+    let projectContext: ProjectContextTrace | undefined;
+
     try {
       // The shared intent step may have taken a while — honour a cancel first.
       if (this.container.runBus.isCancelled(runId)) throw new RunCancelledError();
@@ -211,6 +228,17 @@ export class ReviewRunExecutor {
         agent.id,
       );
 
+      // Project documents attached to the agent or its effective skills. The
+      // engine wraps and budgets them; this only reads, records and reports.
+      const project = await this.loadProjectContext(
+        workspaceId,
+        repo,
+        agent.id,
+        effectiveSkills,
+        runLog,
+      );
+      projectContext = project?.trace;
+
       // ---- Engine: assemble → single-pass → grounding -----------------------
       // The pure review pipeline lives in @devdigest/reviewer-core (shared with
       // the CI runner). The service owns only I/O: repo-intel context resolution
@@ -237,6 +265,8 @@ export class ReviewRunExecutor {
         ...(callersDigest ? { callers: callersDigest } : {}),
         // T3 — repo skeleton, same omit-when-empty contract.
         ...(repoMap ? { repoMap } : {}),
+        // Attached project documents, same omit-when-empty contract.
+        ...(project && project.docs.length > 0 ? { specs: project.docs } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Falls back to the body the intent step fetched from
         // GitHub when the DB row has none (AC11). Omitted when absent.
@@ -356,7 +386,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: projectContext?.included.map((d) => d.path) ?? [],
+        ...(projectContext ? { project_context: projectContext } : {}),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -387,10 +418,84 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, intent.snapshot))
+        .saveRunTrace(
+          runId,
+          this.traceFromBuffer(
+            runId,
+            pull,
+            agent,
+            '0/0 passed',
+            Date.now() - start,
+            intent.snapshot,
+            projectContext,
+          ),
+        )
         .catch(() => undefined);
       this.container.runBus.complete(runId);
       throw err;
+    }
+  }
+
+  /**
+   * The project documents for one agent run, plus what the trace records about
+   * them. `undefined` when nothing is attached. Never fails the run. Log lines
+   * carry paths and counts only, never document text.
+   */
+  private async loadProjectContext(
+    workspaceId: string,
+    repo: typeof schema.repos.$inferSelect,
+    agentId: string,
+    effectiveSkills: { id: string; name: string }[],
+    runLog: RunLogger,
+  ): Promise<{ docs: ProjectDocInput[]; trace: ProjectContextTrace } | undefined> {
+    try {
+      const resolved = await this.container.projectContext.resolveForRun(
+        workspaceId,
+        repo,
+        agentId,
+        effectiveSkills,
+      );
+      if (resolved.docs.length === 0 && resolved.skipped.length === 0) return undefined;
+
+      const docs = resolved.docs.map(({ path, text }) => ({ path, text }));
+      const budgeted = resolveProjectDocs(docs);
+      const byPath = new Map(resolved.docs.map((d) => [d.path, d]));
+      const included = budgeted.included.map(({ path, chars, rendered }) => {
+        const doc = byPath.get(path)!;
+        return {
+          path,
+          chars,
+          tokens: this.container.tokenizer.count(rendered),
+          via_agent: doc.viaAgent,
+          via_skills: doc.viaSkills,
+          sent_text: rendered,
+        };
+      });
+      const skipped = [...resolved.skipped, ...budgeted.skipped];
+
+      const tokens = included.reduce((sum, d) => sum + d.tokens, 0);
+      const noun = included.length === 1 ? 'document' : 'documents';
+      runLog.info(
+        `Loaded ${included.length} project ${noun} (~${tokens.toLocaleString('en-US')} tokens per call)`,
+      );
+      for (const { path, reason } of skipped) {
+        runLog.info(`Warning: project document ${printable(path)} skipped (${reason})`);
+      }
+
+      return {
+        docs,
+        trace: {
+          commit_sha: resolved.commitSha,
+          budget_chars: PROJECT_CONTEXT_LIMITS.MAX_CONTEXT_CHARS_PER_CALL,
+          included,
+          skipped,
+        },
+      };
+    } catch (err) {
+      // The raw error (paths, driver text) goes to the server log only, never into the run trace.
+      runLog.info('Warning: project context not loaded');
+      runLog.record('info', { err }, 'project context not loaded');
+      return undefined;
     }
   }
 
@@ -493,6 +598,7 @@ export class ReviewRunExecutor {
     grounding: string,
     durationMs = 0,
     intent?: IntentTraceSnapshot,
+    projectContext?: ProjectContextTrace,
   ): RunTrace {
     return {
       config: {
@@ -508,7 +614,8 @@ export class ReviewRunExecutor {
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      specs_read: projectContext?.included.map((d) => d.path) ?? [],
+      ...(projectContext ? { project_context: projectContext } : {}),
       log: this.container.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
       ...(intent ? { intent } : {}),
     };

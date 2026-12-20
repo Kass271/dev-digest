@@ -25,6 +25,21 @@
     "noToolCalls": "No tool calls recorded.",
     "findings": "Findings",
     "noFindings": "No findings for this run.",
+    "projectContext": {
+      "title": "Project Context Attached Specs",
+      "tokens": "~{tokens} tokens",
+      "viaAgent": "via agent",
+      "viaSkill": "via skill {name}",
+      "openFull": "Open full view",
+      "skipped": "Skipped",
+      "skippedItem": "{path} — {reason}",
+      "reason": {
+        "missing": "missing",
+        "not_cloned": "repository not cloned",
+        "empty": "empty",
+        "over_budget": "over budget"
+      }
+    },
     "suggestedFix": "Suggested fix:",
     "collapse": "collapse",
     "expand": "expand",

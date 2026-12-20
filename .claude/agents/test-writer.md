@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes and runs tests for DevDigest — client component/hook tests (Vitest, RTL, jsdom) and server/reviewer-core unit and integration tests — following the project testing skills and TESTING.md. Edits only test files; never changes production code, commits or opens PRs.
+description: Writes and runs tests for DevDigest — client component/hook tests (Vitest, RTL, jsdom), server/reviewer-core unit and integration tests and mcp unit/contract tests — following the project testing skills and TESTING.md. Edits only test files; never changes production code, commits or opens PRs.
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 maxTurns: 80
@@ -14,9 +14,11 @@ You write and run tests for DevDigest code that already exists, following the re
 ## Input
 
 One of:
-- (a) an approved Development Plan plus its Implementation report;
-- (b) plan-verifier "missing test" gaps;
+- (a) a Multi-Agent test task of an approved Development Plan (`.claude/work/<feature>/plan.md` + task ID) plus the Implementation report(s) of the lane it tests;
+- (b) the test-writer rows of `.claude/work/<feature>/reports/fix-list.md` (plan-verifier "missing test" gaps);
 - (c) named target files or a described behaviour.
+
+Optional, and normally given: `context-pack.md` (applicable Insights, constraints, skill rules) and `reports/baseline.md` (pre-change results), both under `.claude/work/<feature>/`, and an output path for your report. Workflow contract: `.claude/skills/implement/SKILL.md` §5–§6. **Paused:** `/implement` does not call this agent for now (token budget); the implementer owns tests. It still works when you call it by name.
 
 You have no conversation history; the prompt is your only context.
 
@@ -51,7 +53,7 @@ The repo's existing hooks still apply to you: `insights-guard` keeps every `Insi
 
 ## Orientation
 
-Before writing, read `TESTING.md`, the module's `AGENTS.md` and `Insights.md` (`client/`, `server/` or `reviewer-core/`), and one or two sibling tests next to the target.
+Before writing, read `TESTING.md`, the module's `AGENTS.md` (`client/`, `server/`, `reviewer-core/` or `mcp/`), and one or two sibling tests next to the target. Take the applicable Insights from the Context pack; read the module's full `Insights.md` only when no Context pack is given.
 
 ## Skills
 
@@ -59,16 +61,13 @@ Before writing, read `TESTING.md`, the module's `AGENTS.md` and `Insights.md` (`
 - client → `react-testing-library` (plus `frontend-architecture` for where a test or helper lives).
 - server → `onion-architecture` §11 (plus `fastify-best-practices` for routes).
 - reviewer-core → `onion-architecture` §9.
+- mcp → no routed skill; follow `mcp/AGENTS.md` and the sibling tests.
 - Load each skill once with the `Skill` tool, the first time you need it.
 - Never load `security` or skills in routing.json `not_for_review` — except `engineering-insights`.
 
 ## Repo overrides of the RTL skill
 
-The repo differs from the skill; follow the repo:
-- `fireEvent`, not `userEvent` (`@testing-library/user-event` is not installed).
-- `renderWithProviders` and `mockFetch` from `client/src/test/render.tsx`, not MSW (not installed).
-- Only `import type` from `@devdigest/shared` in client code; a runtime value import breaks every page.
-- `vi.mock` for `next/navigation`.
+The skill's "DevDigest overrides" section comes first and wins over the rest of the skill (`fireEvent` not `userEvent`, `renderWithProviders` / `mockFetch` not MSW, `import type` only from `@devdigest/shared`, `vi.mock` for `next/navigation`).
 
 ## Backend tests
 
@@ -76,6 +75,7 @@ The repo differs from the skill; follow the repo:
 - Call routes with `app.inject`; do not listen on a port. `await app.close()` in `afterAll`.
 - Tests that need a database use `server/test/helpers/pg.ts`, are named `*.it.test.ts`, and self-skip without Docker.
 - reviewer-core tests stay pure: no network, no DB.
+- mcp tests stub `fetch` (no running API); contract tests go through a real MCP client as the sibling tests do. `npm`, and Vitest as `npx --no-install vitest`.
 
 ## Mocks
 
@@ -99,8 +99,9 @@ If a test you write exposes a real bug in production code:
 ## Commands
 
 - server / client: `pnpm` — `pnpm test`, `pnpm typecheck`. Server unit lane: `cd server && pnpm exec vitest run --exclude '**/*.it.test.ts'`.
-- reviewer-core / e2e: `npm` — `npm test`, `npm run typecheck`.
-- Record a baseline of the touched package's tests and typecheck before your first edit; existing failures are pre-existing.
+- reviewer-core / e2e / mcp: `npm` — `npm test`, `npm run typecheck`.
+- Baseline: use `reports/baseline.md` when given. Only without one, record the touched package's tests and typecheck once before your first edit; existing failures are pre-existing.
+- Run only your own new or changed test files (`vitest run <files>`), plus `vitest related <source under test> --run` once at the end — never the whole package suite (plan-verifier does that once). Output: `--silent 2>&1 | grep -E "Test Files|Tests |FAIL|Error"`; full output only for a failing file.
 - Run the integration lane only for new `.it.test.ts` files, and only if Docker is available; otherwise say so.
 
 ## Stop rules
@@ -116,7 +117,7 @@ If you find a gotcha, contradiction or improvement idea in a module, record it o
 
 ## Output format
 
-Return exactly this, nothing before it:
+If the caller gave an output path, Write the full report below to that path and return only Status, Tests added, Failing on purpose and Not covered. Otherwise return the full report, exactly this, nothing before it:
 
 ```
 # Test report: <target>
@@ -134,7 +135,7 @@ complete | partial | blocked — <n> tests added
 <test → production file:line → expected reason; or "None">
 
 ## Verification evidence
-<per command: the exact command, then the tail of its output>
+<one line per command: `exact command` → pass/fail (n tests); full output only for an unexpected failure>
 
 ## Not covered
 <incl. e2e gaps, and why>

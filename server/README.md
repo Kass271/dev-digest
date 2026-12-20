@@ -7,7 +7,7 @@ Adapters (LLM, GitHub, git, ast-grep, …) sit behind a DI container so they can
 swapped for mocks in tests.
 
 > This is the **starter** module set. Later milestones add their own modules
-> (skills, intent/smart-diff, blast, brief/context/onboarding, eval/ci/hooks,
+> (skills, intent/smart-diff, blast, brief/context, eval/ci/hooks,
 > memory, plugins, …) — each is a self-contained `modules/<name>/` plugin plus,
 > usually, a slot it starts feeding the reviewer prompt. The DB schema already
 > contains **every** table; the unused ones simply sit empty until a milestone fills
@@ -72,22 +72,80 @@ flowchart TB
     intent["intent<br/>GET/POST /pulls/:id/intent<br/>derived PR intent — see Specs/intent-layer.md"]
     smartDiff["smart-diff<br/>GET /pulls/:id/smart-diff<br/>role groups + split hint — see Specs/smart-diff.md"]
     blast["blast<br/>GET /pulls/:id/blast<br/>callers of changed symbols via repo-intel, summary from counts (no LLM)"]
+    brief["brief<br/>GET/POST /pulls/:id/brief<br/>PR Why + Risk Brief, one LLM call"]
     reviews["reviews<br/>/pulls/:id/review · /reviews · /findings/:id/(accept|dismiss)<br/>/runs/:id/(events|trace)"]
   end
   subgraph Agents["Agents & skills"]
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions(/:v/restore)<br/>config text only — see Specs/skills.md"]
+    projectContext["project-context<br/>/repos/:repoId/context/(documents|attachments)<br/>Markdown documents attached to agents and skills"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
+    onboarding["onboarding<br/>GET /repos/:id/onboarding<br/>POST /repos/:id/onboarding/generate"]
   end
   blast --> repoIntel
+  onboarding -->|"reads the index"| repoIntel
   subgraph Platform["Platform"]
     settings["settings<br/>/settings · /providers"]
     workspace["workspace<br/>/workspace"]
   end
   HEALTH["/health (liveness) · /health/ready (DB ping → 200/503)"]
 ```
+
+## Project context
+
+Markdown files of an imported repository, attached to agents and skills per repository and sent with each review run. A document is a `.md` file tracked at HEAD as a regular file (symlinks and submodules are excluded); its text is read from the clone. Code: `src/modules/project-context/`.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /repos/:repoId/context/documents` | `{commit_sha, truncated, documents[{path, chars, source, used_by_agents}]}` |
+| `GET /repos/:repoId/context/documents/content?path=` | `{path, commit_sha, chars, text}` |
+| `GET /repos/:repoId/context/attachments` | `{commit_sha, agents[], skills[]}`; targets with at least one attached path |
+| `PUT /repos/:repoId/context/attachments/agents/:agentId` | body `{paths}`, replaces the set; returns the agent row |
+| `PUT /repos/:repoId/context/attachments/skills/:skillId` | body `{paths}`, replaces the set; returns the skill row |
+
+- **Effective set of an agent:** its own paths plus those of its enabled linked skills, each path once. Saving never bumps an agent or skill version.
+- **Order is the user's:** `paths` in a `PUT` is stored in array order (column `position`), and the attachment reads return it unchanged. The documents listing stays in path order.
+- **Migration `0015_silent_slyde.sql`:** adds `position` to both attachment tables and backfills existing rows in path order (byte order, the previous behaviour). Apply it with `pnpm db:migrate`; it is not run on boot, and until then reading and saving attachments fails on an existing database.
+- **Errors:** `404` for a repository, agent or skill outside the workspace; `404 document_not_found`; `409 repo_not_cloned`; `422` with `invalid_path`, `duplicate_paths`, `unknown_document`, `document_unreadable` or `context_budget_exceeded` (`details`: `agent_id`, `agent_name`, `chars`, `limit`). Save checks run in that 422 order.
+- **Limits:** 60,000 characters per model call for an agent's effective set (and for a skill's own set); 5,000 listed documents (`truncated: true` beyond that); 1,024 characters per path; a file over 2 MB has `chars: null` and cannot be attached.
+- **Without a clone:** listing and content answer `409`; attachments return `commit_sha: null` with zero sizes; saving an empty list still succeeds, a non-empty one answers `409`.
+- **In a run:** documents are sent as one untrusted block each under `## Project context`: first the agent's own in attachment order, then those of each enabled linked skill in the agent's skill order, each in that skill's attachment order. A repeated path keeps its first position. A document that is `missing`, `not_cloned`, `empty` or `over_budget` is skipped whole and the run continues. The trace records `project_context` (`commit_sha`, `included` with `sent_text`, `skipped`) and `specs_read`; the run log carries paths and counts only.
+
+## Onboarding Tour
+
+A generated guide to one repository: architecture overview, critical paths, how to run, guided reading path and first tasks. One tour is stored per repository (table `onboarding`); a successful generation replaces it. Code: `src/modules/onboarding/`, wired as `container.onboarding`; contract and limits (`ONBOARDING_LIMITS`): `src/vendor/shared/contracts/onboarding.ts`.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /repos/:id/onboarding` | `{tour, generating, index_changed}`; `tour` is `null` when nothing valid is stored |
+| `POST /repos/:id/onboarding/generate` | the same shape with the new tour; no body needed; answers after the generation ends |
+
+- **One LLM request per generation:** no repair re-prompt, 120 s deadline. The model comes from the `onboarding` feature setting (default `openrouter` / `deepseek/deepseek-v4-flash`).
+- **What is read from the clone:** the root README (first 6,000 characters) and up to 3 allowlisted root manifests (2,000 each); no other file's text is opened, and a symlinked one is refused. With the repo map and path lists they are sent as untrusted blocks, 24,000 characters at most.
+- **What the model decides:** text only. The listed files and their order come from the index. A run step is kept only if its command is verbatim in the sent README or manifest text, or invokes a declared script or `make` target, and passes the shell-safety checks in `helpers.ts`. A task scope that does not exist in the clone becomes `null`.
+- **Errors:** `404 not_found` for a repository outside the workspace; `409 repo_not_indexed` (no clone or no ranked files); `409 onboarding_in_progress`; `502 onboarding_generation_failed` (generic message, the previous tour is kept); `500 config_error` (no API key); `429` above 5 generate requests per minute per client IP.
+- **State:** the in-progress flag is in memory, per API process, and expires after 150 s; a result that arrives later is not stored.
+- **`index_changed`:** `true` only when the tour's `indexed_sha` and the current indexed SHA are both known and differ.
+
+## PR Why + Risk Brief
+
+A summary of one pull request with risk areas and a reading order (`review_focus`). One brief is stored per PR (table `pr_brief`); a successful generation replaces it. Code: `src/modules/brief/`, wired as `container.brief`; contract and limits (`BRIEF_LIMITS`): `src/vendor/shared/contracts/brief.ts`.
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /pulls/:id/brief` | `{brief, stale, generating}`; `brief` is `null` when nothing valid is stored; no LLM or GitHub request |
+| `POST /pulls/:id/brief` | the same shape with the new brief; no body needed; answers after the generation ends |
+
+- **One LLM request per generation:** no repair re-prompt, 120 s deadline, reasoning off, at most 3,000 output tokens. The model comes from the `risk_brief` feature setting (default `openai` / `gpt-4.1`).
+- **Input:** at most 8,000 server-counted tokens: PR title and description, the referenced same-repo issue, the stored intent (never derived here), the blast map, diff statistics with changed line ranges (no patch body lines) and attached documents. PR-, issue- and repo-derived text is sent in untrusted blocks. What could not be used is listed in `brief.missing_inputs`.
+- **Attached documents:** every document attached in the repository. Agents come first (by name, then id), each in the order a run uses; then the skills no agent reached (by name, then id). They share a 2,000-token section, so later ones can be cut or skipped (`brief.inputs.specs`).
+- **Grounding:** a file reference or focus item survives only if its path is a stored PR file or a blast-map file. A risk with no reference left is dropped. Counts are in `brief.inputs.dropped`.
+- **Errors:** `404 not_found` for a PR outside the workspace; `409 brief_in_progress`; `409 brief_no_files` (no stored files yet); `500 config_error` (no API key, no request is made); `502 brief_generation_failed` (generic message, the previous brief is kept).
+- **Rate limit:** 5 `POST` requests per minute per client IP, then `429`.
+- **State:** the in-progress flag is in memory, per API process, and expires after 150 s; a result that arrives later is not stored.
+- **`stale`:** `true` when the stored `head_sha` differs from the PR's. A successful GitHub refresh in `GET /pulls/:id` updates the PR's head SHA.
 
 ## Environment
 
@@ -160,7 +218,7 @@ A DB-backed test (one that imports `test/helpers/pg.ts`) **must** use the
 
 ## Prompt logging
 
-Every LLM prompt we build (review per chunk, intent, conventions) emits one pino
+Every LLM prompt we build (review per chunk, intent, conventions, onboarding, risk brief) emits one pino
 record, event `prompt.assembled`: `correlationId` (the request id, also bound as
 `reqId`), `runId?`, `sessionId`, `feature`, `provider`, `model`, `mode?`, `chunk?`,
 `totalChars`, `totalTokens` and `sections[]` (`name`, `source`, `chars`, `tokens`,

@@ -1,0 +1,52 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for the Onboarding Tour page (design: onboarding-tour-n5.jsx). */
+export const s = {
+  state: { padding: "24px 28px", maxWidth: 1080, margin: "0 auto" } satisfies CSSProperties,
+  page: { display: "flex", gap: 28, padding: "24px 28px 40px", maxWidth: 1080, margin: "0 auto" } satisfies CSSProperties,
+  aside: { width: 180, flexShrink: 0 } satisfies CSSProperties,
+  toc: { position: "sticky", top: 16 } satisfies CSSProperties,
+  tocTitle: {
+    fontSize: 10.5,
+    fontWeight: 700,
+    letterSpacing: "0.06em",
+    color: "var(--text-muted)",
+    textTransform: "uppercase",
+    marginBottom: 10,
+  } satisfies CSSProperties,
+  tocLink: (on: boolean): CSSProperties => ({
+    display: "block",
+    fontSize: 12.5,
+    color: on ? "var(--text-primary)" : "var(--text-secondary)",
+    fontWeight: on ? 600 : 500,
+    padding: "5px 0 5px 11px",
+    borderLeft: `2px solid ${on ? "var(--accent)" : "transparent"}`,
+  }),
+  main: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  header: { display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 20 } satisfies CSSProperties,
+  headerText: { flex: 1, minWidth: 0 } satisfies CSSProperties,
+  h1: { fontSize: 24, fontWeight: 700, letterSpacing: "-0.02em", overflowWrap: "anywhere" } satisfies CSSProperties,
+  meta: { fontSize: 12.5, color: "var(--text-muted)", marginTop: 5 } satisfies CSSProperties,
+  hint: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    padding: "9px 12px",
+    marginBottom: 14,
+    borderRadius: 8,
+    border: "1px solid var(--border-strong)",
+    background: "var(--bg-surface)",
+    fontSize: 13,
+  } satisfies CSSProperties,
+  banner: {
+    padding: "9px 12px",
+    marginBottom: 14,
+    borderRadius: 8,
+    border: "1px solid var(--crit)",
+    background: "var(--crit-bg)",
+    fontSize: 13,
+  } satisfies CSSProperties,
+  bannerLink: { color: "var(--accent-text)", textDecoration: "underline" } satisfies CSSProperties,
+  progress: { marginTop: 8, color: "var(--text-muted)" } satisfies CSSProperties,
+};

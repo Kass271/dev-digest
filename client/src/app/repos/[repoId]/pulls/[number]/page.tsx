@@ -21,6 +21,7 @@ import { usePrReviews, useCancelRun, usePrActiveRuns, usePrRuns, useDeleteRun } 
 import { useActiveRepo, useRepoNotFound } from "../../../../../lib/repo-context";
 import { ApiError } from "../../../../../lib/api";
 import { githubPrUrl } from "../../../../../lib/github-urls";
+import { briefDeepLink, parseLineParam } from "../../../../../lib/brief";
 import type { FindingRecord } from "@devdigest/shared";
 
 export default function PRDetailPage() {
@@ -59,13 +60,27 @@ export default function PRDetailPage() {
 
   const tab = search.get("tab") ?? "overview";
   const traceRunId = search.get("trace");
+  // Files changed navigation target (`?tab=diff&file=&line=`).
+  const targetPath = search.get("file");
+  const target = targetPath ? { path: targetPath, line: parseLineParam(search.get("line")) } : undefined;
   const setParam = (key: string, val: string | null) => {
     const sp = new URLSearchParams(search.toString());
     if (val == null) sp.delete(key);
     else sp.set(key, val);
     router.replace(`/repos/${repoId}/pulls/${number}${sp.toString() ? `?${sp.toString()}` : ""}`);
   };
-  const setTab = (t: string) => setParam("tab", t);
+  // A manual tab switch drops the navigation target, so it is not replayed later.
+  const setTab = (t: string) => {
+    const sp = new URLSearchParams(search.toString());
+    sp.set("tab", t);
+    sp.delete("file");
+    sp.delete("line");
+    router.replace(`/repos/${repoId}/pulls/${number}?${sp.toString()}`);
+  };
+
+  // `scroll: false`: the diff tab scrolls to the target itself.
+  const openInDiff = (file: string, line?: number) =>
+    router.push(briefDeepLink(repoId, number, file, line), { scroll: false });
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -135,7 +150,17 @@ export default function PRDetailPage() {
 
       <div style={{ padding: "24px 32px 44px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1080, margin: "0 auto" }}>
         {tab === "overview" && prId && (
-          <OverviewTab prId={prId} prBody={pr.body} repoFullName={repoFullName} headSha={pr.head_sha} />
+          <OverviewTab
+            prId={prId}
+            repoId={repoId}
+            number={number}
+            prBody={pr.body}
+            diffPaths={pr.files.map((f) => f.path)}
+            reviews={reviews}
+            onNavigate={openInDiff}
+            repoFullName={repoFullName}
+            headSha={pr.head_sha}
+          />
         )}
 
         {tab === "findings" && (
@@ -171,6 +196,7 @@ export default function PRDetailPage() {
             canComment={pr.status === "open"}
             repoFullName={repoFullName}
             headSha={pr.head_sha}
+            target={target}
           />
         )}
       </div>

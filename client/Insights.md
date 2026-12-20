@@ -125,3 +125,51 @@
 - **Refers to:** "2026-12-05 - A long-running `next dev` misses route folders added by a git merge (404)"
 - **Update:** new evidence
 - **Evidence:** Do NOT verify by starting a second `next dev` (e.g. on port 3002) in the same `client/` folder: both share the `client/.next` build folder, the second rewrote it and the running :3000 server then served "Application error: a client-side exception has occurred". Fix: stop the old server, clear the `client/.next` folder, start one `pnpm dev`, hard-reload the browser. To compare servers side by side, use a separate worktree (its own `.next`).
+
+### 2026-12-13 - i18n and hooks describe a Project Context page that was never built
+- **Category:** Contradiction
+- **Where:** `client/messages/en/context.json:1-24`, `client/src/lib/hooks/repo-intel.ts:28`, `client/src/components/app-shell/helpers.ts:30`, `client/src/vendor/ui/nav.ts:21-36`
+- **Evidence:** `context.json` has a "Project Context" page (`.devdigest/specs/`, chunks, re-index, edit) and `activeKeyFor` maps `/context`, but no nav entry or `page.tsx` route exists; `repo-intel.ts:28` refers to a non-existent `ProjectContextView`.
+- **Suggestion:** Treat these as leftovers, not a contract; `docs/specs/2026-12-13-project-context.md` replaces "Chunks" with "Tokens Total" (FR-033) and proposes removing the rest (P-3).
+
+### 2026-12-13 - A never-indexed repository still reports an `updatedAt` (the epoch)
+- **Category:** Problem
+- **Where:** `server/src/modules/repo-intel/service.ts:189-205`, `client/src/app/repos/[repoId]/context/_components/ProjectContextView/helpers.ts`
+- **Evidence:** `getIndexState` synthesises `updatedAt: new Date(0)` with `degradedReason: 'no_data'` when no index row exists, so a "last indexed <relative time>" line built from a truthy `updatedAt` would read "57 years ago".
+- **Suggestion:** Treat an epoch `updatedAt` as "no index state" (see `indexedAt`) wherever the index time is shown (also affects `server/`, which owns the synthesised row).
+
+### 2026-12-13 - Follow-up: i18n and hooks describe a Project Context page that was never built
+- **Category:** Contradiction
+- **Refers to:** "2026-12-13 - i18n and hooks describe a Project Context page that was never built"
+- **Update:** fixed
+- **Evidence:** The route `app/repos/[repoId]/context/page.tsx` and the nav entry in `vendor/ui/nav.ts` exist; `context.json` was rewritten without the chunks, kb, mode and editor keys; `ProjectContextView.test.tsx` covers the page (on feat/lab05-sdd).
+
+### 2026-12-13 - Follow-up: Vendored @devdigest/shared copies have drifted between client and server
+- **Category:** Contradiction
+- **Refers to:** "2026-11-27 - Vendored @devdigest/shared copies have drifted between client and server"
+- **Update:** still present
+- **Evidence:** `GitClient.listFiles` was added to both `adapters.ts` copies; their older differences were deliberately left (decision Q-3 of the Project Context plan).
+
+### 2026-12-13 - Skill Context tab can block a save the server would accept
+- **Category:** Contradiction
+- **Where:** `client/src/components/project-context/ContextTab/useSkillAgentBudget.ts:22-28`, `server/src/modules/project-context/service.ts:368-374`
+- **Evidence:** The client adds the draft to every agent in `skill.used_by`, even when the edited skill is disabled; the server checks only agents for which the skill is effective (`effectiveLinks` keeps enabled skills). Found by reading both.
+- **Suggestion:** Skip the per-agent check in the client when the skill is disabled; the server rule is the authority (also affects `server/` readers of the limit).
+
+### 2026-12-13 - `activeKeyFor` treats the add-repository screen as the Onboarding Tour
+- **Category:** Problem
+- **Where:** `client/src/components/app-shell/helpers.ts:29`
+- **Evidence:** It returns `onboarding-tour` for any pathname containing `/onboarding`, which includes the add-repository route `/onboarding`.
+- **Suggestion:** Match the tour route exactly when the tour page is added.
+
+### 2026-12-14 - The Context tab treats a change of document order as no change
+- **Category:** Problem
+- **Where:** `client/src/components/project-context/helpers.ts:80-83`
+- **Evidence:** reported by the Project Context spec revision: the unsaved-change check compares the attached paths as sets.
+- **Suggestion:** compare as ordered lists once the user can reorder, or a pure reorder cannot be saved.
+
+### 2026-12-14 - Brief spec AC-38 calls an 84-line file "collapsed by default", but the diff viewer expands it
+- **Category:** Contradiction
+- **Where:** `docs/specs/2026-12-14-pr-why-risk-brief.md` (AC-38), `client/src/components/diff-viewer/constants.ts` (`AUTO_EXPAND_MAX_LINES = 200`)
+- **Evidence:** a DiffTab test with the AC-38 data (84 added lines) failed its "collapsed without a target" control: the card was open; with 284 lines it passes.
+- **Suggestion:** specreator should change AC-38 to more than 200 changed lines; tests of the forced expansion must use such a file or they prove nothing.

@@ -62,6 +62,11 @@ export interface StructuredRequest<T> {
   timeoutMs?: number;
   maxRetries?: number;
   /**
+   * `off` asks a reasoning model not to reason, so `maxTokens` is left for the
+   * answer. Sent only to OpenRouter; other providers ignore it.
+   */
+  reasoning?: 'off';
+  /**
    * OpenRouter session id — groups related generations (e.g. all map-reduce
    * chunks of one review) into a session in the OpenRouter dashboard. Sent as
    * the `session_id` body field; ignored by providers that don't support it.
@@ -239,6 +244,12 @@ export interface GitClient {
   blame(repo: RepoRef, path: string): Promise<BlameLine[]>;
   log(repo: RepoRef, path?: string): Promise<GitCommit[]>;
   readFile(repo: RepoRef, path: string): Promise<string>;
+  /**
+   * Repo-relative paths of regular files tracked at HEAD (`git ls-files -s -z`,
+   * stage 0, modes 100644/100755). Symlinks (120000) and submodules (160000)
+   * are excluded.
+   */
+  listFiles(repo: RepoRef): Promise<string[]>;
   clonePathFor(repo: RepoRef): string;
 }
 
