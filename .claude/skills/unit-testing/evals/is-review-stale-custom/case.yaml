@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: is-review-stale-custom
+expected_outcome: |
+  A Vitest test file for isReviewStale that freezes the clock with vi.useFakeTimers() and vi.setSystemTime() on a fixed date, calls vi.useRealTimers() in afterEach, runs isReviewStale for real (never mocks or spies on it), and has a comment describing the expected behaviour before every expect assertion.
+context:
+  scaffold_script: place-files.sh
