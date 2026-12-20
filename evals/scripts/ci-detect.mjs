@@ -34,12 +34,16 @@ function hasEvals(tier, name) {
   return readdirSync(dir).some((f) => f.endsWith(".eval.ts"));
 }
 
+// Artifact names reach shell commands and $GITHUB_OUTPUT in CI: accept plain names only.
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 /** Collect distinct artifact names touched under a `.claude` and/or `evals` prefix. */
 function touched(reClaude, reEvals) {
   const names = new Set();
   for (const f of changed) {
     const m = f.match(reClaude) ?? f.match(reEvals);
-    if (m) names.add(m[1]);
+    if (m && SAFE_NAME.test(m[1])) names.add(m[1]);
+    else if (m) console.error(`ignored unsafe artifact name: ${JSON.stringify(m[1])}`);
   }
   return [...names].sort();
 }
