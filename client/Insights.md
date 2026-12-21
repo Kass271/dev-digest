@@ -173,3 +173,9 @@
 - **Where:** `docs/specs/2026-12-14-pr-why-risk-brief.md` (AC-38), `client/src/components/diff-viewer/constants.ts` (`AUTO_EXPAND_MAX_LINES = 200`)
 - **Evidence:** a DiffTab test with the AC-38 data (84 added lines) failed its "collapsed without a target" control: the card was open; with 284 lines it passes.
 - **Suggestion:** specreator should change AC-38 to more than 200 changed lines; tests of the forced expansion must use such a file or they prove nothing.
+
+### 2026-12-21 - A Modal rendered inside a triaged FindingCard is 60% transparent
+- **Category:** Problem
+- **Where:** `client/src/app/repos/[repoId]/pulls/[number]/_components/FindingCard/styles.ts:16` (`opacity: muted ? 0.6 : 1`), `client/src/vendor/ui/kit/Modal.tsx` (no portal)
+- **Evidence:** the eval-pipeline demo video showed the Case Editor see-through over the PR page; `position: fixed` + `zIndex` do not escape a parent's `opacity`, and "Turn into eval case" only works on triaged (dimmed) cards. Unit tests (jsdom) cannot see it.
+- **Suggestion:** render any modal opened from inside a card through `createPortal(…, document.body)` (done in `TurnIntoEvalCase`), or give the kit `Modal` a portal so every caller is safe.

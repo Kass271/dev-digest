@@ -44,7 +44,7 @@ const DRAFT = {
 };
 
 function renderAction(f: FindingRecord) {
-  render(
+  return render(
     <QueryClientProvider client={makeQueryClient()}>
       <NextIntlClientProvider locale="en" messages={{ prReview, evalCase }}>
         <TurnIntoEvalCase f={f} />
@@ -72,6 +72,17 @@ describe("TurnIntoEvalCase", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("hardcoded-key");
     expect(calls.filter((c) => c.path === "/findings/f1/eval-case-draft")).toHaveLength(1);
+  });
+
+  it("renders the editor outside the finding card, so the card's dimming does not apply", async () => {
+    mockFetch({ "POST /findings/f1/eval-case-draft": DRAFT, "GET /agents/a1/eval-cases": [] });
+    const { container } = renderAction(F);
+    fireEvent.click(screen.getByRole("button", { name: "Turn into eval case" }));
+    const dialog = await screen.findByRole("dialog");
+    // The dialog is portaled to <body>, not nested in the (possibly dimmed) card subtree.
+    expect(container.contains(dialog)).toBe(false);
+    // It still sits in the document.
+    expect(document.body.contains(dialog)).toBe(true);
   });
 
   it("shows agent_missing inline in the action row", async () => {

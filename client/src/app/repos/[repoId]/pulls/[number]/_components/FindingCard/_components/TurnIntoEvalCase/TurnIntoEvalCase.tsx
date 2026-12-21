@@ -1,9 +1,11 @@
 /* TurnIntoEvalCase — the "Turn into eval case" action of a FindingCard.
    Owns the draft request and the Case Editor modal; FindingCard stays
-   presentational. */
+   presentational. The editor is portaled to <body>: a triaged card is dimmed
+   (opacity 0.6), and a modal rendered inside it would inherit that opacity. */
 "use client";
 
 import React from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button } from "@devdigest/ui";
 import type { EvalCaseDraft, FindingRecord } from "@devdigest/shared";
@@ -50,7 +52,11 @@ export function TurnIntoEvalCase({ f }: { f: FindingRecord }) {
           {t(`finding.${errorKey}`)}
         </span>
       )}
-      {draft && <EvalCaseEditor agentId={draft.owner_id} draft={draft} onClose={() => setDraft(null)} />}
+      {draft &&
+        createPortal(
+          <EvalCaseEditor agentId={draft.owner_id} draft={draft} onClose={() => setDraft(null)} />,
+          document.body,
+        )}
     </>
   );
 }
