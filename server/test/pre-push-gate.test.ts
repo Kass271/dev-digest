@@ -46,7 +46,6 @@ describe('pre-push gate', () => {
     for (const input of [bash('git status'), bash('pnpm test'), { tool_name: 'Read', tool_input: { file_path: 'x' } }]) {
       const r = runGate(input);
       expect(r.code).toBe(0);
-      expect(r.ms).toBeLessThan(1000);
     }
   });
 

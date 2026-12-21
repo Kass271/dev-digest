@@ -193,7 +193,7 @@ export type EvalRunDetail = z.infer<typeof EvalRunDetail>;
 
 /** Body of `POST /agents/:id/eval-runs`; omitted / null = all cases. */
 export const EvalRunStartInput = z.object({
-  case_ids: z.array(z.string()).nullish(),
+  case_ids: z.array(z.string().uuid()).max(EVAL_LIMITS.casesPerAgentMax).nullish(),
 });
 export type EvalRunStartInput = z.infer<typeof EvalRunStartInput>;
 

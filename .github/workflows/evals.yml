@@ -149,11 +149,11 @@ jobs:
       - if: failure()
         run: docker compose -f proxy/docker-compose.yml logs --tail 100
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: unused   # compose requires the var; this step never calls the model
       - if: always()
         run: docker compose -f proxy/docker-compose.yml down
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: unused   # compose requires the var; this step never calls the model
 
   # ── 4. Workflow — live-harness tier. Non-blocking: skill activation is ─────
   #     behaviour-shaped and only indicative on non-Claude-Code runners.
@@ -190,8 +190,8 @@ jobs:
       - if: failure()
         run: docker compose -f proxy/docker-compose.yml logs --tail 100
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: unused   # compose requires the var; this step never calls the model
       - if: always()
         run: docker compose -f proxy/docker-compose.yml down
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY: unused   # compose requires the var; this step never calls the model

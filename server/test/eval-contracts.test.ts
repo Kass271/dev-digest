@@ -176,6 +176,17 @@ describe('eval contracts', () => {
     expect(EVAL_LIMITS.nameMax).toBe(80);
   });
 
+  it('bounds run-start case_ids to uuids and the per-agent case limit', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    // A list of valid uuids within the limit is accepted.
+    expect(EvalRunStartInput.safeParse({ case_ids: [id] }).success).toBe(true);
+    // A malformed id is rejected before it can reach the uuid column.
+    expect(EvalRunStartInput.safeParse({ case_ids: ['not-a-uuid'] }).success).toBe(false);
+    // One id more than casesPerAgentMax is rejected.
+    const tooMany = Array.from({ length: EVAL_LIMITS.casesPerAgentMax + 1 }, () => id);
+    expect(EvalRunStartInput.safeParse({ case_ids: tooMany }).success).toBe(false);
+  });
+
   it('accepts a dashboard with all-null deltas', () => {
     const parsed = EvalDashboard.parse({
       owner_kind: 'agent',
