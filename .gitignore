@@ -39,3 +39,6 @@ session-snapshot/
 
 # Python bytecode from skill scripts
 __pycache__/
+
+# Pre-push gate local override log
+.claude/pre-push-gate/
