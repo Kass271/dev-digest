@@ -1,84 +1,114 @@
 {
-  "dashboard": {
-    "defaultTitle": "Eval Dashboard",
-    "loading": "Loading eval metrics…",
-    "casesSummary": "{count, plural, one {# eval case} other {# eval cases}} · gold set · {runs, plural, one {# run} other {# runs}}",
-    "configure": "Configure eval cases →",
-    "runEval": "Run eval ({count})",
-    "running": "Running…",
-    "metricTrend": "Metric trend",
-    "recentRuns": "Recent runs",
-    "noRuns": "No runs yet. Create an eval case and run it.",
-    "metrics": {
-      "recall": "RECALL",
-      "precision": "PRECISION",
-      "citationAccuracy": "CITATION ACCURACY"
+  "evalsTab": {
+    "metricsHeading": "EVAL METRICS",
+    "viewDashboard": "View full dashboard →",
+    "tracesPassed": "TRACES PASSED",
+    "casesHeading": "Eval cases",
+    "passing": "{passed} / {total} passing",
+    "runAll": "Run all evals",
+    "runningProgress": "Running {done}/{total}",
+    "starting": "Starting…",
+    "newCase": "New eval case",
+    "loading": "Loading eval cases…",
+    "loadError": "Could not load the eval cases.",
+    "retry": "Retry",
+    "empty": "No eval cases yet. Turn a finding into an eval case or create one.",
+    "expected": "{count, plural, one {expected # finding} other {expected # findings}}, got {got}",
+    "neverRun": "never run",
+    "runErrored": "run failed to complete",
+    "gotUnknown": "—",
+    "chipEmpty": "empty []",
+    "chipFallback": "{kind} · {file}",
+    "status": {
+      "passed": "Passed",
+      "failed": "Failed",
+      "error": "Error",
+      "never_run": "Never run"
     },
-    "legend": {
-      "recall": "Recall",
-      "precision": "Precision",
-      "citation": "Citation"
-    },
+    "runCase": "Run case {name}",
+    "editCase": "Edit case {name}",
+    "deleteCase": "Delete case {name}",
+    "confirmDelete": "Delete eval case \"{name}\"? Past runs keep its results.",
+    "history": "RUN HISTORY",
+    "runError": "Could not start the run.",
+    "errors": {
+      "eval_run_in_progress": "An eval run is already in progress for this agent.",
+      "no_eval_cases": "This agent has no eval cases to run.",
+      "rate_limited": "Too many runs started. Try again in a minute."
+    }
+  },
+  "compare": {
+    "loading": "Loading runs…",
+    "error": "Could not load the runs to compare.",
+    "close": "Close"
+  },
+  "overview": {
+    "title": "Eval Dashboard",
+    "subtitle": "Regression harness across all reviewer agents · pick an agent to see its runs",
+    "agentsHeading": "AGENTS",
+    "recentHeading": "RECENT EVAL RUNS · ALL AGENTS",
+    "runAll": "Run all agents",
+    "runAllBusy": "Starting…",
+    "runAllResult": "Started {started, plural, one {# run} other {# runs}} · skipped {skipped}",
+    "skippedReason": "{name}: {reason, select, no_eval_cases {no eval cases} eval_run_in_progress {run in progress} other {skipped}}",
+    "lastRun": "Last run v{version} · {dateTime} · {passed}/{total} pass",
+    "noRuns": "No runs yet",
+    "recall": "RECALL",
+    "precision": "PREC",
+    "citation": "CITE",
+    "openAgent": "Open eval dashboard for {name}",
+    "sparkline": "{name} recall over the last runs",
+    "loading": "Loading eval overview…",
+    "loadError": "Could not load the eval overview.",
+    "retry": "Retry",
+    "empty": "No eval cases yet — open an agent's Evals tab to add one",
+    "noRecent": "No eval runs yet.",
     "table": {
+      "ariaLabel": "Recent eval runs, all agents",
+      "agent": "Agent",
       "ranAt": "Ran at",
+      "version": "Version",
       "recall": "Recall",
       "precision": "Precision",
       "citation": "Citation",
       "pass": "Pass",
-      "cost": "Cost"
+      "status": "Status"
     },
-    "pass": "pass",
-    "fail": "fail"
+    "status": {
+      "running": "Running {done}/{total}",
+      "failed": "Failed"
+    }
   },
-  "caseEditor": {
-    "newCase": "New eval case",
-    "caseTitle": "Eval case · {name}",
-    "runCase": "Run case",
-    "running": "Running…",
-    "save": "Save",
-    "saving": "Saving…",
-    "nameLabel": "Name",
-    "namePlaceholder": "stripe-key-leak",
-    "inputLabel": "Input",
-    "tabs": {
-      "diff": "Diff",
-      "prMeta": "PR meta"
-    },
-    "diffPlaceholder": "--- a/src/config.ts\n+++ b/src/config.ts\n@@ -10,6 +10,7 @@\n+  stripeKey: \"sk_live_...\"",
-    "titleLabel": "Title",
-    "titlePlaceholder": "Add Stripe integration",
-    "bodyLabel": "Body",
-    "bodyPlaceholder": "Wire up payments via Stripe SDK.",
-    "preview": "Preview",
-    "expectedOutput": "Expected output",
-    "validJson": "valid JSON",
-    "invalidJson": "invalid JSON",
-    "lastRunPassed": "Last run passed",
-    "lastRunFailed": "Last run failed",
-    "resultSummary": "recall {recall}% · precision {precision}% · citation {citation}% · {duration}s"
-  },
-  "evalsTab": {
-    "metricsTitle": "Eval metrics",
-    "metricsSubtitle": "Recall / Precision / Citation for this agent's eval cases",
-    "casesHeading": "Eval cases",
-    "newCase": "New case",
-    "loadingCases": "Loading cases…",
-    "emptyCases": "No eval cases yet. Create one to assert this agent's expected findings on a sample diff.",
-    "neverRun": "never run",
-    "passed": "passed",
-    "failed": "failed",
-    "recallSuffix": " · recall {recall}%",
-    "run": "Run",
-    "running": "Running…",
-    "edit": "Edit",
-    "delete": "Delete"
-  },
-  "page": {
+  "dashboard": {
     "crumbSkillsLab": "Skills Lab",
     "crumbEvalDashboard": "Eval Dashboard",
-    "crumbAgents": "Agents",
-    "crumbEvals": "Evals",
-    "crumbNewCase": "New case",
-    "crumbEvalCase": "Eval case"
+    "back": "All agents",
+    "subtitle": "Regression harness · {runs, plural, one {# run} other {# runs}} on the {cases}-case set",
+    "agentSelector": "Agent",
+    "rangeSelector": "Range",
+    "range": "{days} days",
+    "runEval": "Run eval",
+    "runningProgress": "Running {done}/{total}",
+    "starting": "Starting…",
+    "metricTrend": "METRIC TREND",
+    "recentRuns": "RECENT RUNS",
+    "noRuns": "No runs in the last {days} days",
+    "loading": "Loading eval dashboard…",
+    "loadError": "Could not load the eval dashboard.",
+    "retry": "Retry",
+    "runError": "Could not start the run.",
+    "errors": {
+      "eval_run_in_progress": "An eval run is already in progress for this agent.",
+      "no_eval_cases": "This agent has no eval cases to run.",
+      "rate_limited": "Too many runs started. Try again in a minute."
+    },
+    "alert": {
+      "regression": "{dips} on v{version}{ups}",
+      "datasetChanged": "Case set changed since v{previous} — deltas are not comparable",
+      "metricDip": "{metric, select, recall {Recall} precision {Precision} citation_accuracy {Citation accuracy} other {Metric}} dipped {points, plural, one {# pt} other {# pts}}",
+      "metricName": "{metric, select, recall {recall} precision {precision} citation_accuracy {citation} other {metric}}",
+      "ups": " — {names} {count, plural, one {up} other {both up}}",
+      "join": "{a} and {b}"
+    }
   }
 }

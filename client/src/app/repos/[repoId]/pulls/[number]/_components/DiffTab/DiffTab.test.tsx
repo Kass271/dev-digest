@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, PrReviewComment, PrFile, ReviewRecord, SmartDiff } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import shell from "../../../../../../../../messages/en/shell.json";
@@ -56,9 +57,11 @@ const review = (id: string, kind: "review" | "summary", findings: FindingRecord[
 
 function renderTab(props: Partial<React.ComponentProps<typeof DiffTab>> = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-      <DiffTab prId="p1" filesCount={FILES.length} files={FILES} canComment repoFullName="o/r" headSha="abc" {...props} />
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+        <DiffTab prId="p1" filesCount={FILES.length} files={FILES} canComment repoFullName="o/r" headSha="abc" {...props} />
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
@@ -193,10 +196,13 @@ describe("DiffTab navigation target", () => {
 
   it("opens a card that becomes the target after mount, also in smart order", () => {
     smart = { data: { groups: [{ role: "core", files: [sf(BIG.path)] }], split_suggestion: SMART().split_suggestion } };
+    const qc = new QueryClient();
     const tree = (target?: { path: string }) => (
-      <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-        <DiffTab prId="p1" filesCount={1} files={[BIG]} target={target} />
-      </NextIntlClientProvider>
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+          <DiffTab prId="p1" filesCount={1} files={[BIG]} target={target} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>
     );
     const view = render(tree());
     expect(screen.queryByText("row 1")).toBeNull();

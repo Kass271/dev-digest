@@ -88,10 +88,12 @@ cd e2e && npm install && npm test
   (`vitest run --exclude '**/*.it.test.ts'`); the integration lane selects only
   it (`vitest run .it.test`). A DB-backed test that imports `test/helpers/pg.ts`
   must use the `.it.test.ts` suffix.
-- **`server/package.json` is `skip-worktree`** (a local variant diverges from the
-  committed file). CI therefore invokes the split with
-  `pnpm exec vitest run …` rather than relying on committed `test:unit` /
-  `test:integration` scripts.
+- **`server/package.json` may be `skip-worktree` on some clones** (a local variant
+  diverges from the committed file); check with `git ls-files -v server/package.json`
+  (`S` = skip-worktree, `H` = normal). Edits to a skip-worktree file are invisible to
+  `git status`, so clear the flag before changing a script (see `server/Insights.md`).
+  CI therefore invokes the split with `pnpm exec vitest run …` rather than relying on
+  committed `test:unit` / `test:integration` scripts.
 - **Hermetic by default.** Reach for `src/adapters/mocks.ts` (MockLLMProvider,
   MockGitClient) rather than real network/keys.
 - **E2E specs are deterministic batch JSON** (`e2e/specs/*.flow.json`) using
@@ -101,6 +103,37 @@ cd e2e && npm install && npm test
   because the server type-checks against `../reviewer-core/src`).
 - **`server/clones/**` is runtime data** (git-ignored) and never collected by
   any suite.
+
+## Eval pipeline check — `verify:l06`
+
+```sh
+cd server && pnpm verify:l06
+```
+
+Runs 8 named vitest files (eval scoring, case helpers, dashboard helpers, run executor, shared
+contracts byte-identity, the pre-push gate logic, the spec-present check, and one create/list
+integration test). No model call, about 4 s; Docker is optional (the `.it` file self-skips without
+it). Details: [`server/README.md`](server/README.md#pnpm-verifyl06). `server-unit.yml` triggers on
+the paths this check reads.
+
+## Pre-push gate
+
+`.claude/hooks/pre-push-gate.py` is a Claude Code `PreToolUse` hook on `Bash` (registered in
+`.claude/settings.json`). It gates only a `git push` run by Claude: other commands exit 0 at once.
+For a push it runs the fixed command `pnpm verify:l06` in `server/` and allows the push only when it
+passes; otherwise it exits 2 with the reason and the last 20 lines of output (secrets redacted).
+A timeout or a failure to start also denies.
+
+- **Timeouts:** 150 s internal (the check runs in its own process group, killed on timeout); 180 s
+  hook timeout in `settings.json`. `PRE_PUSH_GATE_TIMEOUT_S` can only lower the 150 s, for tests.
+- **Override (a person only):** start Claude Code with `PRE_PUSH_GATE_ACCEPT_RISK="<reason>"`. Each
+  use is appended (reason redacted, cut to 500 chars) to `.claude/pre-push-gate/overrides.log`. An agent
+  must never set it.
+- **Detected:** `git push` anywhere in a compound command, `git -C <dir> push` with a bare or
+  quoted dir, options before `push`, a path-prefixed binary (`/usr/bin/git push`).
+- **Out of scope:** variable-expanded forms such as `$GIT push` or `g=git; $g push` are not detected,
+  and a push from your own terminal is not gated.
+- Tests: `server/test/pre-push-gate.test.ts` (part of `verify:l06`).
 
 ## Prompt logging tests
 

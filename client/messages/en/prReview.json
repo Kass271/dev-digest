@@ -10,7 +10,12 @@
     "replyPlaceholder": "Reply to the author about this finding…",
     "sendReply": "Send reply",
     "cancel": "Cancel",
-    "outsideIntent": "Outside stated intent"
+    "outsideIntent": "Outside stated intent",
+    "turnIntoEvalCase": "Turn into eval case",
+    "evalCaseHint": "Accept or dismiss the finding first",
+    "evalCaseLoading": "Preparing eval case…",
+    "evalCaseAgentMissing": "The agent that produced this finding no longer exists, so it cannot become an eval case.",
+    "evalCaseError": "Could not prepare the eval case. Try again."
   },
   "trifecta": {
     "lethal": "LETHAL TRIFECTA — ALL 3 PRESENT",

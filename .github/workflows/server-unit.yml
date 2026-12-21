@@ -19,11 +19,17 @@ on:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'client/src/vendor/shared/**'
+      - '.claude/hooks/pre-push-gate.py'
+      - 'specs/eval-pipeline.md'
       - '.github/workflows/server-unit.yml'
   pull_request:
     paths:
       - 'server/**'
       - 'reviewer-core/**'
+      - 'client/src/vendor/shared/**'
+      - '.claude/hooks/pre-push-gate.py'
+      - 'specs/eval-pipeline.md'
       - '.github/workflows/server-unit.yml'
 
 permissions:

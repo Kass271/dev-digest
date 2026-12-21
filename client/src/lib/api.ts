@@ -8,6 +8,15 @@ import type {
   ConventionAcceptResult,
   ConventionCandidate,
   ConventionUpdate,
+  EvalCase,
+  EvalCaseDraft,
+  EvalCaseInput,
+  EvalCaseListItem,
+  EvalDashboard,
+  EvalOverview,
+  EvalRunAllResult,
+  EvalRunDetail,
+  EvalRunSummary,
   PrIntentResponse,
   SmartDiffResponse,
   BlastResponse,
@@ -172,3 +181,22 @@ export const generateOnboardingTour = (repoId: string) =>
 export const getBrief = (prId: string) => api.get<PrBriefResponse>(`/pulls/${prId}/brief`);
 /** Generate the brief with one LLM call (slow: up to ~2 min). 409 `brief_in_progress` / `brief_no_files`. */
 export const generateBrief = (prId: string) => api.post<PrBriefResponse>(`/pulls/${prId}/brief`);
+
+/* ---- Evals (eval-pipeline IF-1..IF-10) — used by hooks/evals.ts ---- */
+
+export const listEvalCases = (agentId: string) =>
+  api.get<EvalCaseListItem[]>(`/agents/${agentId}/eval-cases`);
+export const createEvalCase = (agentId: string, input: EvalCaseInput) =>
+  api.post<EvalCase>(`/agents/${agentId}/eval-cases`, input);
+export const updateEvalCase = (id: string, input: EvalCaseInput) =>
+  api.put<EvalCase>(`/eval-cases/${id}`, input);
+export const deleteEvalCase = (id: string) => api.del<{ ok: boolean }>(`/eval-cases/${id}`);
+export const createEvalCaseDraft = (findingId: string) =>
+  api.post<EvalCaseDraft>(`/findings/${findingId}/eval-case-draft`);
+export const startEvalRun = (agentId: string, caseIds?: string[] | null) =>
+  api.post<EvalRunSummary>(`/agents/${agentId}/eval-runs`, caseIds ? { case_ids: caseIds } : undefined);
+export const getEvalDashboard = (agentId: string, days: number) =>
+  api.get<EvalDashboard>(`/agents/${agentId}/eval-dashboard?days=${days}`);
+export const getEvalRun = (id: string) => api.get<EvalRunDetail>(`/eval-runs/${id}`);
+export const getEvalOverview = () => api.get<EvalOverview>("/evals/overview");
+export const runAllEvals = () => api.post<EvalRunAllResult>("/evals/run-all");
