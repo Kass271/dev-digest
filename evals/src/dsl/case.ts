@@ -12,7 +12,7 @@ import { test, expect } from "vitest";
 import { DEFAULT_THRESHOLD } from "../config.js";
 import { skillTask, agentTask, workflowTask } from "../tasks.js";
 import { runClaude, type Result, type RunOptions } from "../runtime/run-claude.js";
-import { patternMatch } from "../scoring/pattern-match.js";
+import { groundingScore } from "../scoring/pattern-match.js";
 import { llmJudge, type Verdict } from "../scoring/llm-judge.js";
 import { logTrace, logVerdict } from "../logging/log.js";
 import { record } from "../records/record.js";
@@ -28,6 +28,8 @@ export interface QualityCase {
   practices?: string[];
   /** Substrings that must ALL appear before the judge runs (cheap-tier gate). */
   grounding?: string[];
+  /** Substrings that must NOT appear; any hit fails the same cheap gate (optional, backward compatible). */
+  forbidden?: string[];
   /** Judge score gate (default 0.6). */
   threshold?: number;
   maxTurns?: number;
@@ -97,7 +99,9 @@ function runQualityCases(artifact: string, cases: QualityCase[], task: Task): vo
       let verdict: Verdict | undefined;
       try {
         // Cheap deterministic tier first — the grounding gate. When it fails the judge is skipped.
-        if (c.grounding?.length) grounded = patternMatch(result.text, c.grounding);
+        if (c.grounding?.length || c.forbidden?.length) {
+          grounded = groundingScore(result.text, c.grounding, c.forbidden);
+        }
         if (c.practices?.length && (grounded === undefined || grounded === 1)) {
           verdict = await llmJudge(result.text, c.practices);
           logVerdict(c.name, verdict);

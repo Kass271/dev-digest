@@ -1,11 +1,11 @@
 ---
 name: unit-testing
-description: Rules for writing standard DevDigest unit tests (`*.test.ts`, Vitest) in server, reviewer-core, mcp and the client's non-component code — fixed clock, cleanup after each test, mocks only at I/O boundaries, a fake LLM provider and no snapshots of dynamic output. Use whenever you write, change or review a `*.test.ts` file. Not for `*.it.test.ts` integration tests, `*.test.tsx` component tests (use react-testing-library) or e2e flows.
+description: Rules for writing standard DevDigest unit tests (`*.test.ts`, Vitest) in server, reviewer-core, mcp and the client's non-component code — fixed clock, cleanup after each test, mocks only at I/O boundaries, a fake LLM provider, no snapshots of dynamic output, and a comment stating the expected behaviour before each assertion. Use whenever you write, change or review a `*.test.ts` file. Not for `*.it.test.ts` integration tests, `*.test.tsx` component tests (use react-testing-library) or e2e flows.
 ---
 
 # Unit testing (`*.test.ts`)
 
-Five rules for standard unit tests. They apply to every `*.test.ts` file in `server/`, `reviewer-core/`, `mcp/` and `client/` (hooks, helpers, API clients).
+Six rules for standard unit tests. They apply to every `*.test.ts` file in `server/`, `reviewer-core/`, `mcp/` and `client/` (hooks, helpers, API clients).
 
 **Out of scope:** `*.it.test.ts` (real Postgres, see `TESTING.md`), `*.test.tsx` component tests (`react-testing-library` skill) and `e2e/` flows.
 
@@ -72,6 +72,7 @@ Unit tests never call a real model and never need an API key.
   ```
 - Code with its own client interface (for example `{ complete(req) }`): write a small fake class or object in the test that implements that interface, returns canned responses and records each request. Pass it in as the code expects; do not `vi.mock` the module that creates the real client.
 - Assert what was sent to the model through the fake's recorded calls (`llm.calls`), not by spying on internals.
+- Where the response has a schema, fixtures returned by the fake must satisfy the real Zod schema, so a schema change breaks the test.
 - For failure paths (timeout, invalid JSON, refusal) subclass or wrap the fake to throw or return the bad payload; do not hit a real provider.
 
 ## 5. Avoid snapshots of dynamic output
@@ -82,10 +83,25 @@ Do not use `toMatchSnapshot` / `toMatchInlineSnapshot` on output that contains a
 - An inline snapshot is acceptable only for fully deterministic output built from fixed input (example: `reviewer-core/test/project-context.test.ts`), and only when it is small enough to review in a diff.
 - Never update a snapshot just to make a test pass; find out why it changed.
 
+## 6. Comment the expected behaviour before each assertion
+
+Every `expect` (or a tight group of `expect`s checking one behaviour) is preceded by a one-line comment saying **what should happen and why**, in terms of behaviour, not code:
+
+```ts
+const res = await app.inject({ method: 'GET', url: `/pulls/${unknownId}/intent` });
+
+// A PR outside this workspace is not found: 404, never 500 or another tenant's data.
+expect(res.statusCode).toBe(404);
+```
+
+- Say the expected outcome, not "check status code".
+- A failing assertion plus its comment must tell the reader which behaviour broke.
+
 ## Checklist
 
 - [ ] Time is frozen or injected wherever the code reads it.
 - [ ] `afterEach` restores mocks, globals, envs, timers; temp files removed; apps closed.
 - [ ] Only I/O boundaries are mocked; no internal module is `vi.mock`ed.
-- [ ] LLM calls go through `MockLLMProvider`.
+- [ ] LLM calls go through `MockLLMProvider` with schema-valid fixtures.
 - [ ] No snapshot of output with timestamps, ids, LLM text or unstable order.
+- [ ] Each assertion has a comment stating the expected behaviour.

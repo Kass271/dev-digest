@@ -368,6 +368,11 @@ export const cases: SkillCase[] = [
 
 `kind`: `quality` (judge) · `grounding` (patternMatch only, must equal 1).
 
+`forbidden` (optional, `string[]`): substrings that must **not** appear in the output. The cheap
+gate (`groundingScore` in `src/scoring/pattern-match.ts`) is case-insensitive and returns `0` when
+**any** forbidden substring appears, even if every `grounding` substring is present; the judge is
+then skipped, as for any failed gate. Use it for wrong-answer markers (e.g. a rule the skill removed).
+
 ### Workflow case (`WorkflowCase`)
 
 Trace-asserted, not judged — a discriminated union routed by `kind`. The folder is organized by
@@ -422,9 +427,10 @@ pnpm vitest run src/records/stats.test.ts       # the only non-model unit test (
 ### `eval:repeat` — stability of one thing
 
 ```bash
-pnpm eval:repeat <vitest pattern> [-n times=5] [-t testNamePattern] [--label name]
+pnpm eval:repeat <vitest pattern> [-n times=2] [-t testNamePattern] [--label name]
 pnpm eval:repeat skills/onion-architecture -n 5 --label baseline
 ```
+`-n` defaults to 2 and is **capped at 5** (larger values print a notice and run 5) to bound token spend.
 Runs the pattern N times, then prints per-test pass rate, a per-**practice** table
 (`passed/total (pct)`), and metric stats (`turns`, `duration_ms`, `tokens_out` as mean ± stddev;
 n<5 prints an "indicative only" caveat). `--label` saves the aggregate to

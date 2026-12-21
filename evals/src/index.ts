@@ -20,7 +20,7 @@ export {
 // Lower-level pieces, exported for the occasional bespoke test.
 export { skillTask, agentTask, workflowTask } from "./tasks.js";
 export { runClaude, type Result, type RunOptions, type Metrics } from "./runtime/run-claude.js";
-export { patternMatch } from "./scoring/pattern-match.js";
+export { patternMatch, groundingScore } from "./scoring/pattern-match.js";
 export { llmJudge, type Verdict } from "./scoring/llm-judge.js";
 export { logTrace, logVerdict } from "./logging/log.js";
 export { skillContent, agentContent } from "./artifacts/load.js";
