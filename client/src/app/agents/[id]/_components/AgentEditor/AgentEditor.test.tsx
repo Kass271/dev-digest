@@ -110,13 +110,18 @@ describe("Agent Editor Context tab", () => {
   };
   const box = (name: string) => screen.findByRole("checkbox", { name });
 
-  it("offers Config, Skills, Context in order, on the active repository (AC-35)", async () => {
+  it("offers Config, Skills, Context, Evals in order, on the active repository (AC-35)", async () => {
     twoRepos();
     renderEditor(<Tabbed />);
-    expect(VALID_TABS).toEqual(["config", "skills", "context"]);
+    expect(VALID_TABS).toEqual(["config", "skills", "context", "evals"]);
     expect(await box("docs/two.md")).not.toBeChecked();
     const names = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(names.filter((n) => ["Config", "Skills", "Context"].includes(n ?? ""))).toEqual(["Config", "Skills", "Context"]);
+    expect(names.filter((n) => ["Config", "Skills", "Context", "Evals"].includes(n ?? ""))).toEqual([
+      "Config",
+      "Skills",
+      "Context",
+      "Evals",
+    ]);
     expect(screen.getByRole("combobox", { name: "Repository" })).toHaveValue("r2");
   });
 

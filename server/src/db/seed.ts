@@ -10,6 +10,7 @@ import {
   API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
+import { seedEvalCases } from './seed-eval-cases.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -244,6 +245,9 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.name, a.name)));
     if (!existing) await db.insert(t.agents).values(a);
   }
+
+  // ---- curated eval cases for the Security Reviewer (idempotent by agent + name) ----
+  await seedEvalCases(db, workspaceId);
 
   // ---- sample skills (idempotent by workspace + name) ----
   // Linked to a seeded agent only when the skill is first created, so a user

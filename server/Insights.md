@@ -425,3 +425,15 @@
 - **Where:** `server/test/intent.it.test.ts`
 - **Evidence:** `vitest run .it.test`: 109/110 with "(f)" failing; the file alone passed 11/11 three times and the full lane then passed 110/110. The run followed the switch to `classifyLlmFailure`, which these results do not implicate.
 - **Suggestion:** Treat both review-run cases as load-sensitive; capture the assertion message on the next failure.
+
+### 2026-12-20 - TESTING.md says server/package.json is skip-worktree, but this checkout does not set the flag
+- **Category:** Contradiction
+- **Where:** `TESTING.md:91-94`, `server/package.json`
+- **Evidence:** `git ls-files -v server/package.json` prints `H` (tracked normally), not `S`; the flag is per clone, so whether a new script such as `verify:l06` gets committed depends on the machine, while TESTING.md states it as a repo fact. The eval-pipeline spec writer took the doc at its word and warned the script could never be committed.
+- **Suggestion:** Reword TESTING.md as "may be skip-worktree on some clones; check with `git ls-files -v`", and before committing a new server script confirm it appears in `git diff --cached`.
+
+### 2026-12-20 - Template eval tables lose run history on case delete and orphan cases on agent delete
+- **Category:** Potential problem
+- **Where:** `server/src/db/migrations/0000_init.sql:120,129,376-377`
+- **Evidence:** `eval_runs.case_id` references `eval_cases(id)` `ON DELETE cascade`, so deleting a case deletes every past run of it; `eval_cases.owner_id` (agent or skill id) has no foreign key, so deleting an agent leaves its cases behind. Found while specifying `specs/eval-pipeline.md`.
+- **Suggestion:** Keep run history in a run-level record that copies the case snapshot instead of depending on the case row, and delete an owner's cases in the service (or add a cleanup) when an agent is removed.

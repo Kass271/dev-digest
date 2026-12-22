@@ -1,0 +1,37 @@
+## Verification ledger (≤ 8 KB)
+- AC-1..AC-9, AC-11 · mechanical scoring, dataset version · `modules/evals/{scoring,dataset-version}.ts` · `cd server && pnpm exec vitest run test/eval-scoring.test.ts`
+- AC-5, AC-10, AC-31, AC-44, AC-46(server) · executor: calls, snapshot, errors, logs, null cost · `modules/evals/run-executor.ts` · `pnpm exec vitest run test/eval-run-executor.test.ts`
+- AC-12 · eval contracts identical · both `contracts/eval.ts` · `pnpm exec vitest run test/eval-contracts.test.ts`
+- AC-15, AC-16, AC-17(IF-1..5), AC-18, AC-19 · case CRUD, validation, draft · `modules/evals/{helpers,service,repository,routes}.ts` · `pnpm exec vitest run test/eval-helpers.test.ts test/eval-cases.it.test.ts`
+- AC-13, AC-14, AC-17(IF-6..8), AC-25, AC-28, AC-30, AC-34, AC-35, AC-41, AC-45, AC-47(server) · runs API, dashboard, reaper, cascade · `run-service.ts`, `routes.ts`, `app.ts`, `dashboard-helpers.ts` · `pnpm exec vitest run test/eval-runs.it.test.ts test/eval-dashboard-helpers.test.ts`
+- AC-40 · seed ≥ 8 cases, idempotent · `db/seed*.ts` · `pnpm exec vitest run test/eval-seed.it.test.ts`
+- AC-43 · gate pass-through · `.claude/hooks/pre-push-gate.py` · `pnpm exec vitest run test/pre-push-gate.test.ts`
+- AC-20 · FindingCard action · `FindingCard/**` · `cd client && pnpm exec vitest run "src/app/repos/[repoId]/pulls/[number]/_components/FindingCard"`
+- AC-21..AC-24, AC-42 · Case Editor · `components/eval-case-editor/**` · `pnpm exec vitest run src/components/eval-case-editor`
+- AC-26, AC-27, AC-29, AC-46(client) · Evals tab · `AgentEditor/**/EvalsTab/**`, `lib/hooks/evals.ts` · `pnpm exec vitest run "src/app/agents/[id]" src/lib/hooks/evals.test.tsx`
+- AC-32, AC-33 · overview + sidebar · `app/eval/**`, `vendor/ui/nav.ts` · `pnpm exec vitest run src/app/eval`
+- AC-36 · agent dashboard page · `app/eval/[agentId]/**` · `pnpm exec vitest run "src/app/eval/[agentId]"`
+- AC-37, AC-38, AC-39, AC-47(client) · runs table, compare, trend · `components/eval/**` · `pnpm exec vitest run src/components/eval`
+- V-1 · p95 ≤ 300 ms · eval read routes · measurement by the user (Risks)
+- V-2 · verify:l06 ≤ 120 s, Docker off and on · `server/package.json` · `cd server && time pnpm verify:l06`
+- V-3, V-5, V-6, V-7, V-14 · model and user demos · — · user at hand-over (D-8)
+- V-4 · Evals tab demo with a stub/real LLM · client + server · user/main session demo
+- V-8, V-15 · gate inspection, deny paths, < 1 s · `pre-push-gate.py`, `.claude/settings.json` · `test/pre-push-gate.test.ts` + inspection
+- V-9 · removed vs restored series · `evals/**`, `SKILL.md` · user U1 + after S21: `pnpm eval:repeat skills/unit-testing -n 3 --label restored && pnpm eval:delta removed restored`
+- V-10 · PR lists checks; migrations; CI paths · `server-unit.yml`, docs · inspection + `git status --porcelain server/src/db/migrations`
+- V-11, V-12, V-13 · a11y keyboard, i18n, lifecycle logs · client, executor · inspection
+- FR-067, FR-068 · trial cap 5, threshold 0.8 · `evals/src/repeat.ts`, `unit-testing.cases.ts` · inspection + `cd evals && pnpm typecheck`
+- FR-069 · CI path filter · `.github/workflows/server-unit.yml` · inspection
+- S1–S22 · per step: see each step's Verify
+- C1–C15 · constraints · inspection by plan-verifier/reviewers
+- T1, T2, T2b, T3, T3b, T4a, T4b, T5, T6, T7, T8, T9 · reports at `.claude/work/eval-pipeline/reports/<T>.md`
+- WC · whole-change · — · server unit + it, `verify:l06`, client, evals, `cmp` of contracts, migrations status, staged `package.json`
+- Spec coverage map:
+  - FR-001 → AC-15, AC-16 · FR-002..FR-004 → AC-15 · FR-005 → AC-16 · FR-006 → AC-10, AC-28 · FR-007 → AC-20 · FR-008 → AC-19, AC-20 · FR-009 → AC-18, AC-19 · FR-010 → AC-18, AC-21 · FR-011 → AC-21 · FR-012 → AC-19
+  - FR-013..FR-015 → AC-22 · FR-016, FR-017 → AC-23 · FR-018 → AC-24 · FR-019 → AC-10, AC-13 · FR-020 → AC-11 · FR-021 → AC-13, AC-45 · FR-022 → AC-10 · FR-023, FR-024 → AC-14 · FR-025 → AC-1..AC-9
+  - FR-026 → AC-13, AC-31 · FR-027 → AC-3, AC-6, AC-7, AC-13, AC-46 · FR-028, FR-029 → AC-31 · FR-030 → AC-30 · FR-031 → AC-13, AC-45, AC-47 · FR-032 → AC-13, AC-27 · FR-033 → AC-25
+  - FR-034..FR-036 → AC-26 · FR-037 → AC-27 · FR-038 → AC-26, AC-37 · FR-039 → AC-29 · FR-040 → AC-32 · FR-041 → AC-32, AC-33 · FR-042 → AC-32 · FR-043 → AC-34 · FR-044 → AC-36 · FR-045 → AC-35, AC-36 · FR-046 → AC-35 · FR-066 → AC-26, AC-35
+  - FR-047 → AC-37 · FR-048 → AC-38, AC-47 · FR-049 → AC-38 · FR-050 → AC-26, AC-38 · FR-051..FR-053 → AC-39 · FR-054 → AC-40 · FR-055 → V-2, V-10 · FR-056 → AC-1, AC-3, AC-5, AC-10, AC-12 · FR-057 → V-7, V-8 · FR-058 → AC-43 · FR-059..FR-061 → V-8 · FR-062..FR-064 → V-9 · FR-065 → AC-41 · FR-067, FR-068 → V-9 · FR-069 → V-10
+  - NFR-001 → AC-17 · NFR-002 → AC-42 · NFR-003 → AC-44 · NFR-004 → AC-5, V-14 · NFR-005 → V-1 · NFR-006 → AC-15, AC-32 · NFR-007 → AC-30, AC-31 · NFR-008 → AC-37, V-11 · NFR-009 → V-12 · NFR-010 → AC-44, V-13 · NFR-011 → AC-12, V-10 · NFR-012 → AC-28, AC-41 · NFR-013 → V-2 · NFR-014 → AC-43, V-8, V-15
+  - EC-1..EC-4 → AC-19 (EC-3 also AC-20) · EC-5 → AC-10 · EC-6 → AC-28 · EC-7 → AC-14, AC-26 · EC-8..EC-10 → AC-6 · EC-11, EC-12 → AC-8 · EC-13 → AC-9 · EC-14 → AC-31 · EC-15 → AC-30 · EC-16 → AC-14, AC-27 · EC-17 → AC-34 · EC-18, EC-19 → AC-38 · EC-20 → AC-39 · EC-21 → AC-22 · EC-22, EC-23 → AC-15 · EC-24 → AC-42 · EC-25 → AC-47 · EC-26 → AC-46 · EC-27 → V-7, V-8 · EC-28 → V-8 · EC-29 → AC-41 · EC-30 → AC-31
+  - AC-1..AC-47 → rows above · V-1..V-15 → rows above

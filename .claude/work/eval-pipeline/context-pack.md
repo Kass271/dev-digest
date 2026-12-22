@@ -1,0 +1,36 @@
+## Context pack (≤ 3 KB)
+- **Insights:**
+  - server: "Vendored shared copies drifted"; "Editing an applied migration is silently skipped"; "A failed background job becomes an unhandled rejection"; "No transactions anywhere; version bump races"; "5xx leak raw messages".
+  - server: "POST with an empty body arrives as null"; "run_traces/LOG_REDACT_PATHS" (no `content`/`diff`/`body`/`text`/`preview` log keys); "buildApp logs a DB warning without Postgres"; "A single LLM call is not one request"; wall-clock flakes → CPU time.
+  - server: "Seeded PR #482 has no patches"; 2026-12-20 skip-worktree and eval tables.
+  - client: "Runtime value import from @devdigest/shared 500s every page"; "Global mutation error toast double-reports"; "Checkbox had no accessible name"; "Draft lost on tab switch"; "user-event not installed"; "next dev misses new route folders".
+- **Constraints:**
+  - C1 eval.ts identical in both copies (CLAUDE.md).
+  - C2 new migration only; the user applies it (server/AGENTS.md).
+  - C3 repos take `workspaceId` (server/AGENTS.md).
+  - C4 route schema = shape, codes from the service (spec §9.2).
+  - C5 module + container ports (server/AGENTS.md).
+  - C6/C7 client hooks, i18n, type-only shared, mirrored limits (client/AGENTS.md).
+  - C8 content-free logs (app.ts:54-62).
+  - C9 failure is state (server Insights).
+  - C10 bound input before parsing; no range loops (spec NFR-006).
+  - C11 reviewer-core unchanged.
+  - C12 RTL overrides (react-testing-library).
+  - C13 constant gate command (FR-059).
+  - C14 evals uses pnpm; no model runs by agents (D-8).
+  - C15 no commit/push/apply (implement §8).
+- **Skills:**
+  - server/src/modules → onion-architecture (§4 ports, §5 services, §7 thin routes, §10 cross-module), fastify-best-practices.
+  - server/src/db → drizzle-orm-patterns, postgresql-table-design (FK indexes, constraints).
+  - contracts → zod, typescript-expert.
+  - client/src → frontend-architecture (§2 placement, §5 hooks, §6 data), react-best-practices, next-best-practices.
+  - client tests → react-testing-library (DevDigest overrides).
+- **Known debt touching these files:**
+  - `server/src/modules/**` "whole container" (services take the Container).
+  - `server/src/**` "transaction".
+  - `server/src/modules/*/routes.ts` "response schema".
+  - `server/src/app.ts` "5xx message leak".
+  - `reviewer-core/src/grounding.ts` "unbounded range loop" (do not copy it).
+  - `client/src/lib/hooks/**` "query key" (new code uses the `evalKeys` factory).
+  - `client/src/**` "i18n".
+  - `server/src/modules/agents/**` "skill/workspace".

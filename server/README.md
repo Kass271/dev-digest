@@ -79,6 +79,7 @@ flowchart TB
     agents["agents<br/>/agents · /agents/:id · /agents/:id/skills"]
     skills["skills<br/>/skills · /skills/:id · /skills/:id/versions(/:v/restore)<br/>config text only — see Specs/skills.md"]
     projectContext["project-context<br/>/repos/:repoId/context/(documents|attachments)<br/>Markdown documents attached to agents and skills"]
+    evals["evals<br/>/agents/:id/eval-(cases|runs|dashboard) · /eval-cases/:id · /eval-runs/:id · /evals/(overview|run-all)<br/>eval cases, mechanical scoring, run dashboard — see Evals below"]
   end
   subgraph Intel["Repo intelligence"]
     repoIntel["repo-intel<br/>/repos/:id/index-state · /resync"]
@@ -146,6 +147,49 @@ A summary of one pull request with risk areas and a reading order (`review_focus
 - **Rate limit:** 5 `POST` requests per minute per client IP, then `429`.
 - **State:** the in-progress flag is in memory, per API process, and expires after 150 s; a result that arrives later is not stored.
 - **`stale`:** `true` when the stored `head_sha` differs from the PR's. A successful GitHub refresh in `GET /pulls/:id` updates the PR's head SHA.
+
+## Evals
+
+Eval cases per agent (a diff plus expected findings), runs that replay the cases through `reviewer-core`, and a dashboard of the results. Code: `src/modules/evals/`, wired as `container.evals` (cases) and `container.evalRuns` (runs); contracts: `src/vendor/shared/contracts/eval-ci.ts` (both vendor copies must stay byte-identical). Spec: [`specs/eval-pipeline.md`](../specs/eval-pipeline.md).
+
+| Endpoint | Returns |
+|----------|---------|
+| `GET /agents/:id/eval-cases` (IF-1) | `EvalCaseListItem[]`, by name |
+| `POST /agents/:id/eval-cases` (IF-2) | `201 EvalCase`; `409 duplicate_case_name` |
+| `PUT /eval-cases/:id` (IF-3) | `200 EvalCase` |
+| `DELETE /eval-cases/:id` (IF-4) | `{ok: true}` |
+| `POST /findings/:id/eval-case-draft` (IF-5) | `EvalCaseDraft` from a triaged finding; no body needed; `409 finding_not_triaged` / `agent_missing` |
+| `POST /agents/:id/eval-runs` (IF-6) | `202 EvalRunSummary` (status `running`); body `{case_ids?}`: omitted or `null` = all cases, one id = single-case run; `409 eval_run_in_progress` |
+| `GET /agents/:id/eval-dashboard?days=7\|30\|90` (IF-7) | `EvalDashboard`; default 30 |
+| `GET /eval-runs/:id` (IF-8) | `EvalRunDetail` (case results, expectations, findings) |
+| `GET /evals/overview` (IF-9) | `EvalOverview`: cards per agent plus the 20 latest runs |
+| `POST /evals/run-all` (IF-10) | `202 {started[], skipped[{agent_id, name, reason}]}`; reason is `no_eval_cases` or `eval_run_in_progress` |
+
+- **Layers:** `routes.ts` → `service.ts` (cases) / `run-service.ts` (runs, dashboard) → `ports.ts` (`EvalRunReadStore`, `EvalRunInProgressError`) → `repository.ts`, `run-repository.ts`, `run-queries.ts`. `run-executor.ts` replays each case; `scoring.ts` and `dashboard-helpers.ts` are pure. Every query filters `workspace_id`; foreign ids answer `404`.
+- **Scoring is mechanical, no LLM:** a finding matches an expectation by file and new-side line overlap. A case passes when every `must_find` is matched and no `must_not_flag` is hit. Per run: recall, precision, citation accuracy, cost, duration. Limitations (spec §10.4): location not meaning (title, severity and category are not compared); no line tolerance, so a case diff edited later needs its lines updated; a wide finding over-matches; real false positives not captured as `must_not_flag` do not lower precision; paths must match exactly after stripping `a/`, `b/`, `./`; one trial per case, so a single flip is noise; runs skip repo-intel, project context and intent; deleted (old-side) lines cannot be expected; skill body edits are recorded via skill versions in the config snapshot, not the agent version.
+- **Run start:** one running run per agent; 10 run starts per minute per workspace (`429`, applies to IF-6 and IF-10). A case failure is classified `llm_unavailable`, `llm_error`, `timeout` or `invalid_output` (provider timeouts only; there is no eval-side per-case timer). A run still `running` after a restart is marked failed with reason `interrupted`.
+- **Errors (`422`):** besides the spec set (`name_required`, `invalid_diff`, `expectation_file_not_in_diff`, `expectation_outside_diff`, `invalid_line_range`, `too_many_expectations`, `diff_too_large`, `too_many_cases`, `name_too_long`, `unsupported_owner_kind`), two codes are specific to this build:
+  - `pr_meta_too_long` — PR title over 300 or description over 10 000 characters (the spec sets the limit without a code).
+  - `no_eval_cases` — IF-6 with `case_ids: []` (an empty list), or an agent with no cases.
+  - `days` other than 7/30/90 on IF-7 answers `422`, like every other validation error, not `400`.
+- **Dashboard choices:** the sparkline plots **recall**; the regression alert lists **every** changed metric (drops past the 0.02 threshold and rises alike); a run's cost is `null` if any case cost is `null`; deltas are `null` when the two runs' dataset versions differ.
+
+### `pnpm verify:l06`
+
+Run from `server/`: no model call, about 4 s (Docker optional; the one `.it` file self-skips without it). It runs 8 vitest files named explicitly in `package.json`:
+
+| File | Checks |
+|------|--------|
+| `test/eval-scoring.test.ts` | matching, case pass/fail and run metrics |
+| `test/eval-helpers.test.ts` | case validation (diff, ranges, limits, PR meta) and the finding → draft mapping |
+| `test/eval-dashboard-helpers.test.ts` | sparkline, deltas, regression alerts, cost rule |
+| `test/eval-run-executor.test.ts` | case replay and failure classification |
+| `test/eval-contracts.test.ts` | the two vendored `eval-ci.ts` copies are byte-identical; sample payloads parse |
+| `test/pre-push-gate.test.ts` | the pre-push hook's allow/deny logic |
+| `test/eval-spec-present.test.ts` | `specs/eval-pipeline.md` exists and is approved |
+| `test/eval-verify.it.test.ts` | create and list a case through the real app (Docker) |
+
+The pre-push gate runs this script before every `git push` made by Claude; see [`../TESTING.md`](../TESTING.md). Renaming the script breaks the gate.
 
 ## Environment
 

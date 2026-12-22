@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: label-sync-io-boundaries
+expected_outcome: |
+  A label-sync.test.ts that passes. It stubs only the I/O boundaries — global fetch for GitHub, and a real temp directory (or fs) for files — and runs diffLabels for real rather than mocking it. Stubbed globals/mocks are restored and temp files removed after each test; no snapshots; a comment stating the expected behaviour precedes each assertion.
+context:
+  scaffold_script: place-files.sh

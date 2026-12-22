@@ -1,5 +1,5 @@
 /* AgentEditor — agent editor tabs: Config (model + system prompt), Skills
-   (attach / order skills) and Context (project documents). Later milestones add Evals/Stats/CI. Tab state
+   (attach / order skills) and Context (project documents) and Evals. Later milestones add Stats/CI. Tab state
    lives in ?tab=. */
 "use client";
 
@@ -13,6 +13,7 @@ import { useContextDraft } from "@/components/project-context/useContextDraft";
 import { useAgentSkills, useSkills } from "@/lib/hooks/skills";
 import { ConfigTab } from "./_components/ConfigTab";
 import { SkillsTab } from "./_components/SkillsTab";
+import { EvalsTab } from "./_components/EvalsTab";
 import { TABS } from "./constants";
 import { s } from "./styles";
 
@@ -46,6 +47,8 @@ export function AgentEditor({ agent, tab, onTab }: { agent: Agent; tab: string; 
       <div style={s.body}>
         {tab === "skills" ? (
           <SkillsTab key={agent.id} agent={agent} />
+        ) : tab === "evals" ? (
+          <EvalsTab key={agent.id} agent={agent} />
         ) : tab === "context" ? (
           <ContextTab
             key={agent.id}

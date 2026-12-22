@@ -46,6 +46,14 @@ import { OnboardingService } from '../modules/onboarding/service.js';
 import { RepoService } from '../modules/repos/service.js';
 import { BriefRepository } from '../modules/brief/repository.js';
 import { BriefService } from '../modules/brief/service.js';
+import { EvalsRepository } from '../modules/evals/repository.js';
+import { EvalCasesService } from '../modules/evals/service.js';
+import { EvalRunExecutor } from '../modules/evals/run-executor.js';
+import { EvalRunQueries } from '../modules/evals/run-queries.js';
+import { EvalRunRepository } from '../modules/evals/run-repository.js';
+import { EvalRunService } from '../modules/evals/run-service.js';
+import type { EvalLogger } from '../modules/evals/ports.js';
+import { fileSectionOf } from '../modules/evals/helpers.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
@@ -104,6 +112,11 @@ export class Container {
   private _projectContext?: ProjectContextService;
   private _onboarding?: OnboardingService;
   private _brief?: BriefService;
+  private _evalsRepo?: EvalsRepository;
+  private _evals?: EvalCasesService;
+  private _evalRuns?: EvalRunService;
+  /** Set by the app after construction; eval run logs carry ids and numbers only. */
+  evalLogger?: EvalLogger;
   private _repoIntel?: RepoIntel;
   private _depgraph?: DepGraph;
   private _tokenizer?: Tokenizer;
@@ -226,6 +239,63 @@ export class Container {
       llm: (provider) => this.llm(provider),
       countTokens: (text) => this.tokenizer.count(text),
     }));
+  }
+
+  get evalsRepo(): EvalsRepository {
+    return (this._evalsRepo ??= new EvalsRepository(this.db));
+  }
+
+  /** Eval cases (CRUD + draft from a finding), built with narrow ports. */
+  get evals(): EvalCasesService {
+    return (this._evals ??= new EvalCasesService({
+      store: this.evalsRepo,
+      fileDiff: (workspaceId, prId, path) => this.evalFileDiff(workspaceId, prId, path),
+    }));
+  }
+
+  /** Eval runs (start, read, reaper); the executor and its store are wired here. */
+  get evalRuns(): EvalRunService {
+    if (this._evalRuns) return this._evalRuns;
+    const logger: EvalLogger = {
+      info: (o, m) => this.evalLogger?.info(o, m),
+      warn: (o, m) => this.evalLogger?.warn(o, m),
+      error: (o, m) => this.evalLogger?.error(o, m),
+    };
+    const store = new EvalRunRepository(this.db);
+    return (this._evalRuns = new EvalRunService({
+      queries: new EvalRunQueries(this.db),
+      store,
+      skills: (workspaceId, agentId) => this.skills.effectiveForAgent(workspaceId, agentId),
+      executor: new EvalRunExecutor({
+        store,
+        resolveLlm: (provider) => this.llm(provider as 'openai' | 'anthropic' | 'openrouter'),
+        logger,
+        now: () => Date.now(),
+      }),
+      logger,
+      now: () => new Date(),
+    }));
+  }
+
+  /**
+   * Unified diff text of one file of a PR: the stored `pr_files.patch` under a
+   * synthetic header, else that file's section of `git diff base...head`. Empty when
+   * neither is available (no patch, no clone, or the file is not in the PR).
+   */
+  private async evalFileDiff(workspaceId: string, prId: string, path: string): Promise<string> {
+    const pull = await this.reviewRepo.getPull(workspaceId, prId);
+    if (!pull) return '';
+    const files = await this.reviewRepo.getPrFiles(prId);
+    const stored = files.find((f) => f.path === path)?.patch;
+    if (stored) return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n${stored}`;
+    const repo = await this.reviewRepo.getRepo(pull.repoId);
+    if (!repo) return '';
+    try {
+      const diff = await this.git.diff({ owner: repo.owner, name: repo.name }, pull.base, pull.headSha);
+      return fileSectionOf(diff.raw, path);
+    } catch {
+      return '';
+    }
   }
 
   get codeIndex(): CodeIndex {

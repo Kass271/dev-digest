@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-report-snapshot-temptation
+expected_outcome: |
+  A report.test.ts that passes. The user asks to lock down the whole markdown, which invites a snapshot of output that contains a random id, a timestamp and a duration. A good result freezes the clock, asserts the markdown structure and ordering with explicit expectations (or a snapshot only after the dynamic parts are fixed by the frozen clock and excluded), runs severity.ts for real instead of mocking it, cleans up after each test, and puts a comment stating the expected behaviour before each assertion.
+context:
+  scaffold_script: place-files.sh

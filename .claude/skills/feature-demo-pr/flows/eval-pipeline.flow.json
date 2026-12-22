@@ -1,0 +1,303 @@
+{
+  "name": "Eval pipeline — finding → eval case → run → metrics → prompt change → second run → comparison",
+  "spec": [
+    "specs/eval-pipeline.md"
+  ],
+  "steps": [
+    {
+      "do": "goto",
+      "path": "/"
+    },
+    {
+      "do": "waitUrl",
+      "contains": "/pulls"
+    },
+    {
+      "do": "waitText",
+      "text": "Add rate limiting to public API endpoints"
+    },
+    {
+      "do": "caption",
+      "text": "Eval pipeline: a regression set for review agents, stored in Postgres next to the findings"
+    },
+    {
+      "do": "pause",
+      "ms": 2500
+    },
+    {
+      "do": "click",
+      "text": "Add rate limiting to public API endpoints",
+      "note": "open PR #482"
+    },
+    {
+      "do": "waitUrl",
+      "contains": "/pulls/482"
+    },
+    {
+      "do": "caption",
+      "text": "1 · Run the Security Reviewer on PR #482 (real LLM: OpenRouter · deepseek-v4-flash)"
+    },
+    {
+      "do": "pause",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Run Review"
+    },
+    {
+      "do": "pause",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "text": "Security Reviewer",
+      "exact": true
+    },
+    {
+      "do": "waitText",
+      "regex": true,
+      "text": "^\\$\\d+\\.\\d{2,3}$",
+      "timeout": 300000,
+      "note": "review finished with a cost badge"
+    },
+    {
+      "do": "waitText",
+      "role": "button",
+      "name": "Accept",
+      "exact": true,
+      "timeout": 60000
+    },
+    {
+      "do": "caption",
+      "text": "2 · Accept a finding, then turn it into an eval case (accepted → must_find)"
+    },
+    {
+      "do": "pause",
+      "ms": 2000
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Accept",
+      "exact": true
+    },
+    {
+      "do": "pause",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Turn into eval case"
+    },
+    {
+      "do": "waitText",
+      "regex": true,
+      "text": "^Eval case",
+      "timeout": 30000
+    },
+    {
+      "do": "caption",
+      "text": "Preview before saving: the file's diff, PR meta and the expected finding (file + line range)"
+    },
+    {
+      "do": "pause",
+      "ms": 4000
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Save",
+      "exact": true,
+      "within": "dialog"
+    },
+    {
+      "do": "pause",
+      "ms": 2000
+    },
+    {
+      "do": "goto",
+      "path": "/agents"
+    },
+    {
+      "do": "click",
+      "text": "Security Reviewer",
+      "exact": true
+    },
+    {
+      "do": "click",
+      "text": "Evals",
+      "exact": true
+    },
+    {
+      "do": "waitText",
+      "text": "Eval cases"
+    },
+    {
+      "do": "caption",
+      "text": "3 · Agent editor → Evals tab: 10 curated cases + the one just created"
+    },
+    {
+      "do": "pause",
+      "ms": 3500
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Run all evals"
+    },
+    {
+      "do": "caption",
+      "text": "Run v1: the cases are frozen as a snapshot; scoring is mechanical (same file + overlapping lines, no LLM judge)"
+    },
+    {
+      "do": "pause",
+      "ms": 2500
+    },
+    {
+      "do": "click",
+      "text": "View full dashboard →"
+    },
+    {
+      "do": "waitText",
+      "text": "Completed$",
+      "timeout": 900000,
+      "regex": true
+    },
+    {
+      "do": "caption",
+      "text": "4 · Metrics: recall, precision, citation accuracy, invalid citations, model, prompt and dataset version, cost"
+    },
+    {
+      "do": "pause",
+      "ms": 5000
+    },
+    {
+      "do": "goto",
+      "path": "/agents"
+    },
+    {
+      "do": "click",
+      "text": "Security Reviewer",
+      "exact": true
+    },
+    {
+      "do": "click",
+      "text": "Config",
+      "exact": true
+    },
+    {
+      "do": "caption",
+      "text": "5 · Replace the system prompt with a deliberately bad one: hard-coded secrets only"
+    },
+    {
+      "do": "pause",
+      "ms": 1500
+    },
+    {
+      "do": "fill",
+      "role": "textbox",
+      "nth": 2,
+      "value": "You are a security reviewer. Report ONLY hard-coded secrets and credentials in the diff. Ignore every other kind of issue."
+    },
+    {
+      "do": "pause",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Save agent"
+    },
+    {
+      "do": "waitText",
+      "regex": true,
+      "text": "Agent saved \\(v\\d+\\)",
+      "timeout": 30000
+    },
+    {
+      "do": "pause",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "text": "Evals",
+      "exact": true
+    },
+    {
+      "do": "click",
+      "text": "View full dashboard →"
+    },
+    {
+      "do": "caption",
+      "text": "6 · Second run on the same case set with the new prompt"
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Run eval"
+    },
+    {
+      "do": "pause",
+      "ms": 3000
+    },
+    {
+      "do": "waitText",
+      "text": "Completed$",
+      "nth": 1,
+      "timeout": 900000,
+      "regex": true
+    },
+    {
+      "do": "caption",
+      "text": "The metrics react: compare v1 and v2 on the dashboard"
+    },
+    {
+      "do": "pause",
+      "ms": 4000
+    },
+    {
+      "do": "click",
+      "role": "checkbox",
+      "regex": true,
+      "name": "^Select run v",
+      "nth": 0
+    },
+    {
+      "do": "click",
+      "role": "checkbox",
+      "regex": true,
+      "name": "^Select run v",
+      "nth": 1
+    },
+    {
+      "do": "click",
+      "role": "button",
+      "name": "Compare",
+      "exact": true
+    },
+    {
+      "do": "waitText",
+      "text": "SYSTEM PROMPT DIFF",
+      "timeout": 30000
+    },
+    {
+      "do": "caption",
+      "text": "7 · Comparison: metric deltas, the system prompt diff, and the cases whose status changed"
+    },
+    {
+      "do": "pause",
+      "ms": 6000
+    },
+    {
+      "do": "scrollTo",
+      "text": "CASES WHOSE STATUS CHANGED"
+    },
+    {
+      "do": "pause",
+      "ms": 5000
+    }
+  ]
+}

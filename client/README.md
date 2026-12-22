@@ -33,6 +33,7 @@ flowchart TD
   CONV["/repos/:repoId/conventions<br/>extract → accept as Skill"]
   SETTINGS["/settings/:section<br/>API keys · models"]
   TOUR["/repos/:repoId/onboarding-tour<br/>Onboarding Tour: generate, read, share"]
+  EVAL["/eval<br/>agent cards, recent runs, Run all"] --> EVALAG["/eval/:agentId<br/>dashboard: trend, runs, compare"]
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
@@ -45,6 +46,10 @@ flowchart TD
   AGENT -->|"Context tab: documents · attachments (GET, PUT)"| API
   SKILL -->|"Context tab: documents · attachments (GET, PUT)"| API
   TOUR -->|"GET /repos/:id/onboarding<br/>POST /repos/:id/onboarding/generate"| API
+  EVAL -->|"GET /evals/overview · POST /evals/run-all"| API
+  EVALAG -->|"GET /agents/:id/eval-dashboard?days · GET /eval-runs/:id"| API
+  AGENT -->|"Evals tab: eval-cases CRUD · POST /agents/:id/eval-runs"| API
+  PR -->|"Turn into eval case: POST /findings/:id/eval-case-draft"| API
 ```
 
 `/onboarding` is the add-repository form; the Onboarding Tour is the separate,
@@ -69,6 +74,16 @@ Both editors open the Context tab with `?tab=context`. It is one shared componen
 (`src/components/project-context/ContextTab`); the editor owns the unsaved
 selection (`useContextDraft`). The run trace drawer on the PR page lists the sent
 documents under "Project Context Attached Specs".
+
+## Evals
+
+Data hooks: `src/lib/hooks/evals.ts`; shared pieces: `src/components/eval` (run tables, metric cards, trend chart, compare modal, `CompareRunsLoader`) and `src/components/eval-case-editor`; strings in `messages/en/{eval,evalUi,evalCase}.json`. Spec: [`../specs/eval-pipeline.md`](../specs/eval-pipeline.md).
+
+- **`/eval`** (nav entry "Eval", `src/app/eval/_components/EvalOverviewView`): one card per agent, the 20 latest runs of all agents, and **Run all** (`POST /evals/run-all`; agents without cases or already running are reported as skipped).
+- **`/eval/[agentId]`** (`AgentEvalDashboard`): range selector 7 / 30 / 90 days (default 30), metric cards, trend chart, regression banner, recent-runs table. Pick two runs to open the compare modal. A running run is polled every 2 s.
+- **Agent editor, Evals tab** (`?tab=evals`, after Config, Skills, Context; `AgentEditor/_components/EvalsTab`): the agent's cases, New eval case, per-case Run, Delete (a `window.confirm`), Run all cases, a link to the dashboard. Only one run at a time; the buttons disable while one is running, including after a reload.
+- **Turn into eval case** (expanded `FindingCard`, `FindingCard/_components/TurnIntoEvalCase`): enabled only for an accepted or dismissed finding; it fetches a draft (`POST /findings/:id/eval-case-draft`) and opens the **Case Editor** prefilled. A draft with an empty diff shows a warning.
+- **Case Editor** (`src/components/eval-case-editor`): name, PR title and description, diff, and expectations (`must_find` / `must_not_flag`, file, new-side line range, optional severity and category). A `must_not_flag` expectation needs a confirmation checkbox. Server `422` and `409` codes show inline under the field or as a badge, not as a global toast. "Run on save" starts a single-case run. Client-side limits mirror the server's (`EVAL_LIMITS_MIRROR`).
 
 Cross-cutting chrome lives in `src/components/app-shell` (nav, breadcrumbs,
 `g`-then-key shortcuts). Pages are thin; feature logic sits in colocated

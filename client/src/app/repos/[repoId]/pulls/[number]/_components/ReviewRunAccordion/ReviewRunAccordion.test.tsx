@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
 import messages from "../../../../../../../../messages/en/prReview.json";
 
@@ -40,11 +41,13 @@ const FINDINGS = [
 
 function renderRuns(...reviews: ReviewRecord[]) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
-      {reviews.map((r) => (
-        <ReviewRunAccordion key={r.id} review={r} prId="pr1" defaultOpen />
-      ))}
-    </NextIntlClientProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <NextIntlClientProvider locale="en" messages={{ prReview: messages }}>
+        {reviews.map((r) => (
+          <ReviewRunAccordion key={r.id} review={r} prId="pr1" defaultOpen />
+        ))}
+      </NextIntlClientProvider>
+    </QueryClientProvider>,
   );
 }
 
