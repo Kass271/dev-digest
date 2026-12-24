@@ -53,5 +53,21 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "sdd-engineering@kass-market": true,
+    "engineering-paved-path@kass-market": true,
+    "research-tools@kass-market": true,
+    "architecture-reviewer@kass-market": true
+  },
+  "extraKnownMarketplaces": {
+    "kass-market": {
+      "source": {
+        "source": "github",
+        "repo": "Kass271/kass-market",
+        "ref": "stable"
+      },
+      "autoUpdate": true
+    }
   }
 }

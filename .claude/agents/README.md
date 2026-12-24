@@ -19,6 +19,25 @@ Project subagents for DevDigest. Claude delegates to them by their `description`
 
 Only `tools` and the agent-scoped `readonly-bash` hook (researcher, plan-verifier) are enforced; every other restriction in these prompts is a prompt rule.
 
+## Plugins from kass-market
+
+`.claude/settings.json` also enables `sdd-engineering` and the three plugins it needs from the
+[kass-market](https://github.com/Kass271/kass-market) marketplace, channel `stable`. They are general
+versions of the agents above, and their names have a prefix, so both sets work side by side:
+
+| Want | Use |
+|---|---|
+| DevDigest's own workflow (this repo's rules, `routing.json`) | `implementer`, `/implement`, … |
+| The general workflow from the marketplace | `sdd-engineering:implementer`, `/sdd-engineering:run`, … |
+
+- **First time on a computer:** trust the folder in Claude Code, then run
+  `claude plugin install sdd-engineering@kass-market --scope project`.
+- **Versions in use:** `claude plugin list --json`.
+- **Updates:** `autoUpdate` is on, so Claude Code looks for a new version within ten minutes of the first
+  message of a session; `/reload-plugins` or a restart loads it. By hand:
+  `claude plugin marketplace update kass-market`, then
+  `claude plugin update sdd-engineering@kass-market --scope project`.
+
 ## Sources
 
 - [S1] Claude Code Docs: Best practices — https://code.claude.com/docs/en/best-practices (used by: implementation-planner, implementer, plan-verifier, test-writer)
